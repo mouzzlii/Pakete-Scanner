@@ -64,6 +64,24 @@ internal object CarrierRegistry {
     fun byId(id: String): CarrierAdapter? = all.firstOrNull { it.id == id }
     fun byDisplayName(name: String): CarrierAdapter? = all.firstOrNull { it.displayName == name }
     fun businessTrackingUrl(id: String): String? = byId(id)?.businessTrackingUrl
+
+    /**
+     * Official tracking handoff when the carrier's own page exposes a
+     * submission form. Hermes Austria's business landing page includes this
+     * exact GET form action and the tx_webservices_tracking[id] field.
+     * Other carriers remain on their B2B entry point until a supported
+     * tracking-number handoff is documented.
+     */
+    fun trackingUrl(id: String, trackingNumber: String): String? {
+        if (id != "hermes") return null
+        require(trackingNumber.isNotBlank() && trackingNumber.all { it.isLetterOrDigit() })
+        val encoded = java.net.URLEncoder.encode(trackingNumber, Charsets.UTF_8.name())
+        return "https://www.myhermes.at/sendungsverfolgung/?" +
+            "tx_webservices_tracking%5Baction%5D=getTracking&" +
+            "tx_webservices_tracking%5Bcontroller%5D=Tracking&" +
+            "tx_webservices_tracking%5Bid%5D=$encoded&" +
+            "cHash=5fbcdfc7851267c7463f6a43a7b14e00#trackingdetailsansicht"
+    }
 }
 
 /** Compatibility view used by the current portal-selection UI. */

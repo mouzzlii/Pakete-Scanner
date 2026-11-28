@@ -340,20 +340,33 @@ class MainActivity : ComponentActivity() {
                 }
                 return
             }
-            val targetUrl = adapter.businessTrackingUrl
+            val directTrackingUrl = CarrierRegistry.trackingUrl(adapter.id, trackingNumber)
+            val targetUrl = directTrackingUrl ?: adapter.businessTrackingUrl
             try {
-                // No official Hermes Business deep-link parameter is documented.
-                // Copy the exact identifier before opening the authenticated B2B portal.
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", trackingNumber))
-                android.widget.Toast.makeText(
-                    this@MainActivity,
-                    "Sendungsnummer kopiert – nach der Anmeldung im Suchfeld einfügen.",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
+                if (directTrackingUrl == null) {
+                    // For carriers without a documented handoff, copy the ID
+                    // before opening their B2B page; never invent URL parameters.
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", trackingNumber))
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "Sendungsnummer kopiert – nach der Anmeldung im Suchfeld einfügen.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
-                status = "$provider-Businessseite geöffnet. Sendungsnummer liegt in der Zwischenablage und kann nach der Anmeldung im Suchfeld eingefügt werden."
-                DiagnosticLog.record(this@MainActivity, "INFO", "Sendungsverfolgung", "Businessportal geöffnet; Sendungsnummer in Zwischenablage kopiert und nicht protokolliert.")
+                status = if (directTrackingUrl != null) {
+                    "$provider wurde mit übergebener Sendungsnummer geöffnet."
+                } else {
+                    "$provider-Businessseite geöffnet. Sendungsnummer liegt in der Zwischenablage und kann nach der Anmeldung im Suchfeld eingefügt werden."
+                }
+                DiagnosticLog.record(
+                    this@MainActivity,
+                    "INFO",
+                    "Sendungsverfolgung",
+                    if (directTrackingUrl != null) "Offizielle Sendungsnummern-Übergabe an Anbieter geöffnet."
+                    else "Businessportal geöffnet; Sendungsnummer in Zwischenablage kopiert und nicht protokolliert."
+                )
             } catch (_: ActivityNotFoundException) {
                 status = "Kein Browser zum Öffnen der Businessseite gefunden."
                 DiagnosticLog.record(this@MainActivity, "ERROR", "Sendungsverfolgung", "Kein kompatibler Browser zum Öffnen gefunden.")
