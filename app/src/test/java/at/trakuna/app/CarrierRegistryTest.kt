@@ -26,15 +26,18 @@ class CarrierRegistryTest {
 
     @Test fun trackingLinksCarryTheNumberToTheOfficialProviderEndpoint() {
         assertTrue(CarrierRegistry.trackingUrl("dpd", "01234567890123")!!.contains("locale=de_AT&query=01234567890123"))
-        assertTrue(CarrierRegistry.trackingUrl("gls", "123456789")!!.contains("match=123456789"))
+        assertTrue(CarrierRegistry.trackingUrl("gls", "123456789")!!.contains("gls-group.eu/AT/de/paket-verfolgen?match=123456789"))
         assertTrue(CarrierRegistry.trackingUrl("ups", "1Z999AA10123456784")!!.contains("tracknum=1Z999AA10123456784"))
         assertTrue(CarrierRegistry.trackingUrl("dhl", "JD014600006281234567")!!.contains("tracking-id=JD014600006281234567"))
         assertTrue(CarrierRegistry.trackingUrl("at-post", "RR123456789AT")!!.contains("/v2/tnt/sendungssuche?snr=RR123456789AT"))
     }
 
-    @Test fun hermesUsesSafeClipboardFallbackInsteadOfInventedDeepLink() {
-        assertNull(CarrierRegistry.trackingUrl("hermes", "1041606105947440140304"))
-        assertTrue(CarrierRegistry.trackingPageUrl("hermes")!!.contains("myhermes.at"))
+    @Test fun hermesSubmitsTrackingNumberThroughOfficialTrackingForm() {
+        val url = CarrierRegistry.trackingUrl("hermes", "1041606105947440140304")!!
+        assertTrue(url.startsWith("https://www.myhermes.at/sendungsverfolgung/"))
+        assertTrue(url.contains("tx_webservices_tracking%5Baction%5D=getTracking"))
+        assertTrue(url.contains("tx_webservices_tracking%5Bid%5D=1041606105947440140304"))
+        assertTrue(url.endsWith("#trackingdetailsansicht"))
     }
 
     @Test fun invalidTrackingNumbersAreRejected() {

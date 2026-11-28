@@ -4,8 +4,6 @@ import android.Manifest
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.ActivityNotFoundException
-import android.content.ClipboardManager
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -41,7 +39,6 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
 import java.io.Closeable
-import android.widget.Toast
 
 private val Forest = Color(0xFF174D39)
 private val Pale = Color(0xFFF1F5F2)
@@ -88,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiagnosticLog.record(applicationContext, "INFO", "App", "TRAKUNA gestartet.")
         setContent { TrakunaApp() }
     }
 
@@ -102,6 +100,9 @@ class MainActivity : ComponentActivity() {
         var printerStatus by remember { mutableStateOf("Noch keine Druckerverbindung hergestellt.") }
         var printerConnected by remember { mutableStateOf(false) }
         var printerConnectionAttempt by remember { mutableIntStateOf(0) }
+        var showManualCarrier by remember { mutableStateOf(false) }
+        var showParcelShop by remember { mutableStateOf(false) }
+        var showPrinterSettings by remember { mutableStateOf(false) }
         var pairedPrinters by remember { mutableStateOf(listOf<Pair<BluetoothDevice, String>>()) }
         var discoveredPrinters by remember { mutableStateOf(listOf<DiscoveredPrinter>()) }
         val coroutineScope = rememberCoroutineScope()
@@ -257,11 +258,7 @@ class MainActivity : ComponentActivity() {
                 DiagnosticLog.record(this@MainActivity, "WARN", "Scanner", "Barcode erfasst, Anbieter nicht eindeutig zuordenbar.")
                 selected = ""
                 detected = false
-                status = if (Regex("""^872\d{10}$""").matches(scannedCode.uppercase(Locale.ROOT).replace(Regex("""[\s-]"""), ""))) {
-                    "Mehrdeutiger 13-stelliger Code (872…): kann ein GLS- oder EAN-13-Code sein. Bitte GLS manuell auswählen."
-                } else {
-                    "Anbieter nicht eindeutig erkannt. Bitte Anbieter auswählen."
-                }
+                status = "Anbieter nicht eindeutig erkannt. Bitte Paketdienst manuell auswählen."
                 return null
             }
         }
@@ -297,20 +294,9 @@ class MainActivity : ComponentActivity() {
                 return
             }
             try {
-                if (trackingUrl == null) {
-                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", trackingNumber))
-                }
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
-                status = if (trackingUrl != null) {
-                    "Sendungsnummer wurde an die offizielle Sendungsverfolgung von $provider übergeben."
-                } else {
-                    "Offizielle $provider-Sendungsverfolgung geöffnet. Die Sendungsnummer wurde kopiert; bitte in das Suchfeld einfügen."
-                }
-                if (trackingUrl == null) {
-                    Toast.makeText(this@MainActivity, "Sendungsnummer kopiert – im Suchfeld einfügen.", Toast.LENGTH_LONG).show()
-                }
-                DiagnosticLog.record(this@MainActivity, "INFO", "Sendungsverfolgung", "Offizielle Anbieterseite geöffnet; Sendungsnummer nicht protokolliert.")
+                status = "Offizielle $provider-Sendungsverfolgung geöffnet; Sendungsnummer wurde im Formularaufruf übergeben."
+                DiagnosticLog.record(this@MainActivity, "INFO", "Sendungsverfolgung", "Offizielle Anbieterseite mit Sendungsnummer geöffnet; Nummer nicht protokolliert.")
             } catch (_: ActivityNotFoundException) {
                 status = "Kein Browser zum Öffnen der Sendungsverfolgung gefunden."
                 DiagnosticLog.record(this@MainActivity, "ERROR", "Sendungsverfolgung", "Kein kompatibler Browser zum Öffnen gefunden.")
@@ -381,10 +367,14 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(10.dp))
                         Text("Erfasster Code: $scannedCode", fontSize = 12.sp, color = Color.DarkGray)
                     }
-                    Spacer(Modifier.height(20.dp))
-                    Text("ANBIETER", fontWeight = FontWeight.Bold, color = Forest)
-                    Spacer(Modifier.height(8.dp))
-                    CarrierPortals.all.forEach { portal ->
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { showManualCarrier = !showManualCarrier },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (showManualCarrier) "PAKETDIENST-AUSWAHL SCHLIESSEN" else "PAKETDIENST MANUELL AUSWÄHLEN") }
+                    if (showManualCarrier) {
+                        Text("Paketdienst auswählen", fontWeight = FontWeight.SemiBold, color = Forest)
+                        CarrierPortals.all.forEach { portal ->
                         val active = selected == portal.name
                         OutlinedButton(
                             onClick = {
@@ -403,6 +393,7 @@ class MainActivity : ComponentActivity() {
                                 if (active) "✓  ${portal.name}" else portal.name,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
                             )
+                        }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -429,9 +420,22 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
-                    ParcelShopSection()
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedButton(
+                        onClick = { showParcelShop = !showParcelShop },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (showParcelShop) "PAKETSHOP-SUCHE SCHLIESSEN" else "PAKETSHOP-SUCHE ÖFFNEN") }
+                    if (showParcelShop) {
+                        Spacer(Modifier.height(8.dp))
+                        ParcelShopSection()
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showPrinterSettings = !showPrinterSettings },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (showPrinterSettings) "DRUCKER-EINSTELLUNGEN SCHLIESSEN" else "DRUCKER & VERBINDUNG") }
+                    if (showPrinterSettings) {
+                    Spacer(Modifier.height(8.dp))
                     PrinterConnectionSection(
                         host = printerHost,
                         port = printerPort,
@@ -466,11 +470,10 @@ class MainActivity : ComponentActivity() {
                             DiagnosticLog.record(this@MainActivity, "INFO", "Drucker", "Druckerverbindung manuell getrennt.")
                         }
                     )
-                    Spacer(Modifier.height(18.dp))
-                    DiagnosticLogSection(refreshKey = "$status|$printerStatus")
+                    }
                     Spacer(Modifier.height(18.dp))
                     Text(
-                        "Browser-Modus: Anbieterportal im externen Browser. TRAKUNA speichert keine Passwörter und führt keine Buchung, Labelbestellung oder Druckaktion aus.",
+                        "Browser-Modus:", Anbieterportal im externen Browser. TRAKUNA speichert keine Passwörter und führt keine Buchung, Labelbestellung oder Druckaktion aus.",
                         fontSize = 12.sp,
                         color = Color.DarkGray
                     )

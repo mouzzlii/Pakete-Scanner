@@ -1,28 +1,6 @@
 package at.trakuna.app
 
 import android.content.Context
-import android.content.Intent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -100,60 +78,5 @@ internal object DiagnosticLog {
             .replace(Regex("""(?i)\b(?:\d{1,3}\.){3}\d{1,3}\b"""), "[IP]")
             .replace(Regex("""(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b"""), "[BT-ADRESSE]")
             .replace(Regex("""\b\d{8,}\b"""), "[ZAHLENCODE]")
-    }
-}
-
-@Composable
-internal fun DiagnosticLogSection(refreshKey: String) {
-    val context = LocalContext.current
-    var events by remember { mutableStateOf(DiagnosticLog.entries(context)) }
-    LaunchedEffect(refreshKey) { events = DiagnosticLog.entries(context) }
-
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Text("FEHLERPROTOKOLL", fontWeight = FontWeight.Bold, color = Color(0xFF174D39))
-            Text(
-                "Lokale Diagnoseereignisse – maximal 150 Einträge. Paketcodes und Geräteadressen werden vor dem Speichern maskiert.",
-                fontSize = 11.sp,
-                color = Color.DarkGray
-            )
-            Spacer(Modifier.height(8.dp))
-            if (events.isEmpty()) {
-                Text("Noch keine Diagnoseereignisse vorhanden.", fontSize = 12.sp)
-            } else {
-                events.take(12).forEach { event ->
-                    Text(
-                        "${SimpleDateFormat("dd.MM. HH:mm:ss", Locale.GERMANY).format(Date(event.timestamp))} · ${event.severity} · ${event.message}",
-                        fontSize = 11.sp,
-                        color = if (event.severity == "WARN") Color(0xFF9A4D00) else Color.DarkGray,
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    )
-                }
-                if (events.size > 12) {
-                    Text("… und ${events.size - 12} ältere Einträge", fontSize = 10.sp, color = Color.Gray)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA Fehlerprotokoll")
-                        putExtra(Intent.EXTRA_TEXT, DiagnosticLog.exportText(context))
-                    }
-                    context.startActivity(Intent.createChooser(send, "Fehlerprotokoll teilen"))
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = events.isNotEmpty()
-            ) { Text("PROTOKOLL EXPORTIEREN / TEILEN") }
-            OutlinedButton(
-                onClick = {
-                    DiagnosticLog.clear(context)
-                    events = emptyList()
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = events.isNotEmpty()
-            ) { Text("PROTOKOLL LÖSCHEN") }
-        }
     }
 }

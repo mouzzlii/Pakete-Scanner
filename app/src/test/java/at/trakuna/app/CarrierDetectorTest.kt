@@ -31,8 +31,9 @@ class CarrierDetectorTest {
         assertEquals("UPS Business / CampusShip", CarrierDetector.detect("1Z999AA10123456784"))
     }
 
-    @Test fun doesNotGuessAmbiguousThirteenDigit872Code() {
-        assertNull(CarrierDetector.detect("8721335813708"))
+    @Test fun recognizesGlsThirteenDigit872ParcelCode() {
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("8721335813708"))
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("]C18721335813708"))
     }
 
     @Test fun doesNotGuessGenericNumericOrS10Codes() {

@@ -30,6 +30,9 @@ internal object CarrierDetector {
             value.contains("POST") -> "Österreichische Post / ELLA"
             // Hermes: confirmed Austrian label family 104 + 19 digits.
             Regex("""^104\d{19}$""").matches(compact) -> "Hermes Geschäftskundenbereich"
+            // GLS Austria parcel labels commonly use the 13-digit 872… family.
+            // In this parcel-label workflow, prefer GLS over treating it as a retail EAN.
+            Regex("""^872\d{10}$""").matches(compact) -> "GLS / YourGLS"
             // DPD Austria accepts a P + 12-digit PIN and a 14-digit parcel number.
             Regex("""^P\d{12}$""").matches(compact) -> "DPD Business"
             Regex("""^\d{14}$""").matches(compact) -> "DPD Business"

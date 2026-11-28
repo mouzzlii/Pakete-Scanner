@@ -41,12 +41,13 @@ internal object CarrierRegistry {
         val encoded = URLEncoder.encode(number, StandardCharsets.UTF_8.name()).replace("+", "%20")
         return when (id) {
             "dpd" -> "https://tracking.dpd.de/parcelstatus?locale=de_AT&query=$encoded"
-            "gls" -> "https://gls-group.com/AT/de/paket-verfolgen/?match=$encoded"
+            "gls" -> "https://gls-group.eu/AT/de/paket-verfolgen?match=$encoded"
             "ups" -> "https://www.ups.com/track?loc=de_AT&tracknum=$encoded&requester=WT%2Ftrackdetails"
             "dhl" -> "https://www.dhl.com/at-de/home/tracking.html?submit=1&tracking-id=$encoded"
             "at-post" -> "https://www.post.at/v2/tnt/sendungssuche?snr=$encoded"
-            // Hermes Austria has no verified public deep-link parameter. Use
-            // the official form and copy the number rather than guessing a URL.
+            // Hermes Austria official tracking form: submit the same GET fields
+            // as its public form, including its current form action/hash.
+            "hermes" -> "https://www.myhermes.at/sendungsverfolgung/?tx_webservices_tracking%5Baction%5D=getTracking&tx_webservices_tracking%5Bcontroller%5D=Tracking&cHash=5fbcdfc7851267c7463f6a43a7b14e00&tx_webservices_tracking%5Bid%5D=$encoded#trackingdetailsansicht"
             else -> null
         }
     }
