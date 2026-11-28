@@ -26,16 +26,19 @@ Die Portaladressen können sich ändern. Vor einem produktiven Einsatz müssen s
 
 ## Grenzen der automatischen Erkennung
 
-Die aktuelle Implementierung nutzt diese begrenzten Kandidaten:
+Die aktuelle Implementierung verwendet bewusst begrenzte Kandidatenmuster. Anbieter-spezifische Muster werden vor dem allgemeinen GLS-Kandidaten geprüft:
 
-- Hermes: `104` gefolgt von 19 Ziffern.
-- DPD: `P` gefolgt von 12 Ziffern.
+- Hermes Österreich: `104` gefolgt von 19 Ziffern.
+- DPD: `P` gefolgt von 12 Ziffern oder 14 Ziffern.
 - UPS: `1Z` gefolgt von 16 alphanumerischen Zeichen.
-- Klar erkennbare Anbieterkennzeichnungen im eingegebenen Text können ebenfalls zugeordnet werden.
+- DHL Express: `JD` gefolgt von 18 Ziffern.
+- Österreichische Post: 22 Ziffern beginnend mit `10` oder S10-Format mit zwei Buchstaben, neun Ziffern und `AT`.
+- GLS ShipIT-Kandidat: genau 8 alphanumerische Zeichen mit mindestens einem Buchstaben und einer Ziffer (z. B. `P3L11002`).
+- Klar erkennbare Anbieternamen im eingegebenen Text haben Vorrang vor den Formatmustern. Scanner-AIM-Präfixe wie `]C1` werden vor der Formaterkennung entfernt.
 
-Ein 13-stelliger Code mit dem Präfix `872` wird bewusst **nicht automatisch GLS zugeordnet**: Der bekannte Beispielcode `8721335813708` erfüllt zugleich die EAN-13-Prüfziffer. Er kann daher auch ein Produktbarcode sein. In diesem Fall muss GLS manuell ausgewählt werden.
+Die GLS-Regel ist eine Heuristik und kein Beweis der Paketzugehörigkeit: Andere Systeme können ebenfalls achtstellige gemischte Kennungen erzeugen. Beliebige längere alphanumerische Codes werden nicht pauschal GLS zugeordnet. Das frühere 13-stellige `872…`-Muster wird nicht als GLS verwendet, weil es mit EAN-13-Produktbarcodes kollidieren kann. Bei unbekannten oder mehrdeutigen Codes bitte den Anbieter manuell auswählen.
 
-Diese Muster decken nicht alle nationalen und internationalen Sendungsnummern ab und sind kein Beweis für die tatsächliche Zugehörigkeit eines Codes zu einem Paketdienst. DHL und Österreichische Post werden nicht anhand allgemeiner Nummernformate automatisch zugeordnet. Bei Unsicherheit bitte manuell auswählen.
+Die Muster decken nicht alle nationalen und internationalen Sendungsnummern ab. Auch ein passendes Format garantiert nicht, dass die Nummer beim Anbieter existiert oder zu einer konkreten Sendung gehört.
 
 ## Eingabeprüfung beim Drucker-Verbindungstest
 
@@ -45,7 +48,7 @@ Die Netzwerkprüfung läuft außerhalb des UI-Threads und verwendet ein Verbindu
 
 ## Drucker – aktueller Umfang
 
-- WLAN/LAN: automatische DNS-SD/mDNS-Erkennung für die Dienste `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp` und `_pdl-datastream._tcp`; gefundene Geräte können mit ihrer IP-Adresse als Host übernommen werden. Der angezeigte Dienst-Port wird nur beim expliziten PDL-Datastream-Dienst als RAW-Datenport übernommen; IPP/IPPS- und LPR-Dienstports werden getrennt gehalten (z. B. ist IPP-Port 631 kein RAW-TCP-Port). Die Suche findet nur Geräte, die diese Dienste im lokalen Netz ankündigen. Eine Anzeige ist kein Kompatibilitäts- oder Druckbereitschaftsnachweis.
+- WLAN/LAN: automatische, vom Nutzer gestartete DNS-SD/mDNS-Erkennung für `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp` und `_pdl-datastream._tcp`. Gefundene Dienste werden aufgelöst und nur mit erlaubter lokaler Netzwerkadresse angezeigt. Host und Dienstinformationen können übernommen werden. Nur beim expliziten PDL-Datastream-Dienst wird dessen Port als RAW-Datenport vorbelegt; IPP/IPPS- und LPR-Ports bleiben getrennt. Die Suche findet nur Geräte, die solche Dienste ankündigen; ein Fund beweist weder Druckfähigkeit noch Druckbereitschaft.
 - WLAN/LAN: modellunabhängiger RAW-TCP-Transport. TRAKUNA baut nach manueller Host-/Port-Eingabe (oder Übernahme eines gefundenen Endpunkts) eine TCP-Verbindung auf (Standardport 9100) und hält den Socket bis zum manuellen Trennen bzw. bis zum Schließen der App offen. Der Drucker muss RAW-TCP unterstützen; Port 9100 ist verbreitet, aber nicht universell.
 - Bluetooth: Anzeige bereits gekoppelter Geräte und Aufbau einer gehaltenen Bluetooth-Classic-SPP-Verbindung; der Nutzer kann sie in der App wieder trennen. Der Drucker muss ein serielles SPP-Profil anbieten.
 - Die Transport-Schnittstelle ist herstellerunabhängig und benötigt kein bestimmtes Druckermodell. Sie kann aber nicht automatisch jedes Druckprotokoll oder jedes Bluetooth-Profil übersetzen.
@@ -53,7 +56,7 @@ Die Netzwerkprüfung läuft außerhalb des UI-Threads und verwendet ein Verbindu
 - Beim Verlassen/Beenden der Activity wird die aktive Verbindung geschlossen.
 - Es werden weiterhin keine Druckdaten oder Etiketten gesendet oder erzeugt.
 - Eine gehaltene TCP-Verbindung oder erfolgreiche SPP-Verbindung beweist weder IPP-Unterstützung noch Druckbereitschaft. Port 631 allein ist kein Nachweis für eine vollständige IPP-Implementierung.
-- Die Erkennung nutzt mDNS/DNS-SD-Ankündigungen; ein vollständiger IPP-/IPPS-Druckclient, LPR, BLE/GATT und Druckformatadapter sind noch nicht implementiert.
+- Die Erkennung nutzt mDNS/DNS-SD-Ankündigungen. Ein IPP-Codec zum Erstellen einer Get-Printer-Attributes-Anfrage und zum Parsen typisierter Antworten ist als isolierte, getestete Protokollkomponente vorhanden; eine Live-IPP/IPPS-Netzwerkanfrage und ein vollständiger Druckclient sind noch nicht implementiert. LPR, BLE/GATT und Druckformatadapter fehlen ebenfalls.
 
 ## Fehlerprotokoll
 
