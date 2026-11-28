@@ -5,6 +5,8 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -282,23 +284,25 @@ class MainActivity : ComponentActivity() {
         fun openTracking(provider: String, rawCode: String) {
             val adapter = CarrierRegistry.byDisplayName(provider)
             val trackingNumber = CarrierDetector.normalize(rawCode)
-            if (adapter == null || trackingNumber.length !in 5..60) {
+            if (adapter == null || trackingNumber.length !in 5..60 || trackingNumber.any { it.isISOControl() }) {
                 status = "Anbieter oder Sendungsnummer ist ungültig. Bitte Eingabe prüfen."
                 return
             }
-            val trackingUrl = CarrierRegistry.trackingUrl(adapter.id, trackingNumber)
-            val targetUrl = trackingUrl ?: CarrierRegistry.trackingPageUrl(adapter.id)
-            if (targetUrl == null) {
-                status = "Für diesen Anbieter ist noch keine Sendungsverfolgungsseite hinterlegt."
-                return
-            }
+            val targetUrl = adapter.businessTrackingUrl
             try {
+                // Business portals are not assumed to accept undocumented query parameters.
+                // Copy the number first so it is ready to paste after business login.
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", trackingNumber))
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
-                status = "Offizielle $provider-Sendungsverfolgung geöffnet; Sendungsnummer wurde im Formularaufruf übergeben."
-                DiagnosticLog.record(this@MainActivity, "INFO", "Sendungsverfolgung", "Offizielle Anbieterseite mit Sendungsnummer geöffnet; Nummer nicht protokolliert.")
+                status = "$provider-Businessseite geöffnet. Sendungsnummer wurde kopiert; falls sie nicht automatisch im Portal erscheint, bitte in das Sendungsfeld einfügen."
+                DiagnosticLog.record(this@MainActivity, "INFO", "Sendungsverfolgung", "Businessportal geöffnet; Sendungsnummer in Zwischenablage kopiert und nicht protokolliert.")
             } catch (_: ActivityNotFoundException) {
-                status = "Kein Browser zum Öffnen der Sendungsverfolgung gefunden."
+                status = "Kein Browser zum Öffnen der Businessseite gefunden."
                 DiagnosticLog.record(this@MainActivity, "ERROR", "Sendungsverfolgung", "Kein kompatibler Browser zum Öffnen gefunden.")
+            } catch (_: SecurityException) {
+                status = "Businessseite konnte nicht geöffnet oder Sendungsnummer nicht kopiert werden."
+                DiagnosticLog.record(this@MainActivity, "ERROR", "Sendungsverfolgung", "Zugriff auf Browser oder Zwischenablage fehlgeschlagen.")
             }
         }
 
@@ -334,7 +338,7 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(28.dp))
                     Text("Paketdienst weiterleiten", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Barcode scannen. TRAKUNA erkennt den Paketdienst und übergibt die Sendungsnummer direkt an dessen offizielle Sendungsverfolgung.",
+                        "Barcode scannen. TRAKUNA erkennt den Paketdienst, kopiert die Sendungsnummer und öffnet die offizielle Geschäftskundenseite.",
                         color = Color.DarkGray
                     )
                     Spacer(Modifier.height(20.dp))
