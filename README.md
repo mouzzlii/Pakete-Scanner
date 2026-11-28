@@ -5,12 +5,12 @@ TRAKUNA ist in dieser Teststufe ein schlanker Barcode-Scanner und Weiterleitungs
 ## Ablauf
 
 1. Barcode mit dem Smartphone-Kamera-Scanner erfassen oder über einen externen HID-/Keyboard-Wedge-Scanner in das Codefeld eingeben.
-2. **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** antippen. Erst dann führt TRAKUNA die Erkennung aus und öffnet bei einem unterstützten Treffer die hinterlegte Geschäftskunden-Sendungsverfolgung im externen Android-Browser.
-3. Vor dem Öffnen kopiert TRAKUNA die normalisierte Sendungsnummer in die Android-Zwischenablage. Falls die Businessseite die Nummer nicht selbst übernimmt, kann sie dort eingefügt werden.
+2. **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** antippen. Bei einem unterstützten Treffer öffnet TRAKUNA die offizielle Anbieter-Sendungsverfolgung.
+3. Hermes Österreich: Die Sendungsnummer wird über den offiziellen Ergebnis-Pfad übergeben, der aus dem Suchformular der Geschäftskundenseite hervorgeht. Bei anderen Anbietern ohne belegte direkte Übergabe wird die Nummer in die Android-Zwischenablage kopiert und kann auf der geöffneten Businessseite eingefügt werden.
 4. Bei unbekannten oder mehrdeutigen Codes erfolgt keine automatische Anbieterzuordnung. In diesem Fall den Paketdienst über **„PAKETDIENST MANUELL AUSWÄHLEN“** auswählen und anschließend **„SENDUNGSNUMMER AN AUSGEWÄHLTEN ANBIETER ÜBERGEBEN“** oder **„GESCHÄFTSKUNDEN-EINSTIEG ÖFFNEN“** verwenden.
 5. Anmeldung und weitere Geschäftsvorgänge erfolgen ausschließlich beim jeweiligen Anbieter.
 
-**Wichtig:** TRAKUNA überträgt keine Sendungsnummer an einen TRAKUNA-Server. Für die Weiterleitung wird die Nummer lokal in die Android-Zwischenablage kopiert und die offizielle Businessseite im externen Browser geöffnet. Undokumentierte URL-Parameter werden nicht verwendet.
+**Wichtig:** TRAKUNA überträgt keine Sendungsnummer an einen TRAKUNA-Server. Hermes nutzt den offiziellen, aus dem Website-Formular abgeleiteten Tracking-Pfad. Für Anbieter ohne nachgewiesene direkte Übergabe wird die Nummer lokal kopiert und die offizielle Businessseite geöffnet. Undokumentierte URL-Parameter werden nicht verwendet.
 
 ## Unterstützte Anbieter-Einstiege
 
@@ -32,7 +32,7 @@ Die aktuelle Implementierung verwendet bewusst begrenzte Kandidatenmuster. Anbie
 - UPS: `1Z` gefolgt von 16 alphanumerischen Zeichen.
 - DHL Express: `JD` gefolgt von 18 Ziffern.
 - Österreichische Post: 22 Ziffern beginnend mit `10` oder S10-Format mit zwei Buchstaben, neun Ziffern und `AT`.
-- GLS ShipIT-Kandidat: genau 8 alphanumerische Zeichen mit mindestens einem Buchstaben und einer Ziffer (z. B. `P3L11002`).
+- GLS ShipIT-TrackID: genau 8 alphanumerische Zeichen mit mindestens einem Buchstaben und einer Ziffer (z. B. `P3L11002` oder `ZDAJRXQ4`). Wenn der Scaninhalt zusätzlich eine numerische Paketnummer enthält, wird gezielt die alphanumerische TrackID extrahiert. Rein numerische 8-/12-stellige Werte werden nicht als TrackID ausgegeben.
 - Klar erkennbare Anbieternamen im eingegebenen Text haben Vorrang vor den Formatmustern. Scanner-AIM-Präfixe wie `]C1` werden vor der Formaterkennung entfernt.
 
 Die GLS-Regel ist eine Heuristik und kein Beweis der Paketzugehörigkeit: Andere Systeme können ebenfalls achtstellige gemischte Kennungen erzeugen. Beliebige längere alphanumerische Codes werden nicht pauschal GLS zugeordnet. Das frühere 13-stellige `872…`-Muster wird nicht als GLS verwendet, weil es mit EAN-13-Produktbarcodes kollidieren kann. Bei unbekannten oder mehrdeutigen Codes bitte den Anbieter manuell auswählen.
@@ -55,7 +55,7 @@ Die Netzwerkprüfung läuft außerhalb des UI-Threads und verwendet ein Verbindu
 - Beim Verlassen/Beenden der Activity wird die aktive Verbindung geschlossen.
 - Es werden weiterhin keine Druckdaten oder Etiketten gesendet oder erzeugt.
 - Eine gehaltene TCP-Verbindung oder erfolgreiche SPP-Verbindung beweist weder IPP-Unterstützung noch Druckbereitschaft. Port 631 allein ist kein Nachweis für eine vollständige IPP-Implementierung.
-- Die Erkennung nutzt mDNS/DNS-SD-Ankündigungen. Ein IPP-Codec zum Erstellen einer Get-Printer-Attributes-Anfrage und zum Parsen typisierter Antworten ist als isolierte, getestete Protokollkomponente vorhanden; eine Live-IPP/IPPS-Netzwerkanfrage und ein vollständiger Druckclient sind noch nicht implementiert. LPR, BLE/GATT und Druckformatadapter fehlen ebenfalls.
+- Die Erkennung nutzt mDNS/DNS-SD-Ankündigungen. Ein vom Nutzer gestarteter IPP/IPPS-Get-Printer-Attributes-Test fragt Geräteinformationen, Status und unterstützte Formate ab; er sendet keine Druckaufträge. Ein vollständiger Druckclient, LPR, BLE/GATT und Druckformatadapter fehlen weiterhin.
 
 ## Fehlerprotokoll
 
