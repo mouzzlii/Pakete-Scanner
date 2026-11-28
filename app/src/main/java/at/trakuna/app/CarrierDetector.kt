@@ -33,7 +33,7 @@ internal object CarrierDetector {
 
         // Prefer a value explicitly associated with the printed Track-ID caption.
         val labelled = Regex(
-            """(?:GLS\\s*)?(?:TRACK[\\s_-]*ID|TRACKING[\\s_-]*ID)\\s*[:#=-]?\\s*([A-Z0-9]{8})(?![A-Z0-9])"""
+            """(?:GLS\s*)?(?:TRACK[\s_-]*ID|TRACKING[\s_-]*ID)\s*[:#=-]?\s*([A-Z0-9]{8})(?![A-Z0-9])"""
         ).find(cleaned)?.groupValues?.get(1)
         if (labelled != null && isTrackId(labelled)) return labelled
 
