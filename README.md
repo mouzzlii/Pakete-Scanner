@@ -6,11 +6,11 @@ TRAKUNA ist in dieser Teststufe ein schlanker Barcode-Scanner und Weiterleitungs
 
 1. Barcode mit dem Smartphone-Kamera-Scanner erfassen oder über einen externen HID-/Keyboard-Wedge-Scanner in das Codefeld eingeben.
 2. **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** antippen. Bei einem unterstützten Treffer öffnet TRAKUNA die offizielle Anbieter-Sendungsverfolgung.
-3. Hermes Österreich: Die Sendungsnummer wird über den offiziellen Ergebnis-Pfad übergeben, der aus dem Suchformular der Geschäftskundenseite hervorgeht. Bei anderen Anbietern ohne belegte direkte Übergabe wird die Nummer in die Android-Zwischenablage kopiert und kann auf der geöffneten Businessseite eingefügt werden.
+3. Hermes Österreich: TRAKUNA öffnet das offizielle Geschäftskundenportal und kopiert die Sendungsnummer lokal in die Android-Zwischenablage. Ein direkter B2B-Übergabepfad ist nicht verifiziert; die öffentliche Hermes-Sendungsverfolgung ist eine Privatkundenansicht und wird deshalb nicht als Geschäftskundenportal verwendet.
 4. Bei unbekannten oder mehrdeutigen Codes erfolgt keine automatische Anbieterzuordnung. In diesem Fall den Paketdienst über **„PAKETDIENST MANUELL AUSWÄHLEN“** auswählen und anschließend **„SENDUNGSNUMMER AN AUSGEWÄHLTEN ANBIETER ÜBERGEBEN“** oder **„GESCHÄFTSKUNDEN-EINSTIEG ÖFFNEN“** verwenden.
 5. Anmeldung und weitere Geschäftsvorgänge erfolgen ausschließlich beim jeweiligen Anbieter.
 
-**Wichtig:** TRAKUNA überträgt keine Sendungsnummer an einen TRAKUNA-Server. Hermes nutzt den offiziellen, aus dem Website-Formular abgeleiteten Tracking-Pfad. Für Anbieter ohne nachgewiesene direkte Übergabe wird die Nummer lokal kopiert und die offizielle Businessseite geöffnet. Undokumentierte URL-Parameter werden nicht verwendet.
+**Wichtig:** TRAKUNA überträgt keine Sendungsnummer an einen TRAKUNA-Server. Für keinen Anbieter wird ein nicht verifizierter Tracking-URL-Parameter verwendet. Hermes öffnet das offizielle Geschäftskundenportal; die Nummer wird lokal kopiert. Die separate öffentliche Hermes-Sendungsverfolgung ist keine B2B-Portalansicht.
 
 ## Unterstützte Anbieter-Einstiege
 
