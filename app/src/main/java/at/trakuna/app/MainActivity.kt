@@ -332,7 +332,11 @@ class MainActivity : ComponentActivity() {
                 CarrierDetector.normalize(rawCode)
             }
             if (adapter == null || trackingNumber.length !in 5..60 || trackingNumber.any { it.isISOControl() } ||
-                (adapter.id == "gls" && trackingNumber.length != 8)) {
+                (adapter.id == "gls" && (
+                    trackingNumber.length != 8 ||
+                        trackingNumber.none(Char::isLetter) ||
+                        trackingNumber.none(Char::isDigit)
+                    ))) {
                 status = if (adapter?.id == "gls") {
                     "GLS benötigt die 8-stellige TrackID mit Buchstaben und Zahlen (z. B. P3L11002). Eine reine 8-/12-stellige Zahl wird nicht als TrackID verwendet."
                 } else {

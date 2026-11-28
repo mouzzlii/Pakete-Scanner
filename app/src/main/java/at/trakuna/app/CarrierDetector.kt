@@ -26,12 +26,25 @@ internal object CarrierDetector {
     fun extractGlsTrackId(raw: String): String? {
         val cleaned = raw.trim().uppercase(Locale.ROOT)
             .removePrefix("]C1").removePrefix("]C0").removePrefix("]D2")
+        fun isTrackId(candidate: String): Boolean =
+            candidate.length == 8 &&
+                candidate.any(Char::isLetter) &&
+                candidate.any(Char::isDigit)
+
+        // Prefer a value explicitly associated with the printed Track-ID caption.
+        val labelled = Regex(
+            """(?:GLS\\s*)?(?:TRACK[\\s_-]*ID|TRACKING[\\s_-]*ID)\\s*[:#=-]?\\s*([A-Z0-9]{8})(?![A-Z0-9])"""
+        ).find(cleaned)?.groupValues?.get(1)
+        if (labelled != null && isTrackId(labelled)) return labelled
+
+        // Several plausible references are ambiguous: never choose the first.
         val candidates = Regex("""(?<![A-Z0-9])[A-Z0-9]{8}(?![A-Z0-9])""")
             .findAll(cleaned)
             .map { it.value }
-        return candidates.firstOrNull { candidate ->
-            candidate.any(Char::isLetter) && candidate.any(Char::isDigit)
-        }
+            .filter(::isTrackId)
+            .distinct()
+            .toList()
+        return candidates.singleOrNull()
     }
 
     fun detect(raw: String): String? {

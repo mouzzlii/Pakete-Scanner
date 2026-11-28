@@ -33,6 +33,8 @@ class CarrierDetectorTest {
         assertEquals("GLS / YourGLS", CarrierDetector.detect("]C1P3L11002"))
         assertEquals("P3L11002", CarrierDetector.extractGlsTrackId("GLS Track-ID: P3L11002"))
         assertEquals("ZDAJRXQ4", CarrierDetector.extractGlsTrackId("GLS ZDAJRXQ4 872123456789"))
+        assertEquals("P3L11002", CarrierDetector.extractGlsTrackId("GLS Track-ID: P3L11002 8A7B6C5D 872123456789"))
+        assertNull(CarrierDetector.extractGlsTrackId("GLS 8A7B6C5D P3L11002 872123456789"))
     }
 
     @Test fun numericGlsParcelNumbersAreNotMistakenForAlphanumericTrackIds() {
