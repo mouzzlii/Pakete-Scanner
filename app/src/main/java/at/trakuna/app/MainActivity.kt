@@ -10,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.print.PrintManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -111,6 +112,44 @@ class MainActivity : ComponentActivity() {
         var pairedPrinters by remember { mutableStateOf(listOf<Pair<BluetoothDevice, String>>()) }
         var discoveredPrinters by remember { mutableStateOf(listOf<DiscoveredPrinter>()) }
         val coroutineScope = rememberCoroutineScope()
+        val pdfLabelPicker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) {
+                printerStatus = "Lese ausgewähltes PDF-Etikett …"
+                coroutineScope.launch {
+                    val pdfResult = withContext(Dispatchers.IO) {
+                        runCatching {
+                            this@MainActivity.contentResolver.openInputStream(uri)?.use { input ->
+                                readPdfLabel(input)
+                            } ?: error("PDF-Datei konnte nicht geöffnet werden.")
+                        }
+                    }
+                    pdfResult.fold(
+                        onSuccess = { pdfBytes ->
+                            try {
+                                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "TRAKUNA-Versandlabel.pdf"
+                                val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+                                printManager.print(
+                                    "TRAKUNA-Versandlabel",
+                                    PdfLabelPrintAdapter(pdfBytes, name),
+                                    null
+                                )
+                                printerStatus = "Android-Druckdialog geöffnet. Drucker auswählen und Etikettengröße sowie Skalierung in der Vorschau prüfen."
+                                DiagnosticLog.record(this@MainActivity, "INFO", "Drucker-PDF", "Vom Nutzer ausgewähltes PDF-Etikett an Android-Druckdienst übergeben.")
+                            } catch (_: Exception) {
+                                printerStatus = "Android-Druckdienst konnte nicht gestartet werden. Prüfe, ob ein Druckdienst eingerichtet ist."
+                                DiagnosticLog.record(this@MainActivity, "WARN", "Drucker-PDF", "Übergabe des PDF-Etiketts an Android-Druckdienst fehlgeschlagen.")
+                            }
+                        },
+                        onFailure = { error ->
+                            printerStatus = error.message ?: "PDF-Etikett konnte nicht gelesen werden."
+                            DiagnosticLog.record(this@MainActivity, "WARN", "Drucker-PDF", "PDF-Etikett wurde abgewiesen oder konnte nicht gelesen werden.")
+                        }
+                    )
+                }
+            }
+        }
         val printerDiscovery = remember {
             PrinterDiscovery(
                 applicationContext,
@@ -524,6 +563,7 @@ class MainActivity : ComponentActivity() {
                         onIppPathChange = { printerIppPath = it },
                         onToggleIppSecure = { printerIppSecure = !printerIppSecure },
                         onProbeIpp = { probeIppPrinter() },
+                        onSelectPdfLabel = { pdfLabelPicker.launch(arrayOf("application/pdf")) },
                         pairedPrinters = pairedPrinters,
                         discoveredPrinters = discoveredPrinters,
                         onDiscoverNetwork = { startNetworkPrinterDiscovery() },

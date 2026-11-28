@@ -37,6 +37,7 @@ internal fun PrinterConnectionSection(
     onIppPathChange: (String) -> Unit,
     onToggleIppSecure: () -> Unit,
     onProbeIpp: () -> Unit,
+    onSelectPdfLabel: () -> Unit
     pairedPrinters: List<Pair<BluetoothDevice, String>>,
     discoveredPrinters: List<DiscoveredPrinter>,
     onDiscoverNetwork: () -> Unit,
@@ -119,6 +120,16 @@ internal fun PrinterConnectionSection(
                 enabled = host.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("DRUCKERFÄHIGKEITEN ABFRAGEN") }
+            HorizontalDivider()
+            Text("Vorhandenes Versandlabel drucken", fontWeight = FontWeight.SemiBold)
+            Text(
+                "PDF-Label aus dem Anbieterportal auswählen. Android öffnet den System-Druckdialog und übergibt das Original-PDF an einen eingerichteten Druckdienst. Kein neues Label wird erzeugt.",
+                fontSize = 11.sp,
+                color = Color.DarkGray
+            )
+            OutlinedButton(onClick = onSelectPdfLabel, modifier = Modifier.fillMaxWidth()) {
+                Text("PDF-VERSANDLABEL AUSWÄHLEN & DRUCKEN")
+            }
             HorizontalDivider()
             Text("RAW-TCP-Verbindung (manuelle Eingabe)", fontWeight = FontWeight.SemiBold)
             OutlinedTextField(

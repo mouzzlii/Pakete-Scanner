@@ -53,7 +53,8 @@ Die Netzwerkprüfung läuft außerhalb des UI-Threads und verwendet ein Verbindu
 - Die Transport-Schnittstelle ist herstellerunabhängig und benötigt kein bestimmtes Druckermodell. Sie kann aber nicht automatisch jedes Druckprotokoll oder jedes Bluetooth-Profil übersetzen.
 - Es ist immer nur eine aktive Druckerverbindung vorgesehen; beim Wechsel wird die vorherige Verbindung geschlossen.
 - Beim Verlassen/Beenden der Activity wird die aktive Verbindung geschlossen.
-- Es werden weiterhin keine Druckdaten oder Etiketten gesendet oder erzeugt.
+- Vorhandene Versandlabel-PDFs können vom Nutzer über die Android-Dateiauswahl an das Android Print Framework übergeben werden. Die PDF-Bytes werden unverändert weitergereicht; der Android-Systemdruckdienst übernimmt Druckerauswahl und Protokoll. Die Druckvorschau und Etikettengröße müssen vor dem Druck geprüft werden.
+- Kein direkter RAW-/IPP-/Bluetooth-Druckdatenversand aus TRAKUNA; die gehaltenen Verbindungen bleiben vorerst reine Verbindungstests.
 - Eine gehaltene TCP-Verbindung oder erfolgreiche SPP-Verbindung beweist weder IPP-Unterstützung noch Druckbereitschaft. Port 631 allein ist kein Nachweis für eine vollständige IPP-Implementierung.
 - Die Erkennung nutzt mDNS/DNS-SD-Ankündigungen. Ein vom Nutzer gestarteter IPP/IPPS-Get-Printer-Attributes-Test fragt Geräteinformationen, Status und unterstützte Formate ab; er sendet keine Druckaufträge. Ein vollständiger Druckclient, LPR, BLE/GATT und Druckformatadapter fehlen weiterhin.
 
@@ -69,7 +70,7 @@ Die Netzwerkprüfung läuft außerhalb des UI-Threads und verwendet ein Verbindu
 
 - Keine Passwörter oder Zugangsdaten in TRAKUNA.
 - Die separate Paketverwaltung ist ausschließlich eine lokale, unverbindliche Demo mit SQLite. Sie löst keine echte Paketannahme, Abholung, Buchung oder Carrier-Aktion aus. Wegen unverschlüsselter Barcode-Speicherung ausschließlich synthetische Testcodes verwenden. Die lokale Demo bietet eine ausdrücklich bestätigungspflichtige Funktion zum Löschen aller Demo-Einträge auf diesem Gerät.
-- Keine Versandlabel-Erstellung, Etikettenbestellung oder echten Druckaufträge.
+- Keine Versandlabel-Erstellung oder Etikettenbestellung. Ein bereits vom Anbieter heruntergeladenes PDF-Etikett kann nach ausdrücklicher Nutzeraktion über den Android-Systemdruckdienst gedruckt werden.
 - Keine Speicherung gescannter Paketdaten auf einem TRAKUNA-Server.
 - Die Android-App besitzt die INTERNET-Berechtigung ausschließlich für den vom Nutzer gestarteten TCP-Verbindungstest zum manuell eingegebenen Netzwerk-Endpunkt.
 - Der externe HID-Scanner wird als Tastatureingabe unterstützt; es gibt keine native Zebra-SDK-Integration.
@@ -87,7 +88,7 @@ Voraussetzungen: Android Studio (empfohlen), JDK 17 und Android SDK 35.
 - Für statische Android-Prüfungen: `gradle lintDebug`.
 - Für eine Debug-APK: `gradle assembleDebug`.
 
-GitHub Actions führt diese drei Schritte ebenfalls getrennt aus und veröffentlicht die Debug-APK als Build-Artefakt. Die Unit-Tests prüfen Carrier-Erkennung, Paketstatusregeln, lokale Datenbankoperationen einschließlich des expliziten Löschens der Demodaten sowie die Eingabe- und Netzwerkadressregeln. Sie ersetzen keine Kamera-, Browser-, Bluetooth-, Netzwerk- oder Gerätetests.
+GitHub Actions führt diese drei Schritte ebenfalls getrennt aus und veröffentlicht die Debug-APK als Build-Artefakt. Die Unit-Tests prüfen Carrier-Erkennung, Paketstatusregeln, lokale Datenbankoperationen einschließlich des expliziten Löschens der Demodaten, PDF-Eingabegrenzen sowie die Eingabe- und Netzwerkadressregeln. Sie ersetzen keine Kamera-, Browser-, Bluetooth-, Netzwerk- oder Gerätetests.
 
 ## Teststatus
 
