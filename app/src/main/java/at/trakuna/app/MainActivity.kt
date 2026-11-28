@@ -289,8 +289,9 @@ class MainActivity : ComponentActivity() {
         
 
         fun detectCode(raw: String): String? {
-            scannedCode = raw.trim()
-            val match = CarrierDetector.detect(scannedCode)
+            val glsTrackId = CarrierDetector.extractGlsTrackId(raw)
+            scannedCode = glsTrackId ?: raw.trim()
+            val match = CarrierDetector.detect(raw)
             if (match != null) {
                 DiagnosticLog.record(this@MainActivity, "INFO", "Scanner", "Barcode-Muster erkannt; Anbieter-Kandidat zugeordnet.")
                 selected = match
@@ -325,19 +326,33 @@ class MainActivity : ComponentActivity() {
 
         fun openTracking(provider: String, rawCode: String) {
             val adapter = CarrierRegistry.byDisplayName(provider)
-            val trackingNumber = CarrierDetector.normalize(rawCode)
-            if (adapter == null || trackingNumber.length !in 5..60 || trackingNumber.any { it.isISOControl() }) {
-                status = "Anbieter oder Sendungsnummer ist ungültig. Bitte Eingabe prüfen."
+            val trackingNumber = if (adapter?.id == "gls") {
+                CarrierDetector.extractGlsTrackId(rawCode).orEmpty()
+            } else {
+                CarrierDetector.normalize(rawCode)
+            }
+            if (adapter == null || trackingNumber.length !in 5..60 || trackingNumber.any { it.isISOControl() } ||
+                (adapter.id == "gls" && trackingNumber.length != 8)) {
+                status = if (adapter?.id == "gls") {
+                    "GLS benötigt die 8-stellige TrackID mit Buchstaben und Zahlen (z. B. P3L11002). Eine reine 8-/12-stellige Zahl wird nicht als TrackID verwendet."
+                } else {
+                    "Anbieter oder Sendungsnummer ist ungültig. Bitte Eingabe prüfen."
+                }
                 return
             }
             val targetUrl = adapter.businessTrackingUrl
             try {
-                // Business portals are not assumed to accept undocumented query parameters.
-                // Copy the number first so it is ready to paste after business login.
+                // No official Hermes Business deep-link parameter is documented.
+                // Copy the exact identifier before opening the authenticated B2B portal.
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", trackingNumber))
+                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", trackingNumber))
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "Sendungsnummer kopiert – nach der Anmeldung im Suchfeld einfügen.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
-                status = "$provider-Businessseite geöffnet. Sendungsnummer wurde kopiert; falls sie nicht automatisch im Portal erscheint, bitte in das Sendungsfeld einfügen."
+                status = "$provider-Businessseite geöffnet. Sendungsnummer liegt in der Zwischenablage und kann nach der Anmeldung im Suchfeld eingefügt werden."
                 DiagnosticLog.record(this@MainActivity, "INFO", "Sendungsverfolgung", "Businessportal geöffnet; Sendungsnummer in Zwischenablage kopiert und nicht protokolliert.")
             } catch (_: ActivityNotFoundException) {
                 status = "Kein Browser zum Öffnen der Businessseite gefunden."

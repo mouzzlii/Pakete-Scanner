@@ -18,31 +18,44 @@ internal object CarrierDetector {
         return value.replace(Regex("""[\s-]"""), "")
     }
 
+    /**
+     * Extracts the printed GLS TrackID (8 characters, letters AND digits).
+     * Numeric parcel numbers such as 8xxxxxxxxxxx are deliberately not
+     * substituted for the TrackID when a label contains multiple identifiers.
+     */
+    fun extractGlsTrackId(raw: String): String? {
+        val cleaned = raw.trim().uppercase(Locale.ROOT)
+            .removePrefix("]C1").removePrefix("]C0").removePrefix("]D2")
+        val candidates = Regex("""(?<![A-Z0-9])[A-Z0-9]{8}(?![A-Z0-9])""")
+            .findAll(cleaned)
+            .map { it.value }
+        return candidates.firstOrNull { candidate ->
+            candidate.any(Char::isLetter) && candidate.any(Char::isDigit)
+        }
+    }
+
     fun detect(raw: String): String? {
         val value = raw.trim().uppercase(Locale.ROOT)
         val compact = normalize(value)
+        val glsTrackId = extractGlsTrackId(raw)
         return when {
+            // Carrier text is only enough to identify GLS if the actual
+            // alphanumeric TrackID is present; numeric label/barcode IDs
+            // must not be mistaken for the TrackID.
+            value.contains("GLS") && glsTrackId != null -> "GLS / YourGLS"
             value.contains("HERMES") -> "Hermes Geschäftskundenbereich"
-            value.contains("GLS") -> "GLS / YourGLS"
             value.contains("DPD") -> "DPD Business"
             value.contains("UPS") -> "UPS Business / My Choice for Business"
             value.contains("DHL") -> "DHL Geschäftskunden / MyDHL+"
             value.contains("POST") -> "Österreichische Post Geschäftskunden"
-            // Hermes Austria parcel family.
             Regex("""^104\d{19}$""").matches(compact) -> "Hermes Geschäftskundenbereich"
-            // DPD Austria: PIN P + 12 digits or 14-digit parcel number.
             Regex("""^P\d{12}$""").matches(compact) -> "DPD Business"
             Regex("""^\d{14}$""").matches(compact) -> "DPD Business"
-            // UPS 1Z format.
             Regex("""^1Z[A-Z0-9]{16}$""").matches(compact) -> "UPS Business / My Choice for Business"
-            // DHL Express shipment IDs commonly use JD + 18 digits.
             Regex("""^JD\d{18}$""").matches(compact) -> "DHL Geschäftskunden / MyDHL+"
-            // Austrian Post domestic parcel numbers and S10 identifiers.
             Regex("""^10\d{20}$""").matches(compact) -> "Österreichische Post Geschäftskunden"
             Regex("""^[A-Z]{2}\d{9}AT$""").matches(compact) -> "Österreichische Post Geschäftskunden"
-            // GLS ShipIT documents an 8-character alphanumeric TrackID.
-            // Require both letters and digits; do not guess arbitrary long references.
-            Regex("""^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{8}$""").matches(compact) -> "GLS / YourGLS"
+            glsTrackId != null -> "GLS / YourGLS"
             else -> null
         }
     }
