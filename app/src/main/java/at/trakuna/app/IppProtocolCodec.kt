@@ -43,6 +43,7 @@ internal object IppProtocolCodec {
         "printer-make-and-model",
         "printer-state",
         "printer-state-reasons",
+        "printer-is-accepting-jobs",
         "document-format-supported",
         "media-supported",
         "printer-resolution-supported"

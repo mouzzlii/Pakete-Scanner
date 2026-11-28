@@ -226,6 +226,9 @@ internal object IppPrinterProbe {
             }
             val ipp = IppProtocolCodec.parseResponse(http.body)
             require(ipp.requestId == requestId) { "IPP-Antwort gehört nicht zu dieser Anfrage." }
+            require(ipp.statusCode < 0x0400) {
+                "Drucker hat die IPP-Fähigkeitsabfrage abgelehnt (Status 0x%04X).".format(ipp.statusCode)
+            }
             return IppPrinterProbeResult(
                 httpStatus = http.statusCode,
                 ippStatus = ipp.statusCode,

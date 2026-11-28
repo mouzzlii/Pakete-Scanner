@@ -38,6 +38,19 @@ class IppHttpResponseParserTest {
         }
     }
 
+    @Test fun rejectsUnsupportedTransferEncodingAndEmptyBody() {
+        val unsupported = "HTTP/1.1 200 OK\\r\\nTransfer-Encoding: gzip\\r\\n\\r\\nx"
+            .toByteArray(StandardCharsets.ISO_8859_1)
+        assertThrows(IllegalArgumentException::class.java) {
+            IppHttpResponseParser.parse(ByteArrayInputStream(unsupported))
+        }
+        val empty = "HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\n\\r\\n"
+            .toByteArray(StandardCharsets.ISO_8859_1)
+        assertThrows(IllegalArgumentException::class.java) {
+            IppHttpResponseParser.parse(ByteArrayInputStream(empty))
+        }
+    }
+
     @Test fun rejectsDuplicateHeadersAndOversizedDeclaredBody() {
         val duplicate = "HTTP/1.1 200 OK\r\nContent-Length: 1\r\ncontent-length: 1\r\n\r\nx"
             .toByteArray(StandardCharsets.ISO_8859_1)
