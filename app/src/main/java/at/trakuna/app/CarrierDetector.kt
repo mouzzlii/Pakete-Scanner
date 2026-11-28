@@ -32,10 +32,17 @@ internal object CarrierDetector {
                 candidate.any(Char::isDigit)
 
         // Prefer a value explicitly associated with the printed Track-ID caption.
-        val labelled = Regex(
+        val labelledCandidates = Regex(
             """(?:GLS\s*)?(?:TRACK[\s_-]*ID|TRACKING[\s_-]*ID)\s*[:#=-]?\s*([A-Z0-9]{8})(?![A-Z0-9])"""
-        ).find(cleaned)?.groupValues?.get(1)
-        if (labelled != null && isTrackId(labelled)) return labelled
+        ).findAll(cleaned)
+            .map { it.groupValues[1] }
+            .distinct()
+            .toList()
+        if (labelledCandidates.isNotEmpty()) {
+            // A labelled field is authoritative only when it is valid and unique.
+            // Never fall back to another nearby code if the label itself is ambiguous.
+            return labelledCandidates.singleOrNull()?.takeIf(::isTrackId)
+        }
 
         // Several plausible references are ambiguous: never choose the first.
         val candidates = Regex("""(?<![A-Z0-9])[A-Z0-9]{8}(?![A-Z0-9])""")
