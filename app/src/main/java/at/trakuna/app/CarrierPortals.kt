@@ -32,7 +32,7 @@ internal object CarrierRegistry {
         PortalCarrierAdapter(
             "gls",
             "GLS / YourGLS",
-            "https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT",
+            "https://assistantapi.gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT",
             "https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT"
         ),
         PortalCarrierAdapter(

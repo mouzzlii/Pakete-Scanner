@@ -43,7 +43,8 @@ internal object CarrierDetector {
             Regex("""^[A-Z]{2}\d{9}AT$""").matches(compact) -> "Österreichische Post Geschäftskunden"
             // GLS labels can contain letters and digits (not digits only).
             // This is a fallback candidate after more specific carrier formats.
-            Regex("""^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{10,30}$""").matches(compact) ->
+            Regex("""^(?=.*[A-Z]{2})(?=.*\d)[A-Z0-9]{10,30}$""").matches(compact) &&
+                !compact.startsWith("JD") && !compact.startsWith("JJD") ->
                 "GLS / YourGLS"
             else -> null
         }
