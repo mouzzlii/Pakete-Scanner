@@ -48,7 +48,8 @@ class CarrierDetectorTest {
         assertNull(CarrierDetector.detect("AB1234567890CD"))
     }
 
-    @Test fun explicitCarrierTextTakesPrecedence() {
-        assertEquals("GLS / YourGLS", CarrierDetector.detect("GLS 8721335813708"))
+    @Test fun explicitCarrierTextRequiresAnAlphanumericGlsTrackId() {
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("GLS Track-ID ZDAJRXQ4"))
+        assertNull(CarrierDetector.detect("GLS 8721335813708"))
     }
 }
