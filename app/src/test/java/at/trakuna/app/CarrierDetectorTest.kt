@@ -6,7 +6,7 @@ import org.junit.Test
 
 class CarrierDetectorTest {
     @Test fun recognizesConfirmedHermesExampleFormat() {
-        assertEquals("Hermes Geschäftskundenbereich", CarrierDetector.detect("1041606105947440140304"))
+        assertEquals("Hermes Geschäftskundenbereich", CarrierDetector.detect("1040000000000000000000"))
     }
 
     @Test fun recognizesDpdPinFormat() {

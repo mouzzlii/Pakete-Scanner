@@ -33,10 +33,10 @@ class CarrierRegistryTest {
     }
 
     @Test fun hermesSubmitsTrackingNumberThroughOfficialTrackingForm() {
-        val url = CarrierRegistry.trackingUrl("hermes", "1041606105947440140304")!!
+        val url = CarrierRegistry.trackingUrl("hermes", "1040000000000000000000")!!
         assertTrue(url.startsWith("https://www.myhermes.at/sendungsverfolgung/"))
         assertTrue(url.contains("tx_webservices_tracking%5Baction%5D=getTracking"))
-        assertTrue(url.contains("tx_webservices_tracking%5Bid%5D=1041606105947440140304"))
+        assertTrue(url.contains("tx_webservices_tracking%5Bid%5D=1040000000000000000000"))
         assertTrue(url.endsWith("#trackingdetailsansicht"))
     }
 
