@@ -54,6 +54,13 @@ class CarrierDetectorTest {
 
     @Test fun explicitCarrierTextRequiresAnAlphanumericGlsTrackId() {
         assertEquals("GLS / YourGLS", CarrierDetector.detect("GLS Track-ID ZDAJRXQ4"))
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("Z4EIOR5P"))
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("GLS Track-ID: Z4EIOR5P"))
         assertNull(CarrierDetector.detect("GLS 8721335813708"))
+        assertNull(CarrierDetector.detect("8721335813708"))
+    }
+
+    @Test fun recognizesTheReportedHermesTrackingNumber() {
+        assertEquals("Hermes Geschäftskundenbereich", CarrierDetector.detect("1041606105947440140304"))
     }
 }
