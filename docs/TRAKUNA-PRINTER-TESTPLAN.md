@@ -56,7 +56,8 @@ Abnahmekriterien:
 
 ## Zusätzliche Grenzen der aktuellen App
 
-- Die Anbieter- und Sendungsnummern-Aktionen öffnen offizielle Geschäftskunden-Einstiege bzw. Business-Trackingseiten im externen Browser. Beim expliziten Sendungsnummern-Übergabeschritt wird die normalisierte Nummer vorab in die Android-Zwischenablage kopiert; nicht unterstützte oder undokumentierte URL-Parameter werden nicht erfunden. Falls das Portal die Nummer nicht übernimmt, muss sie dort manuell eingefügt werden.
+- Der Scan-/Tracking-Schritt wird über **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** ausdrücklich ausgelöst. Bei erfolgreicher Erkennung öffnet die App die konfigurierte Business-Trackingseite. Für manuelle Auswahl stehen **„SENDUNGSNUMMER AN AUSGEWÄHLTEN ANBIETER ÜBERGEBEN“** und **„GESCHÄFTSKUNDEN-EINSTIEG ÖFFNEN“** zur Verfügung.
+- Beim Sendungsnummern-Übergabeschritt wird die normalisierte Nummer vor dem Browseraufruf in die Android-Zwischenablage kopiert. Nicht unterstützte oder undokumentierte URL-Parameter werden nicht erfunden. Falls das Portal die Nummer nicht selbst übernimmt, muss sie dort manuell eingefügt werden.
 - Ein externer HID-/Tastatur-Scanner gibt Zeichen in das Eingabefeld ein. Der nächste Schritt wird ausdrücklich durch Antippen ausgelöst.
 - GLS-Kandidat: acht alphanumerische Zeichen mit mindestens einem Buchstaben und einer Ziffer (z. B. `P3L11002`). Das ist eine Heuristik und keine definitive Zuordnung; 13-stellige `872…`-EAN-13-Mehrdeutigkeiten werden nicht als GLS-Regel verwendet.
 - Ein erfolgreicher Build ist kein Laufzeit-, Kamera-, Browser-, Netzwerk- oder Bluetooth-Hardwaretest.

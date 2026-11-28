@@ -5,13 +5,12 @@ TRAKUNA ist in dieser Teststufe ein schlanker Barcode-Scanner und Weiterleitungs
 ## Ablauf
 
 1. Barcode mit dem Smartphone-Kamera-Scanner erfassen oder über einen externen HID-/Keyboard-Wedge-Scanner in das Codefeld eingeben.
-2. TRAKUNA zeigt einen möglichen Anbieter an; der Kamera-Scan öffnet noch kein Portal.
-3. **„ANBIETER ERKENNEN & PORTAL ÖFFNEN“** antippen, um den erkannten Anbieter-Einstieg ausdrücklich zu öffnen.
-4. TRAKUNA ordnet nur eindeutig unterstützte Kennzeichen bzw. Barcode-Muster zu. Bei unbekannten oder mehrdeutigen Codes erfolgt keine automatische Zuordnung.
-5. Bei eindeutiger Erkennung öffnet TRAKUNA den hinterlegten Anbieter-Einstieg im externen Android-Browser. Andernfalls kann der Anbieter manuell ausgewählt werden.
-6. Anmeldung und alle weiteren Schritte erfolgen ausschließlich beim jeweiligen Anbieter.
+2. **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** antippen. Erst dann führt TRAKUNA die Erkennung aus und öffnet bei einem unterstützten Treffer die hinterlegte Geschäftskunden-Sendungsverfolgung im externen Android-Browser.
+3. Vor dem Öffnen kopiert TRAKUNA die normalisierte Sendungsnummer in die Android-Zwischenablage. Falls die Businessseite die Nummer nicht selbst übernimmt, kann sie dort eingefügt werden.
+4. Bei unbekannten oder mehrdeutigen Codes erfolgt keine automatische Anbieterzuordnung. In diesem Fall den Paketdienst über **„PAKETDIENST MANUELL AUSWÄHLEN“** auswählen und anschließend **„SENDUNGSNUMMER AN AUSGEWÄHLTEN ANBIETER ÜBERGEBEN“** oder **„GESCHÄFTSKUNDEN-EINSTIEG ÖFFNEN“** verwenden.
+5. Anmeldung und weitere Geschäftsvorgänge erfolgen ausschließlich beim jeweiligen Anbieter.
 
-**Wichtig:** TRAKUNA fügt den Barcode nicht automatisch in das Anbieterportal ein und überträgt ihn nicht an einen TRAKUNA-Server. Der Code bleibt in der App sichtbar.
+**Wichtig:** TRAKUNA überträgt keine Sendungsnummer an einen TRAKUNA-Server. Für die Weiterleitung wird die Nummer lokal in die Android-Zwischenablage kopiert und die offizielle Businessseite im externen Browser geöffnet. Undokumentierte URL-Parameter werden nicht verwendet.
 
 ## Unterstützte Anbieter-Einstiege
 
