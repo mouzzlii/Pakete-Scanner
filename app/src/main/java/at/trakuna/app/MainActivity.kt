@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
             val endpoint = (validation as TcpEndpointValidation.Valid).endpoint
             val path = printerIppPath.trim()
             if (!path.startsWith("/") || path.length > 200 || path.contains("..") ||
-                path.contains('\\\\') || path.contains('?') || path.contains('#') ||
+                path.contains('\\') || path.contains('?') || path.contains('#') ||
                 path.any { it.isISOControl() }) {
                 printerStatus = "IPP-Pfad ungültig. Erlaubt ist ein sicherer Ressourcenpfad wie /ipp/print."
                 return
