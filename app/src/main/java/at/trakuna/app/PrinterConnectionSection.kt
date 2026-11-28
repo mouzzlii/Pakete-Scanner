@@ -29,7 +29,14 @@ private val PrinterForest = Color(0xFF174D39)
 internal fun PrinterConnectionSection(
     host: String,
     port: String,
+    ippPort: String,
+    ippPath: String,
+    ippSecure: Boolean,
     status: String,
+    onIppPortChange: (String) -> Unit,
+    onIppPathChange: (String) -> Unit,
+    onToggleIppSecure: () -> Unit,
+    onProbeIpp: () -> Unit,
     pairedPrinters: List<Pair<BluetoothDevice, String>>,
     discoveredPrinters: List<DiscoveredPrinter>,
     onDiscoverNetwork: () -> Unit,
@@ -47,7 +54,7 @@ internal fun PrinterConnectionSection(
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Text("DRUCKER VERBINDEN", fontWeight = FontWeight.Bold, color = PrinterForest)
             Text(
-                "Modellunabhängige Transportverbindung: WLAN/LAN über RAW-TCP und Bluetooth Classic über SPP. Die Verbindung bleibt bis zum manuellen Trennen geöffnet. Noch kein Druckauftrag.",
+                "WLAN/LAN und Bluetooth-Verbindungen sowie IPP-Fähigkeitsabfrage. Ein erfolgreicher IPP-Test fragt nur Geräteeigenschaften ab und sendet keinen Druckauftrag.",
                 fontSize = 12.sp,
                 color = Color.DarkGray
             )
@@ -82,6 +89,36 @@ internal fun PrinterConnectionSection(
             if (discoveredPrinters.isEmpty()) {
                 Text("Noch keine Netzwerkdrucker gefunden.", fontSize = 11.sp, color = Color.DarkGray)
             }
+            HorizontalDivider()
+            Text("IPP / IPPS – Druckerfähigkeiten abfragen", fontWeight = FontWeight.SemiBold)
+            Text(
+                "Liest Druckername, Modell, Gerätestatus und unterstützte Formate aus. IPPS prüft zusätzlich das TLS-Zertifikat. Kein Druckauftrag.",
+                fontSize = 11.sp,
+                color = Color.DarkGray
+            )
+            OutlinedTextField(
+                value = ippPath,
+                onValueChange = onIppPathChange,
+                label = { Text("IPP-Ressourcenpfad") },
+                placeholder = { Text("/ipp/print") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = ippPort,
+                onValueChange = onIppPortChange,
+                label = { Text("IPP-Port (typisch 631)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedButton(onClick = onToggleIppSecure, modifier = Modifier.fillMaxWidth()) {
+                Text(if (ippSecure) "IPPS (TLS) ausgewählt – zu IPP wechseln" else "IPP (unverschlüsselt) ausgewählt – zu IPPS wechseln")
+            }
+            OutlinedButton(
+                onClick = onProbeIpp,
+                enabled = host.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("DRUCKERFÄHIGKEITEN ABFRAGEN") }
             HorizontalDivider()
             Text("RAW-TCP-Verbindung (manuelle Eingabe)", fontWeight = FontWeight.SemiBold)
             OutlinedTextField(

@@ -98,9 +98,13 @@ class MainActivity : ComponentActivity() {
         var detected by remember { mutableStateOf(false) }
         var printerHost by remember { mutableStateOf("") }
         var printerPort by remember { mutableStateOf("9100") }
+        var printerIppPort by remember { mutableStateOf("631") }
+        var printerIppPath by remember { mutableStateOf("/ipp/print") }
+        var printerIppSecure by remember { mutableStateOf(false) }
         var printerStatus by remember { mutableStateOf("Noch keine Druckerverbindung hergestellt.") }
         var printerConnected by remember { mutableStateOf(false) }
         var printerConnectionAttempt by remember { mutableIntStateOf(0) }
+        var printerIppAttempt by remember { mutableIntStateOf(0) }
         var showManualCarrier by remember { mutableStateOf(false) }
         var showParcelShop by remember { mutableStateOf(false) }
         var showPrinterSettings by remember { mutableStateOf(false) }
@@ -161,6 +165,44 @@ class MainActivity : ComponentActivity() {
 
         fun stopNetworkPrinterDiscovery() {
             printerDiscovery.stop()
+        }
+
+        fun probeIppPrinter() {
+            val attempt = ++printerIppAttempt
+            val validation = TcpEndpointValidator.parse(printerHost, printerIppPort)
+            if (validation is TcpEndpointValidation.Invalid) {
+                printerStatus = validation.reason
+                return
+            }
+            val endpoint = (validation as TcpEndpointValidation.Valid).endpoint
+            val path = printerIppPath.trim()
+            if (!path.startsWith("/") || path.length > 200 || path.contains("..") ||
+                path.contains('\\\\') || path.contains('?') || path.contains('#') ||
+                path.any { it.isISOControl() }) {
+                printerStatus = "IPP-Pfad ungültig. Erlaubt ist ein sicherer Ressourcenpfad wie /ipp/print."
+                return
+            }
+            val secure = printerIppSecure
+            printerStatus = if (secure) "Prüfe IPPS-Druckerfähigkeiten (verschlüsselt) …"
+                else "Prüfe IPP-Druckerfähigkeiten …"
+            DiagnosticLog.record(this@MainActivity, "INFO", "Drucker-IPP", "IPP-Fähigkeitsabfrage gestartet.")
+            coroutineScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        IppPrinterProbe.probe(endpoint.host, endpoint.port, path, secure).summary()
+                    }.getOrElse { error ->
+                        "IPP-Abfrage fehlgeschlagen: ${error.message ?: "Protokollfehler"}"
+                    }
+                }
+                if (attempt != printerIppAttempt) return@launch
+                printerStatus = result
+                DiagnosticLog.record(
+                    this@MainActivity,
+                    if (result.startsWith("IPP-Abfrage:")) "INFO" else "WARN",
+                    "Drucker-IPP",
+                    if (result.startsWith("IPP-Abfrage:")) "IPP-Fähigkeitsabfrage abgeschlossen." else "IPP-Fähigkeitsabfrage fehlgeschlagen; Details nicht protokolliert."
+                )
+            }
         }
 
         fun connectWifiEndpoint() {
@@ -442,13 +484,32 @@ class MainActivity : ComponentActivity() {
                     PrinterConnectionSection(
                         host = printerHost,
                         port = printerPort,
+                        ippPort = printerIppPort,
+                        ippPath = printerIppPath,
+                        ippSecure = printerIppSecure,
                         status = printerStatus,
+                        onIppPortChange = { printerIppPort = it.filter(Char::isDigit).take(5) },
+                        onIppPathChange = { printerIppPath = it },
+                        onToggleIppSecure = { printerIppSecure = !printerIppSecure },
+                        onProbeIpp = { probeIppPrinter() },
                         pairedPrinters = pairedPrinters,
                         discoveredPrinters = discoveredPrinters,
                         onDiscoverNetwork = { startNetworkPrinterDiscovery() },
                         onStopDiscovery = { stopNetworkPrinterDiscovery() },
                         onSelectDiscoveredPrinter = { found ->
                             printerHost = found.host
+                            when (found.serviceType.lowercase()) {
+                                "_ipp._tcp." -> {
+                                    printerIppPort = found.port.toString()
+                                    printerIppPath = found.metadata.resourcePath ?: "/ipp/print"
+                                    printerIppSecure = false
+                                }
+                                "_ipps._tcp." -> {
+                                    printerIppPort = found.port.toString()
+                                    printerIppPath = found.metadata.resourcePath ?: "/ipp/print"
+                                    printerIppSecure = true
+                                }
+                            }
                             // Only the PDL datastream service advertises a direct print-data TCP endpoint.
                             if (found.serviceType.equals("_pdl-datastream._tcp.", ignoreCase = true)) {
                                 printerPort = found.port.toString()
