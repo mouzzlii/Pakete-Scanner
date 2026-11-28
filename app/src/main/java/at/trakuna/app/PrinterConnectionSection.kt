@@ -37,7 +37,7 @@ internal fun PrinterConnectionSection(
     onIppPathChange: (String) -> Unit,
     onToggleIppSecure: () -> Unit,
     onProbeIpp: () -> Unit,
-    onSelectPdfLabel: () -> Unit
+    onSelectPdfLabel: () -> Unit,
     pairedPrinters: List<Pair<BluetoothDevice, String>>,
     discoveredPrinters: List<DiscoveredPrinter>,
     onDiscoverNetwork: () -> Unit,
