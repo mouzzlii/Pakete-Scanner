@@ -26,15 +26,17 @@ class CarrierDetectorTest {
         assertEquals("DHL Geschäftskunden / MyDHL+", CarrierDetector.detect("JD014600006281234567"))
     }
 
-    @Test fun recognizesMixedLetterAndDigitGlsCodes() {
-        assertEquals("GLS / YourGLS", CarrierDetector.detect("AB1234567890CD"))
-        assertEquals("GLS / YourGLS", CarrierDetector.detect("]C1AB1234567890CD"))
-        assertEquals("GLS / YourGLS", CarrierDetector.detect("8721335813708 GLS"))
+    @Test fun recognizesOfficialEightCharacterMixedGlsTrackIds() {
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("P3L11002"))
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("00A6Z78A"))
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("A1234567"))
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("]C1P3L11002"))
     }
 
-    @Test fun doesNotGuessGenericNumericOrUnmatchedCodes() {
+    @Test fun doesNotGuessGenericNumericOrLongAlphanumericCodesAsGls() {
         assertNull(CarrierDetector.detect("123456789012"))
         assertNull(CarrierDetector.detect("AB123CD"))
+        assertNull(CarrierDetector.detect("AB1234567890CD"))
     }
 
     @Test fun explicitCarrierTextTakesPrecedence() {

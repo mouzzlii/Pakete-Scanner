@@ -6,8 +6,7 @@ import java.util.Locale
  * Conservative barcode-to-carrier heuristics.
  *
  * Format matches are candidates, not proof of carrier ownership. Known
- * provider-specific formats are evaluated before the broader GLS alphanumeric
- * fallback to avoid stealing UPS, DHL, DPD, Hermes or Austrian Post numbers.
+ * provider-specific formats are evaluated before the GLS TrackID fallback.
  */
 internal object CarrierDetector {
     fun normalize(raw: String): String {
@@ -41,11 +40,9 @@ internal object CarrierDetector {
             // Austrian Post domestic parcel numbers and S10 identifiers.
             Regex("""^10\d{20}$""").matches(compact) -> "Österreichische Post Geschäftskunden"
             Regex("""^[A-Z]{2}\d{9}AT$""").matches(compact) -> "Österreichische Post Geschäftskunden"
-            // GLS labels can contain letters and digits (not digits only).
-            // This is a fallback candidate after more specific carrier formats.
-            Regex("""^(?=.*[A-Z]{2})(?=.*\d)[A-Z0-9]{10,30}$""").matches(compact) &&
-                !compact.startsWith("JD") && !compact.startsWith("JJD") ->
-                "GLS / YourGLS"
+            // GLS ShipIT documents an 8-character alphanumeric TrackID.
+            // Require both letters and digits; do not guess arbitrary long references.
+            Regex("""^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{8}$""").matches(compact) -> "GLS / YourGLS"
             else -> null
         }
     }

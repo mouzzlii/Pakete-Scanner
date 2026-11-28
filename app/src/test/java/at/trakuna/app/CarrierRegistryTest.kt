@@ -26,10 +26,15 @@ class CarrierRegistryTest {
 
     @Test fun allTrackingDestinationsAreBusinessFacing() {
         assertTrue(CarrierRegistry.businessTrackingUrl("dpd")!!.contains("paketverfolgung-businesskunden"))
-        assertTrue(CarrierRegistry.businessTrackingUrl("gls")!!.contains("authenticate"))
+        assertTrue(CarrierRegistry.businessTrackingUrl("gls")!!.contains("gls-group.eu/authenticate"))
         assertTrue(CarrierRegistry.businessTrackingUrl("hermes")!!.contains("/geschaeftskunden/"))
-        assertTrue(CarrierRegistry.businessTrackingUrl("ups")!!.contains("mychoicebusiness"))
+        assertTrue(CarrierRegistry.businessTrackingUrl("ups")!!.contains("inbound-outbound-shipments"))
         assertTrue(CarrierRegistry.businessTrackingUrl("dhl")!!.contains("mydhl.express.dhl"))
         assertTrue(CarrierRegistry.businessTrackingUrl("at-post")!!.contains("sendungsverfolgung-geschaeftlich"))
+    }
+
+    @Test fun glsEntryUsesTheCanonicalYourGlsLoginHost() {
+        assertTrue(CarrierRegistry.byId("gls")!!.portalUrl.startsWith("https://gls-group.eu/"))
+        assertFalse(CarrierRegistry.byId("gls")!!.portalUrl.contains("assistantapi"))
     }
 }

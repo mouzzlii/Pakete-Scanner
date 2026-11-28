@@ -32,7 +32,7 @@ internal object CarrierRegistry {
         PortalCarrierAdapter(
             "gls",
             "GLS / YourGLS",
-            "https://assistantapi.gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT",
+            "https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT",
             "https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT"
         ),
         PortalCarrierAdapter(
@@ -44,8 +44,8 @@ internal object CarrierRegistry {
         PortalCarrierAdapter(
             "ups",
             "UPS Business / My Choice for Business",
-            "https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship",
-            "https://www.ups.com/mychoicebusiness?loc=en_AT"
+            "https://www.ups.com/at/de/business-solutions/inbound-outbound-shipments",
+            "https://www.ups.com/at/de/business-solutions/inbound-outbound-shipments"
         ),
         PortalCarrierAdapter(
             "dhl",
