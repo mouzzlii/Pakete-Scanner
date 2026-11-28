@@ -33,10 +33,8 @@ class CarrierRegistryTest {
         assertTrue(CarrierRegistry.businessTrackingUrl("at-post")!!.contains("sendungsverfolgung-geschaeftlich"))
     }
 
-    @Test fun hermesUsesTheOfficialTrackingFormAndPrefillsTheNumber() {
-        val number = "1040000000000000000000"
-        val url = CarrierRegistry.trackingUrl("hermes", number)!!
-        assertEquals("https://www.myhermes.at/sendungsverfolgung/trackingnummer/$number/", url)
+    @Test fun noUnverifiedConsumerTrackingUrlIsUsedForBusinessHandoff() {
+        assertNull(CarrierRegistry.trackingUrl("hermes", "1040000000000000000000"))
         assertNull(CarrierRegistry.trackingUrl("gls", "P3L11002"))
     }
 
