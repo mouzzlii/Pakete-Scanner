@@ -75,12 +75,10 @@ internal object CarrierRegistry {
     fun trackingUrl(id: String, trackingNumber: String): String? {
         if (id != "hermes") return null
         require(trackingNumber.isNotBlank() && trackingNumber.all { it.isLetterOrDigit() })
+        // This is the canonical result path produced by submitting the
+        // official GET form on the Hermes Austria business landing page.
         val encoded = java.net.URLEncoder.encode(trackingNumber, Charsets.UTF_8.name())
-        return "https://www.myhermes.at/sendungsverfolgung/?" +
-            "tx_webservices_tracking%5Baction%5D=getTracking&" +
-            "tx_webservices_tracking%5Bcontroller%5D=Tracking&" +
-            "tx_webservices_tracking%5Bid%5D=$encoded&" +
-            "cHash=5fbcdfc7851267c7463f6a43a7b14e00#trackingdetailsansicht"
+        return "https://www.myhermes.at/sendungsverfolgung/trackingnummer/$encoded/"
     }
 }
 
