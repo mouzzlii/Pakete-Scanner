@@ -335,7 +335,7 @@ class MainActivity : ComponentActivity() {
                 DiagnosticLog.record(this@MainActivity, "INFO", "Scanner", "Barcode-Muster erkannt; Anbieter-Kandidat zugeordnet.")
                 selected = match
                 detected = true
-                status = "Anbieter erkannt: $match. Das passende Anbieterportal wird geöffnet."
+                status = "Anbieter-Kandidat erkannt: $match. Die Sendungsnummer wird lokal kopiert; das Geschäftskundenportal wird beim Verfolgen geöffnet."
                 return match
             } else {
                 DiagnosticLog.record(this@MainActivity, "WARN", "Scanner", "Barcode erfasst, Anbieter nicht eindeutig zuordenbar.")
