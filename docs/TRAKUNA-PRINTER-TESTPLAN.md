@@ -45,19 +45,20 @@ Abnahmekriterien:
 
 ## Teststatus (Stand 28.11.2026)
 
-- **Letzter vollständig erfolgreicher App-Build:** Commit `8496634877cddd255ce60408262b41c5ccd1aa2e`, GitHub Actions-Lauf [#46163482211](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46163482211). Unit-Tests, Android Lint, `assembleDebug` und Artefakt-Upload waren erfolgreich.
-- **APK-Artefakt:** `TRAKUNA-2.0-Android`, Artefakt-ID `15269754351`, 9.329.895 Bytes; laut GitHub bis 28.12.2026 verfügbar.
+- **Letzter vollständig erfolgreicher App-Build:** Commit `482bb82f88a4a660eba5b15c81593e13c2b90e9a`, GitHub Actions-Lauf [#46171975057](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46171975057). Unit-Tests, Android Lint, `assembleDebug` und Artefakt-Upload waren erfolgreich.
+- **APK-Artefakt:** `TRAKUNA-2.0-Android`, Artefakt-ID `15274775269`; GitHub-Artefakt ist verfügbar.
 - **Im Android-Testbuild enthalten:** manuelle WLAN/LAN-TCP-Erreichbarkeitsprüfung mit Zeitlimit und Schutz vor öffentlichen Zieladressen; vom Nutzer gestartete DNS-SD/mDNS-Suche für `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp` und `_pdl-datastream._tcp`; Anzeige gekoppelter Bluetooth-Geräte und ausdrücklicher Bluetooth-Classic-SPP-Verbindungsversuch.
-- **IPP-Protokollkomponente:** Get-Printer-Attributes-Anfrage-Encoder und Parser für typisierte Antworten sind implementiert und durch Unit-Tests abgedeckt. Es erfolgt noch keine Live-IPP/IPPS-Anfrage an einen Drucker.
+- **IPP-Protokollkomponente:** Get-Printer-Attributes-Anfrage-Encoder, Parser für typisierte Antworten und ein lokaler IPP/IPPS-Probe sind implementiert und durch Unit-Tests abgedeckt. Der Probe stellt eine echte, vom Nutzer gestartete lokale Netzwerk-Anfrage, prüft HTTP-/IPP-Status und liest Geräteattribute; es wurde noch kein realer Drucker als Hardwareziel dokumentiert.
+- **PDF-Druckübergabe:** Ein vom Nutzer ausgewähltes vorhandenes PDF (max. 20 MB, PDF-Signaturprüfung) wird unverändert an das Android Print Framework übergeben. Android-Druckdienst übernimmt Druckerauswahl und Protokoll.
 - **Build-Grenze:** CI bestätigt Kompilierung, Unit-Tests, statische Android-Lint-Prüfung und APK-Erstellung. Es bestätigt keine reale Kamera-, Browser-, Netzwerk-, WLAN-Multicast-, Bluetooth- oder Druckerhardware-Funktion.
-- **Noch nicht implementiert:** Live-IPP/IPPS-Geräteabfrage, LPR, BLE/GATT und Druckformatadapter. Es werden keine Etiketten- oder sonstigen Druckdaten gesendet.
+- **Noch nicht implementiert:** direkte IPP-Print-Job-, RAW-TCP-, LPR- und Bluetooth-Druckaufträge, BLE/GATT und eigene Druckformatadapter. TRAKUNA sendet über diese gehaltenen Verbindungen keine Druckdaten.
 - **Hardwaretests:** keine aktuellen physischen Druckertests dokumentiert.
 
 
 ## Zusätzliche Grenzen der aktuellen App
 
 - Der Scan-/Tracking-Schritt wird über **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** ausdrücklich ausgelöst. Bei erfolgreicher Erkennung öffnet die App die konfigurierte Business-Trackingseite. Für manuelle Auswahl stehen **„SENDUNGSNUMMER AN AUSGEWÄHLTEN ANBIETER ÜBERGEBEN“** und **„GESCHÄFTSKUNDEN-EINSTIEG ÖFFNEN“** zur Verfügung.
-- Beim Sendungsnummern-Übergabeschritt wird die normalisierte Nummer vor dem Browseraufruf in die Android-Zwischenablage kopiert. Nicht unterstützte oder undokumentierte URL-Parameter werden nicht erfunden. Falls das Portal die Nummer nicht selbst übernimmt, muss sie dort manuell eingefügt werden.
+- Beim Sendungsnummern-Übergabeschritt wird die normalisierte Nummer vor dem Browseraufruf in die Android-Zwischenablage kopiert. Für Hermes ist ein direkter Trackingpfad implementiert; bei anderen Anbietern werden nicht unterstützte oder undokumentierte URL-Parameter nicht erfunden. Falls das Portal die Nummer nicht selbst übernimmt, muss sie dort manuell eingefügt werden.
 - Ein externer HID-/Tastatur-Scanner gibt Zeichen in das Eingabefeld ein. Der nächste Schritt wird ausdrücklich durch Antippen ausgelöst.
 - GLS-Kandidat: acht alphanumerische Zeichen mit mindestens einem Buchstaben und einer Ziffer (z. B. `P3L11002`). Das ist eine Heuristik und keine definitive Zuordnung; 13-stellige `872…`-EAN-13-Mehrdeutigkeiten werden nicht als GLS-Regel verwendet.
 - Ein erfolgreicher Build ist kein Laufzeit-, Kamera-, Browser-, Netzwerk- oder Bluetooth-Hardwaretest.
