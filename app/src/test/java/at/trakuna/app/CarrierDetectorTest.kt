@@ -9,36 +9,32 @@ class CarrierDetectorTest {
         assertEquals("Hermes Geschäftskundenbereich", CarrierDetector.detect("1040000000000000000000"))
     }
 
-    @Test fun recognizesDpdPinFormat() {
+    @Test fun recognizesDpdPinAndParcelFormats() {
         assertEquals("DPD Business", CarrierDetector.detect("P123456789012"))
-    }
-
-    @Test fun recognizesFourteenDigitDpdParcelNumber() {
         assertEquals("DPD Business", CarrierDetector.detect("01234567890123"))
-    }
-
-    @Test fun recognizesDpdNumberWithScannerSymbologyPrefix() {
         assertEquals("DPD Business", CarrierDetector.detect("]C101234567890123"))
         assertEquals("01234567890123", CarrierDetector.normalize("]C1 01234567890123"))
     }
 
     @Test fun recognizesAustrianPostDomesticAndS10Numbers() {
-        assertEquals("Österreichische Post / ELLA", CarrierDetector.detect("1011236513864670170531"))
-        assertEquals("Österreichische Post / ELLA", CarrierDetector.detect("CA482156827AT"))
+        assertEquals("Österreichische Post Geschäftskunden", CarrierDetector.detect("1011236513864670170531"))
+        assertEquals("Österreichische Post Geschäftskunden", CarrierDetector.detect("CA482156827AT"))
     }
 
-    @Test fun recognizesUnambiguousUps1zFormat() {
-        assertEquals("UPS Business / CampusShip", CarrierDetector.detect("1Z999AA10123456784"))
+    @Test fun recognizesUnambiguousUpsAndDhlFormats() {
+        assertEquals("UPS Business / My Choice for Business", CarrierDetector.detect("1Z999AA10123456784"))
+        assertEquals("DHL Geschäftskunden / MyDHL+", CarrierDetector.detect("JD014600006281234567"))
     }
 
-    @Test fun recognizesGlsThirteenDigit872ParcelCode() {
-        assertEquals("GLS / YourGLS", CarrierDetector.detect("8721335813708"))
-        assertEquals("GLS / YourGLS", CarrierDetector.detect("]C18721335813708"))
+    @Test fun recognizesMixedLetterAndDigitGlsCodes() {
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("AB1234567890CD"))
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("]C1AB1234567890CD"))
+        assertEquals("GLS / YourGLS", CarrierDetector.detect("8721335813708 GLS"))
     }
 
-    @Test fun doesNotGuessGenericNumericOrS10Codes() {
+    @Test fun doesNotGuessGenericNumericOrUnmatchedCodes() {
         assertNull(CarrierDetector.detect("123456789012"))
-        assertNull(CarrierDetector.detect("AB123456789CD"))
+        assertNull(CarrierDetector.detect("AB123CD"))
     }
 
     @Test fun explicitCarrierTextTakesPrecedence() {

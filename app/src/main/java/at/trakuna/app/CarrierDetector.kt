@@ -5,8 +5,9 @@ import java.util.Locale
 /**
  * Conservative barcode-to-carrier heuristics.
  *
- * Formats are candidates only; they are not a guarantee of carrier ownership.
- * Unknown or colliding formats deliberately return null and require manual selection.
+ * Format matches are candidates, not proof of carrier ownership. Known
+ * provider-specific formats are evaluated before the broader GLS alphanumeric
+ * fallback to avoid stealing UPS, DHL, DPD, Hermes or Austrian Post numbers.
  */
 internal object CarrierDetector {
     fun normalize(raw: String): String {
@@ -25,24 +26,25 @@ internal object CarrierDetector {
             value.contains("HERMES") -> "Hermes Geschäftskundenbereich"
             value.contains("GLS") -> "GLS / YourGLS"
             value.contains("DPD") -> "DPD Business"
-            value.contains("UPS") -> "UPS Business / CampusShip"
-            value.contains("DHL") -> "DHL Geschäftskunden"
-            value.contains("POST") -> "Österreichische Post / ELLA"
-            // Hermes: confirmed Austrian label family 104 + 19 digits.
+            value.contains("UPS") -> "UPS Business / My Choice for Business"
+            value.contains("DHL") -> "DHL Geschäftskunden / MyDHL+"
+            value.contains("POST") -> "Österreichische Post Geschäftskunden"
+            // Hermes Austria parcel family.
             Regex("""^104\d{19}$""").matches(compact) -> "Hermes Geschäftskundenbereich"
-            // GLS Austria parcel labels commonly use the 13-digit 872… family.
-            // In this parcel-label workflow, prefer GLS over treating it as a retail EAN.
-            Regex("""^872\d{10}$""").matches(compact) -> "GLS / YourGLS"
-            // DPD Austria accepts a P + 12-digit PIN and a 14-digit parcel number.
+            // DPD Austria: PIN P + 12 digits or 14-digit parcel number.
             Regex("""^P\d{12}$""").matches(compact) -> "DPD Business"
             Regex("""^\d{14}$""").matches(compact) -> "DPD Business"
-            // UPS: unambiguous 1Z format.
-            Regex("""^1Z[A-Z0-9]{16}$""").matches(compact) -> "UPS Business / CampusShip"
-            // Austrian Post domestic parcel numbers are 22 digits and start with 10.
-            Regex("""^10\d{20}$""").matches(compact) -> "Österreichische Post / ELLA"
-            // An S10 identifier ending in AT was issued by the Austrian postal operator.
-            Regex("""^[A-Z]{2}\d{9}AT$""").matches(compact) -> "Österreichische Post / ELLA"
-            // Generic EAN/S10 and other numeric formats remain ambiguous.
+            // UPS 1Z format.
+            Regex("""^1Z[A-Z0-9]{16}$""").matches(compact) -> "UPS Business / My Choice for Business"
+            // DHL Express shipment IDs commonly use JD + 18 digits.
+            Regex("""^JD\d{18}$""").matches(compact) -> "DHL Geschäftskunden / MyDHL+"
+            // Austrian Post domestic parcel numbers and S10 identifiers.
+            Regex("""^10\d{20}$""").matches(compact) -> "Österreichische Post Geschäftskunden"
+            Regex("""^[A-Z]{2}\d{9}AT$""").matches(compact) -> "Österreichische Post Geschäftskunden"
+            // GLS labels can contain letters and digits (not digits only).
+            // This is a fallback candidate after more specific carrier formats.
+            Regex("""^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{10,30}$""").matches(compact) ->
+                "GLS / YourGLS"
             else -> null
         }
     }

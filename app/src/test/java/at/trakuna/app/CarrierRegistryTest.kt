@@ -10,9 +10,9 @@ class CarrierRegistryTest {
         assertTrue(ids.containsAll(listOf("dpd", "gls", "hermes", "ups", "dhl", "at-post")))
     }
 
-    @Test fun everyProviderHasAnHttpsEntryPoint() {
+    @Test fun everyProviderHasHttpsBusinessEntryPoints() {
         assertTrue(CarrierRegistry.all.all { it.portalUrl.startsWith("https://") })
-        assertTrue(CarrierRegistry.all.all { it.trackingPageUrl.startsWith("https://") })
+        assertTrue(CarrierRegistry.all.all { it.businessTrackingUrl.startsWith("https://") })
     }
 
     @Test fun providersCanBeLookedUpWithoutDisplayNameCoupling() {
@@ -24,24 +24,12 @@ class CarrierRegistryTest {
         assertEquals(CarrierRegistry.all.map { it.displayName }, CarrierPortals.all.map { it.name })
     }
 
-    @Test fun trackingLinksCarryTheNumberToTheOfficialProviderEndpoint() {
-        assertTrue(CarrierRegistry.trackingUrl("dpd", "01234567890123")!!.contains("locale=de_AT&query=01234567890123"))
-        assertTrue(CarrierRegistry.trackingUrl("gls", "123456789")!!.contains("gls-group.eu/AT/de/paket-verfolgen?match=123456789"))
-        assertTrue(CarrierRegistry.trackingUrl("ups", "1Z999AA10123456784")!!.contains("tracknum=1Z999AA10123456784"))
-        assertTrue(CarrierRegistry.trackingUrl("dhl", "JD014600006281234567")!!.contains("tracking-id=JD014600006281234567"))
-        assertTrue(CarrierRegistry.trackingUrl("at-post", "RR123456789AT")!!.contains("/v2/tnt/sendungssuche?snr=RR123456789AT"))
-    }
-
-    @Test fun hermesSubmitsTrackingNumberThroughOfficialTrackingForm() {
-        val url = CarrierRegistry.trackingUrl("hermes", "1040000000000000000000")!!
-        assertTrue(url.startsWith("https://www.myhermes.at/sendungsverfolgung/"))
-        assertTrue(url.contains("tx_webservices_tracking%5Baction%5D=getTracking"))
-        assertTrue(url.contains("tx_webservices_tracking%5Bid%5D=1040000000000000000000"))
-        assertTrue(url.endsWith("#trackingdetailsansicht"))
-    }
-
-    @Test fun invalidTrackingNumbersAreRejected() {
-        assertNull(CarrierRegistry.trackingUrl("dpd", ""))
-        assertNull(CarrierRegistry.trackingUrl("dpd", "12345\n&evil=true"))
+    @Test fun allTrackingDestinationsAreBusinessFacing() {
+        assertTrue(CarrierRegistry.businessTrackingUrl("dpd")!!.contains("paketverfolgung-businesskunden"))
+        assertTrue(CarrierRegistry.businessTrackingUrl("gls")!!.contains("authenticate"))
+        assertTrue(CarrierRegistry.businessTrackingUrl("hermes")!!.contains("/geschaeftskunden/"))
+        assertTrue(CarrierRegistry.businessTrackingUrl("ups")!!.contains("mychoicebusiness"))
+        assertTrue(CarrierRegistry.businessTrackingUrl("dhl")!!.contains("mydhl.express.dhl"))
+        assertTrue(CarrierRegistry.businessTrackingUrl("at-post")!!.contains("sendungsverfolgung-geschaeftlich"))
     }
 }
