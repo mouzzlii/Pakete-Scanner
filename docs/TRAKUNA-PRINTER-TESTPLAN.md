@@ -43,29 +43,28 @@ Abnahmekriterien:
 - Native Zebra-SDK- oder herstellerspezifische Integration ohne konkreten, freigegebenen Modell-/Protokollnachweis.
 - Behauptung einer universellen Kompatibilität ohne reale Modelltests.
 
-## Teststatus (Stand 27.11.2026)
+## Teststatus (Stand 28.11.2026)
 
-- **CI-Build, Commit `b6b39282e163cfe71372817ef6465847ca2fcae2`:** GitHub Actions-Lauf [#46006540110](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46006540110) vollständig erfolgreich. Unit-Tests, Android Lint, Debug-APK-Build und Artefakt-Upload wurden erfolgreich abgeschlossen.
-- **Unit-Tests:** 11 Tests im aktuellen Lauf erfolgreich. Zusätzlich wurden die reinen Kotlin-Komponenten lokal kompiliert und ein separater 10-Fälle-Smoke-Test erfolgreich ausgeführt; das sind keine Android-Geräte- oder Hardwaretests.
-- **APK-Artefakt:** `TRAKUNA-2.0-Android`, GitHub-Artefakt-ID `15201352884`, ca. 9,25 MB; laut GitHub bis 25.02.2027 verfügbar. Der Download ist über den Workflow-Lauf erreichbar.
-- **Im Android-Testbuild enthalten:** manuelle WLAN/LAN-Host-/Port-Prüfung per TCP mit Zeitlimit; die Anzeige weist ausdrücklich darauf hin, dass Erreichbarkeit keine Drucker- oder IPP-Kompatibilität bestätigt.
-- **Im Android-Testbuild enthalten:** Anzeige bereits gekoppelter Bluetooth-Geräte und ausdrücklicher Verbindungstest über Bluetooth Classic SPP/RFCOMM mit Standard-SPP-UUID; es werden keine Druckdaten gesendet.
-- **Build:** Den aktuellen Build-Status und das zugehörige Artefakt zeigt der [GitHub-Actions-Workflow](https://github.com/mouzzlii/Pakete-Scanner/actions/workflows/trakuna-2.0.yml). Ein erfolgreicher CI-Lauf bestätigt Kompilierung und Artefakterstellung, nicht die reale Gerätefunktion.
-- **Noch nicht implementiert:** IPP/IPPS-Aushandlung und Geräteattribute, mDNS/DNS-SD-Suche, LPR, RAW-TCP-Geräteprofile, BLE/GATT sowie Druckformatadapter.
-- **Hardwaretests:** nicht durchgeführt. Der erfolgreiche CI-Build bestätigt nur die Kompilierung und Artefakterstellung, nicht die Funktion mit einem realen Druckermodell.
+- **Letzter vollständig erfolgreicher App-Build:** Commit `8496634877cddd255ce60408262b41c5ccd1aa2e`, GitHub Actions-Lauf [#46163482211](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46163482211). Unit-Tests, Android Lint, `assembleDebug` und Artefakt-Upload waren erfolgreich.
+- **APK-Artefakt:** `TRAKUNA-2.0-Android`, Artefakt-ID `15269754351`, 9.329.895 Bytes; laut GitHub bis 28.12.2026 verfügbar.
+- **Im Android-Testbuild enthalten:** manuelle WLAN/LAN-TCP-Erreichbarkeitsprüfung mit Zeitlimit und Schutz vor öffentlichen Zieladressen; vom Nutzer gestartete DNS-SD/mDNS-Suche für `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp` und `_pdl-datastream._tcp`; Anzeige gekoppelter Bluetooth-Geräte und ausdrücklicher Bluetooth-Classic-SPP-Verbindungsversuch.
+- **IPP-Protokollkomponente:** Get-Printer-Attributes-Anfrage-Encoder und Parser für typisierte Antworten sind implementiert und durch Unit-Tests abgedeckt. Es erfolgt noch keine Live-IPP/IPPS-Anfrage an einen Drucker.
+- **Build-Grenze:** CI bestätigt Kompilierung, Unit-Tests, statische Android-Lint-Prüfung und APK-Erstellung. Es bestätigt keine reale Kamera-, Browser-, Netzwerk-, WLAN-Multicast-, Bluetooth- oder Druckerhardware-Funktion.
+- **Noch nicht implementiert:** Live-IPP/IPPS-Geräteabfrage, LPR, BLE/GATT und Druckformatadapter. Es werden keine Etiketten- oder sonstigen Druckdaten gesendet.
+- **Hardwaretests:** keine aktuellen physischen Druckertests dokumentiert.
 
 
 ## Zusätzliche Grenzen der aktuellen App
 
-- Die Schaltfläche heißt **„ANBIETER ERKENNEN & PORTAL ÖFFNEN“**. Bei einem erkannten Muster wird nur das offizielle Portal im externen Browser geöffnet; der Barcode wird nicht automatisch in das Portal eingefügt oder an einen TRAKUNA-Server übertragen.
-- Ein externer HID-/Tastatur-Scanner gibt Zeichen in das Eingabefeld ein. Die App erkennt bzw. öffnet den Anbieter erst nach ausdrücklichem Antippen der Schaltfläche.
-- Der 13-stellige `872…`-Beispielcode wird wegen der möglichen EAN-13-Mehrdeutigkeit nicht automatisch GLS zugeordnet; GLS muss in diesem Fall manuell gewählt werden.
+- Die Anbieter- und Sendungsnummern-Aktionen öffnen offizielle Geschäftskunden-Einstiege bzw. Business-Trackingseiten im externen Browser. Beim expliziten Sendungsnummern-Übergabeschritt wird die normalisierte Nummer vorab in die Android-Zwischenablage kopiert; nicht unterstützte oder undokumentierte URL-Parameter werden nicht erfunden. Falls das Portal die Nummer nicht übernimmt, muss sie dort manuell eingefügt werden.
+- Ein externer HID-/Tastatur-Scanner gibt Zeichen in das Eingabefeld ein. Der nächste Schritt wird ausdrücklich durch Antippen ausgelöst.
+- GLS-Kandidat: acht alphanumerische Zeichen mit mindestens einem Buchstaben und einer Ziffer (z. B. `P3L11002`). Das ist eine Heuristik und keine definitive Zuordnung; 13-stellige `872…`-EAN-13-Mehrdeutigkeiten werden nicht als GLS-Regel verwendet.
 - Ein erfolgreicher Build ist kein Laufzeit-, Kamera-, Browser-, Netzwerk- oder Bluetooth-Hardwaretest.
 
 Die Matrix bleibt die Abnahmegrundlage für die weiteren Integrationsstufen.
 
 
-### UI- und Thread-Sicherheit (27.11.2026)
+### UI- und Thread-Sicherheit (28.11.2026)
 
 - Drucker-Verbindungsoberfläche in `PrinterConnectionSection.kt` ausgelagert; die Activity übergibt Status und Aktionen über Callbacks.
 - Bluetooth-SPP-Verbindungsversuche laufen in einem dedizierten Hintergrund-Thread innerhalb einer abbrechbaren Coroutine. Bei Abbruch wird der Socket geschlossen; es werden keine Nutzdaten oder Druckdaten gesendet.
@@ -73,7 +72,7 @@ Die Matrix bleibt die Abnahmegrundlage für die weiteren Integrationsstufen.
 - Diese Codeänderungen sind erst nach erfolgreichem CI-Lauf als Build-validiert zu betrachten; ein realer Bluetooth-Druckertest bleibt erforderlich.
 
 
-### Sicherheitsnachbesserung (27.11.2026)
+### Sicherheitsnachbesserung (28.11.2026)
 
 - Der manuelle Drucker-TCP-Test blockiert öffentliche Zieladressen und Hostnamen, deren DNS-Antworten nicht ausschließlich lokal/privat sind.
 - Die nach Prüfung aufgelöste IP-Adresse wird direkt verbunden, um eine erneute DNS-Auflösung zwischen Prüfung und Verbindung zu vermeiden.
