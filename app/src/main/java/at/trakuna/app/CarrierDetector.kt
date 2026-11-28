@@ -6,7 +6,7 @@ import java.util.Locale
  * Conservative barcode-to-carrier heuristics.
  *
  * Formats are candidates only; they are not a guarantee of carrier ownership.
- * Ambiguous formats deliberately return null and require manual selection.
+ * Unknown or colliding formats deliberately return null and require manual selection.
  */
 internal object CarrierDetector {
     fun normalize(raw: String): String {
