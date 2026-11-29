@@ -7,7 +7,7 @@
 - Pakete aus der Liste entfernen/korrigieren können.
 - Erst nach ausdrücklicher Bestätigung die Übergabe freischalten.
 - Übergabe gruppiert nach Partner: alle Nummern einer Gruppe gemeinsam kopieren und das zugehörige Geschäftskundenportal öffnen.
-- Partneretiketten aus Partnerprogrammen (PDF/Bild) über Android Share/VIEW annehmen und über Android Print Framework drucken.
+- Partneretiketten aus Partnerprogrammen (PDF/Bild) über Android Teilen (ACTION_SEND) annehmen und über Android Print Framework drucken.
 
 ## Explizit ausgeschlossen
 - Keine Sendungsverfolgung, keine Tracking-Ansicht und keine Tracking-Portale.
@@ -21,8 +21,10 @@
 | Österreichische Post | https://plc.post.at/ |
 | Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
 | DPD | https://business.dpd.at/ |
-| GLS | https://gls-group.com/AT/de/password-reset |
-| UPS | https://www.campusship.ups.com/ |
+| GLS | https://gls-group.eu/AT/de/home |
+| UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
+| DHL | https://www.dhl.com/at-de/home/anmelden.html |
+| FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
 ## Datenfluss und Sicherheit
 - Zwischenspeicherung lokal im App-Cache.
@@ -32,9 +34,8 @@
 - Keine echten Sendungsnummern in Tests, Quellcode oder Logs.
 
 ## W-PHONE Designsystem
-- Metallisches Waldgrün und Gold bilden die führende Dachmarken-Farbwelt.
-- Metallisches Blitzblau (Technologie) und Kupfer (unterirdische Technologie) nur als ergänzende Akzente.
-- Originales W-Symbol und ursprüngliche Primärfarbe unverändert lassen; keine Neugenerierung.
+- Originales W-Symbol und ursprüngliche W-PHONE-Primärfarbe unverändert lassen; keine Neugenerierung und keine neue Primärfarbe festlegen.
+- Metallisches Waldgrün, Gold, elektrisches Blitzblau und Kupfer sind ergänzende Material-/UI-Akzente; sie ersetzen nicht die originale Primärfarbe.
 - Gebürstete/polierte Metallwirkung und realistische Reflexionen statt Neon- oder flacher Effektfarben.
 
 ## Druckgrenzen
