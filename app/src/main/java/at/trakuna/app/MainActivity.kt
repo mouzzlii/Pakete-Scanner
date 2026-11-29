@@ -920,12 +920,32 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (reviewVisible) {
+                        val candidateCarriers = CarrierCodeMatcher.candidates(reviewCode)
+                        val orderedCandidates = providers.filter { it in candidateCarriers }
                         AlertDialog(
                             onDismissRequest = { reviewVisible = false },
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Vor dem Hinzufügen bitte die erkannte Sendungsnummer und den Paketpartner kontrollieren.")
+                                    Text(
+                                        "Erkannt als: $reviewSource",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextMuted
+                                    )
+                                    if (reviewCarrier.isBlank() && orderedCandidates.size > 1) {
+                                        Text(
+                                            "Mehrdeutiges Nummernformat. Mögliche Anbieter: ${orderedCandidates.joinToString(", ")}. Bitte anhand des Paketlabels auswählen; TRAKUNA leitet nicht automatisch weiter.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Copper
+                                        )
+                                    } else if (reviewCarrier.isBlank()) {
+                                        Text(
+                                            "Anbieter nicht sicher erkannt. Bitte den Paketpartner anhand des Paketlabels auswählen.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextMuted
+                                        )
+                                    }
                                     OutlinedTextField(
                                         value = reviewCode,
                                         onValueChange = { reviewCode = it },
