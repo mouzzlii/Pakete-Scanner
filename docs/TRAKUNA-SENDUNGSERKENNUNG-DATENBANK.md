@@ -109,3 +109,12 @@ Quelle: [Austrian Post – Labelling and Pre-Advice Manual v6.2, July 2025](http
 - Parser: `app/src/main/java/at/trakuna/app/CarrierCodeMatcher.kt`
 - Regressionstests: `app/src/test/java/at/trakuna/app/CarrierCodeMatcherTest.kt`
 - Diese Datei ist die zentrale, versionierte Referenz der Erkennungsregeln für TRAKUNA 3.1.
+
+## TRAKUNA 3.1 Parser- und UI-Schutzregeln
+
+- Scanner-Payloads bis 4 KB werden angenommen, damit umfangreichere QR-/DataMatrix-Daten nicht schon vor dem Parser verworfen werden.
+- GS1-Trennzeichen (Group Separator) sowie Tab/CR/LF werden beim Eingangscheck toleriert; unbekannte Steuerzeichen werden abgewiesen.
+- Scanquelle (QR-Code, DataMatrix, PDF417 oder normaler Barcode) wird intern unterschieden.
+- Wenn ein 2D-Code keinen eindeutigen Tracking-Identifier enthält, wird kein kompletter Routing-/Coupon-Text als Sendungsnummer gespeichert oder weitergeleitet.
+- Die Scan-Prüfansicht ist sofort editierbar; ein zusätzlicher „Bearbeiten“-Schritt vor der Korrektur entfällt.
+- Die 3.1-Oberfläche nutzt den metallischen Graphit-/Stahl-Look mit Waldgrün, Gold, Kupfer und Electric Blue. Die originale W-Signatur-Grafik wird unverändert aus 3.0 übernommen.
