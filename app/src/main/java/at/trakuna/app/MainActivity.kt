@@ -266,7 +266,18 @@ class MainActivity : ComponentActivity() {
         }, PrintAttributes.Builder().build())
     }
 
-    private fun cacheFile() = File(cacheDir, "trakuna-parcels-v2.txt")
+    private fun cacheFile() = File(filesDir, "trakuna-parcels-v2.txt")
+    private fun audit(action: String, parcel: ParcelEntry, detail: String = "") {
+        val row = listOf(System.currentTimeMillis().toString(), action, parcel.id, parcel.code, parcel.carrier, detail)
+            .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
+        FileOutputStream(File(filesDir, "trakuna-history-v1.log"), true).use {
+            it.write(row.toByteArray(Charsets.UTF_8)); it.fd.sync()
+        }
+    }
+    private fun exportHistory(): String {
+        val file = File(filesDir, "trakuna-history-v1.log")
+        return if (file.exists()) file.readText(Charsets.UTF_8) else "Noch keine Ereignisse protokolliert."
+    }
 
     private fun loadBatch(): List<ParcelEntry> = try {
         AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
@@ -336,9 +347,11 @@ class MainActivity : ComponentActivity() {
                 status = "Dieses Paket ist bereits in der Sammelliste."
                 return
             }
-            val updated = batch + ParcelEntry(UUID.randomUUID().toString(), parcelNumber, selectedCarrier)
+            val newParcel = ParcelEntry(UUID.randomUUID().toString(), parcelNumber, selectedCarrier)
+            val updated = batch + newParcel
             try {
                 saveBatch(updated)
+                audit("PAKET_HINZUGEFÜGT", newParcel, "Scan/Manuelleingabe")
                 batch = updated
                 code = ""
                 carrier = ""
@@ -417,7 +430,7 @@ class MainActivity : ComponentActivity() {
                         val share = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA – Paketliste")
-                            putExtra(Intent.EXTRA_TEXT, batch.joinToString("\n") { it.carrier + " | " + it.code + " | " + it.id })
+                            putExtra(Intent.EXTRA_TEXT, exportHistory())
                         }
                         startActivity(Intent.createChooser(share, "Paketliste exportieren"))
                     }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
@@ -443,13 +456,17 @@ class MainActivity : ComponentActivity() {
                                             DropdownMenu(expanded = itemMenu, onDismissRequest = { itemMenu = false }) {
                                                 providers.forEach { option ->
                                                     DropdownMenuItem(text = { Text(option) }, onClick = {
+                                                        val previous = batch.firstOrNull { it.id == item.id }
                                                         batch = batch.map { if (it.id == item.id) it.copy(carrier = option) else it }
-                                                        saveBatch(batch); confirmed = false; itemMenu = false
+                                                        saveBatch(batch)
+                                                        previous?.let { audit("PARTNER_GEÄNDERT", it.copy(carrier = option), "Neuer Partner: " + option) }
+                                                        confirmed = false; itemMenu = false
                                                     })
                                                 }
                                             }
                                         }
                                         TextButton(onClick = {
+                                            batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
                                             batch = batch.filterNot { it.id == item.id }; saveBatch(batch); confirmed = false
                                         }) { Text("Entfernen") }
                                     }
@@ -468,6 +485,7 @@ class MainActivity : ComponentActivity() {
                             grouped.forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
                                     val numbers = parcels.joinToString("\n") { it.code }
+                                    parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; Businessportal geöffnet") }
                                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
                                     try {
@@ -481,8 +499,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             OutlinedButton(onClick = {
+                                batch.forEach { audit("LISTE_GELEERT", it) }
                                 batch = emptyList(); saveBatch(batch); confirmed = false
-                                status = "Sammelliste geleert."
+                                status = "Sammelliste geleert. Verlauf bleibt gespeichert."
                             }, modifier = Modifier.fillMaxWidth()) { Text("ABGESCHLOSSENE LISTE LEEREN") }
                         }
                     }
