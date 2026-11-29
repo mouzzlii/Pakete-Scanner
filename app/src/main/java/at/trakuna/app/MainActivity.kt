@@ -435,6 +435,7 @@ class MainActivity : ComponentActivity() {
                 audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Neue Nummer: $normalized; neuer Partner: $editCarrier")
                 batch = updated
                 confirmed = false
+                selectedHandoffReady = false
                 editVisible = false
                 status = "Sendungsnummer und Paketpartner wurden aktualisiert."
             } catch (_: Exception) {
@@ -645,7 +646,7 @@ class MainActivity : ComponentActivity() {
                             }
                             if (selectedHandoffReady) ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
-                                    val numbers = parcels.joinToString("\\n") { it.code }
+                                    val numbers = parcels.joinToString("\n") { it.code }
                                     parcels.forEach { audit("PARTNERÜBERGABE", it, "Mehrfachauswahl: Nummer kopiert; Businessportal geöffnet") }
                                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
