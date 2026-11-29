@@ -424,7 +424,13 @@ class MainActivity : ComponentActivity() {
                 .startScan()
                 .addOnSuccessListener { result ->
                     val rawCode = result.rawValue.orEmpty()
-                    detectCode(rawCode)?.let { provider -> openTracking(provider, rawCode) }
+                    detectCode(rawCode)?.let { provider ->
+                        if (CarrierDetector.isExplicitlyIdentified(rawCode, provider)) {
+                            openTracking(provider, rawCode)
+                        } else {
+                            status = "$provider ist ein Format-Kandidat. Der Code allein beweist den Anbieter nicht; bitte vor dem Öffnen kurz bestätigen."
+                        }
+                    }
                 }
                 .addOnFailureListener {
                     status = "Scan nicht möglich. Code kann auch über einen externen Scanner eingegeben werden."
@@ -451,7 +457,7 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(28.dp))
                     Text("Paketdienst weiterleiten", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Barcode scannen. TRAKUNA erkennt den Paketdienst, kopiert die Sendungsnummer und öffnet die offizielle Geschäftskundenseite.",
+                        "Barcode scannen. TRAKUNA erkennt mögliche Anbieterformate. Nur bei expliziter Anbieterkennung wird automatisch geöffnet; reine Nummern müssen kurz bestätigt werden.",
                         color = Color.DarkGray
                     )
                     Spacer(Modifier.height(20.dp))
