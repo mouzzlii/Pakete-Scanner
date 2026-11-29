@@ -21,6 +21,7 @@ import android.provider.Settings
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -48,15 +51,15 @@ import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 
-private val Forest = Color(0xFF0B3D24)
-private val Gold = Color(0xFFD6A53A)
-private val ElectricBlue = Color(0xFF397EAE)
-private val Copper = Color(0xFFAD704B)
-private val SteelGray = Color(0xFF66727A)
-private val Night = SteelGray
-private val Panel = Forest
-private val TextMain = Gold
-private val TextMuted = SteelGray
+private val Forest = Color(0xFF103B2E)
+private val Gold = Color(0xFFD7B56D)
+private val ElectricBlue = Color(0xFF4A9BCB)
+private val Copper = Color(0xFFB87955)
+private val SteelGray = Color(0xFF82919A)
+private val Night = Color(0xFF0D141A)
+private val Panel = Color(0xFF202C34)
+private val TextMain = Color(0xFFE8EDF0)
+private val TextMuted = Color(0xFFA8B4BA)
 private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
@@ -376,7 +379,6 @@ class MainActivity : ComponentActivity() {
         var confirmed by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("") }
         var reviewVisible by remember { mutableStateOf(false) }
-        var reviewEditing by remember { mutableStateOf(false) }
         var reviewCode by remember { mutableStateOf("") }
         var reviewCarrier by remember { mutableStateOf("") }
         var reviewSource by remember { mutableStateOf("Scan") }
@@ -422,7 +424,6 @@ class MainActivity : ComponentActivity() {
                 ?: payloadMatch?.carrier
                 ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
             reviewSource = source
-            reviewEditing = false
             reviewVisible = true
             status = ""
         }
@@ -492,19 +493,40 @@ class MainActivity : ComponentActivity() {
             onSurfaceVariant = Copper, outline = SteelGray
         )) {
             Surface(Modifier.fillMaxSize(), color = Night) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    Modifier.fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF111A21), Color(0xFF25323A), Color(0xFF0B1116))))
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Column(
                         Modifier.fillMaxWidth()
-                            .background(Forest, RoundedCornerShape(16.dp))
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFF103B2E), Color(0xFF35434A), Color(0xFF18252C))),
+                                RoundedCornerShape(18.dp)
+                            )
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Gold)
-                        Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Gold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(id = R.drawable.w_signature_gold_forest),
+                                contentDescription = "Originale W-Signatur",
+                                modifier = Modifier.size(58.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("TRAKUNA 3.1", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
+                            }
+                        }
+                        Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
                         Text(
-                            "Mehrere Pakete scannen. Gemeinsam prüfen. Mit deiner Bestätigung übergeben.",
+                            "Scannen. Sicher zuordnen. Anbieterweise übergeben.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Gold
+                            color = TextMain
                         )
                     }
                     val pages = buildList {
@@ -518,7 +540,7 @@ class MainActivity : ComponentActivity() {
                         pages.forEach { page ->
                             val tint = if (activePage == page) Gold else SteelGray
                             Surface(onClick = { activePage = page }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
-                                color = if (activePage == page) Gold.copy(alpha = 0.14f) else Forest,
+                                color = if (activePage == page) Gold.copy(alpha = 0.16f) else Panel,
                                 border = androidx.compose.foundation.BorderStroke(if (activePage == page) 2.dp else 1.dp, tint)) {
                                 Text(when(page) { "SENDUNGEN" -> "LISTE"; "PORTAL" -> "PORTAL"; "DRUCKEN" -> "DRUCK"; else -> page },
                                     Modifier.padding(vertical = 12.dp), color = tint, fontWeight = FontWeight.Bold,
@@ -553,13 +575,19 @@ class MainActivity : ComponentActivity() {
                             GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
                                 .addOnSuccessListener { result ->
                                     val scanned = result.rawValue.orEmpty()
-                                    if (scanned.isNotBlank()) reviewParcel(scanned, source = "Scan") else status = "Kein Barcode gelesen."
+                                    val scanSource = when (result.format) {
+                                        Barcode.FORMAT_QR_CODE -> "QR-Code"
+                                        Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+                                        Barcode.FORMAT_PDF417 -> "PDF417"
+                                        else -> "Barcode"
+                                    }
+                                    if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
                                 }
                                 .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                         } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                     }, enabled = true,
                         modifier = Modifier.fillMaxWidth()
-                            .background(Forest, RoundedCornerShape(12.dp)),
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF174B3B), Color(0xFF34464C), Color(0xFF1C302B))), RoundedCornerShape(12.dp)),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Gold)
                     ) {
@@ -627,9 +655,9 @@ class MainActivity : ComponentActivity() {
                         LazyColumn(Modifier.height(260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(visibleBatch, key = { it.id }) { item ->
                                 Card(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = CardDefaults.cardColors(containerColor = Panel),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, SteelGray)
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, SteelGray.copy(alpha = 0.7f))
                                 ) {
                                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(
@@ -778,12 +806,12 @@ class MainActivity : ComponentActivity() {
                                         modifier = Modifier.fillMaxWidth(),
                                         label = { Text("Sendungsnummer") },
                                         singleLine = true,
-                                        readOnly = !reviewEditing,
+                                        readOnly = false,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                                     )
                                     ExposedDropdownMenuBox(
                                         expanded = reviewMenu,
-                                        onExpandedChange = { if (reviewEditing) reviewMenu = !reviewMenu }
+                                        onExpandedChange = { reviewMenu = !reviewMenu }
                                     ) {
                                         OutlinedTextField(
                                             value = reviewCarrier.ifBlank { "Paketpartner auswählen" },
@@ -797,7 +825,7 @@ class MainActivity : ComponentActivity() {
                                             expanded = reviewMenu,
                                             onDismissRequest = { reviewMenu = false }
                                         ) {
-                                            if (reviewEditing) providers.forEach { option ->
+                                            providers.forEach { option ->
                                                 DropdownMenuItem(
                                                     text = { Text(option) },
                                                     onClick = { reviewCarrier = option; reviewMenu = false }
@@ -805,7 +833,6 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    if (!reviewEditing) Text("Mit „Bearbeiten“ kannst du Nummer und Anbieter korrigieren.")
                                 }
                             },
                             confirmButton = {
@@ -815,15 +842,10 @@ class MainActivity : ComponentActivity() {
                                 ) { Text("BESTÄTIGEN") }
                             },
                             dismissButton = {
-                                Row {
-                                    TextButton(onClick = {
-                                        reviewEditing = true
-                                    }) { Text("BEARBEITEN") }
-                                    TextButton(onClick = {
-                                        reviewVisible = false
-                                        status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
-                                    }) { Text("ABBRECHEN") }
-                                }
+                                TextButton(onClick = {
+                                    reviewVisible = false
+                                    status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
+                                }) { Text("ABBRECHEN") }
                             }
                         )
                     }
