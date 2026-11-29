@@ -789,13 +789,9 @@ class MainActivity : ComponentActivity() {
                             Text("${selectedParcels.size} Paket(e) · ${selectedParcels.map { it.carrier }.distinct().size} Anbieter", color = Gold)
                             ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
-                                    if (openProviderPortal(partner, parcels)) {
-                                        selectedIds = selectedIds - parcels.map { it.id }.toSet()
-                                        if (selectedIds.isEmpty()) {
-                                            selectedHandoffReady = false
-                                            activePage = "SENDUNGEN"
-                                        }
-                                    }
+                                    // Opening a portal is not proof of parcel processing.
+                                    // Keep the selection until the employee explicitly changes it.
+                                    openProviderPortal(partner, parcels)
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
                                 }
@@ -827,14 +823,10 @@ class MainActivity : ComponentActivity() {
                                     val grouped = ParcelBatchRules.groupByPartner(selectedParcels)
                                     if (grouped.size == 1) {
                                         val (partner, parcels) = grouped.entries.first()
-                                        if (openProviderPortal(partner, parcels)) {
-                                            selectedIds = selectedIds - parcels.map { it.id }.toSet()
-                                            selectedHandoffReady = false
-                                            activePage = "SENDUNGEN"
-                                        } else {
-                                            selectedHandoffReady = true
-                                            activePage = "PORTAL"
-                                        }
+                                        openProviderPortal(partner, parcels)
+                                        // Clipboard/portal launch is only a handoff aid, never a completion signal.
+                                        selectedHandoffReady = true
+                                        activePage = "PORTAL"
                                     } else {
                                         selectedHandoffReady = true
                                         activePage = "PORTAL"
