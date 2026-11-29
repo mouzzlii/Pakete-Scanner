@@ -53,7 +53,7 @@ private val Gold = Color(0xFFD6A53A)
 private val ElectricBlue = Color(0xFF397EAE)
 private val Copper = Color(0xFFAD704B)
 private val SteelGray = Color(0xFF66727A)
-private val Night = Forest
+private val Night = SteelGray
 private val Panel = Forest
 private val TextMain = Gold
 private val TextMuted = SteelGray
@@ -393,7 +393,6 @@ class MainActivity : ComponentActivity() {
         var editCode by remember { mutableStateOf("") }
         var editCarrier by remember { mutableStateOf("") }
         var editMenu by remember { mutableStateOf(false) }
-        val grouped = ParcelBatchRules.groupByPartner(batch)
         val selectedParcels = batch.filter { it.id in selectedIds }
         val visibleBatch = batch.filter {
             searchQuery.isBlank() || it.code.contains(searchQuery.trim(), ignoreCase = true) ||
@@ -587,7 +586,7 @@ class MainActivity : ComponentActivity() {
                             else printConfirmVisible = true
                         } else printMessage = "Bitte zuerst das PDF-/Bildetikett im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
                     }, modifier = Modifier.fillMaxWidth()
-                        .background(Brush.horizontalGradient(listOf(Gold, Copper)), RoundedCornerShape(12.dp)),
+                        .background(Gold, RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
                     ) { Text("ETIKETT DRUCKEN", fontWeight = FontWeight.Bold) }
                     }
@@ -612,7 +611,7 @@ class MainActivity : ComponentActivity() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Gold)
                         Spacer(Modifier.weight(1f))
-                        Text("${batch.size} Pakete", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
+                        Text("${batch.size} Pakete", color = SteelGray, fontWeight = FontWeight.SemiBold)
                     }
                     val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
                     OutlinedButton(onClick = {
@@ -639,10 +638,9 @@ class MainActivity : ComponentActivity() {
                                                 selectedHandoffReady = false
                                             }
                                         )
-                                        var itemMenu by remember(item.id) { mutableStateOf(false) }
                                         Column(Modifier.weight(1f)) {
                                             Text(item.code, fontWeight = FontWeight.SemiBold)
-                                            Text(item.carrier, style = MaterialTheme.typography.bodySmall, color = Gold)
+                                            Text(item.carrier, style = MaterialTheme.typography.bodySmall, color = SteelGray)
                                         }
                                         TextButton(onClick = {
                                             editId = item.id
