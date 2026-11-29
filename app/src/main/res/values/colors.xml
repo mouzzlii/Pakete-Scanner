@@ -5,6 +5,6 @@
     <color name="trakuna_gold">#D6A53A</color>
     <color name="trakuna_electric_blue">#397EAE</color>
     <color name="trakuna_copper">#AD704B</color>
-    <!-- The original W-signature remains black on white; no recoloring. -->
-    <color name="trakuna_icon_background">#FFFFFF</color>
+    <!-- Match the original W-signature artwork: white mark on black. -->
+    <color name="trakuna_icon_background">#000000</color>
 </resources>
