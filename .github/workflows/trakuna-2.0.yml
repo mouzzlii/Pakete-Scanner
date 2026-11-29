@@ -306,6 +306,7 @@ jobs:
                   val pageHeight = (bitmap.height * 72f / 203f).toInt().coerceAtLeast(1)
                   val document = PdfDocument()
                   val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+                  page.canvas.scale(pageWidth.toFloat() / bitmap.width, pageHeight.toFloat() / bitmap.height)
                   page.canvas.drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
                   document.finishPage(page)
                   val pdf = File(cacheDir, "partner-label-${System.currentTimeMillis()}.pdf")
@@ -334,7 +335,7 @@ jobs:
                               }
                               val info = PrintDocumentInfo.Builder("Paketetikett.pdf")
                                   .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                                  .setPageCount(1)
+                                  .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
                                   .build()
                               callback.onLayoutFinished(info, true)
                           }
