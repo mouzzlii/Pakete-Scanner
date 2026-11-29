@@ -15,6 +15,13 @@ class PartnerPortalDirectoryTest {
         assertTrue(PartnerPortalDirectory.urlFor("FedEx").contains("/shipping-tools/online-shipping.html"))
     }
 
+    @Test fun onlyVerifiedDpdPartnerAppHasALaunchTarget() {
+        assertEquals("at.itpro.doorman", PartnerPortalDirectory.partnerAppPackageFor("DPD"))
+        assertEquals(null, PartnerPortalDirectory.partnerAppPackageFor("GLS"))
+        assertEquals(null, PartnerPortalDirectory.partnerAppPackageFor("Hermes"))
+        assertEquals(null, PartnerPortalDirectory.partnerAppPackageFor("Österreichische Post"))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun unknownProviderCannotOpenAnUnverifiedDestination() {
         PartnerPortalDirectory.urlFor("Unknown")
