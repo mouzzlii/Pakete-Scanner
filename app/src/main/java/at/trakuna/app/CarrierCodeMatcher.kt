@@ -20,7 +20,7 @@ object CarrierCodeMatcher {
         // Keep the 7-digit 8xxxxxx pattern only as an observed, provisional format
         // from the user's real parcel tests. Numeric-only 8-character values stay excluded.
         if (
-            (code.length == 8 && code.any { it.isLetter() } && code.all { it.isLetterOrDigit() }) ||
+            (code.length == 8 && code.any { it.isLetter() } && code.any { it.isDigit() } && code.all { it.isLetterOrDigit() }) ||
             Regex("^[0-9]{11,12}$").matches(code) ||
             Regex("^8[0-9]{6}$").matches(code)
         ) {
