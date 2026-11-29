@@ -57,9 +57,11 @@ Hermes: Die verifizierte öffentliche Zielseite ist die offizielle Geschäftskun
 ## TRAKUNA-Farb- und Logo-Kodex
 - Bestehende TRAKUNA-Farben unverändert verwenden: Waldgrün #0B3D24, Gold #D6A53A, elektrisches Blau #397EAE und Kupfer #AD704B.
 - Waldgrün und Gold bilden die primäre App-Fläche; Blau und Kupfer bleiben Akzente.
-- Dachmarke W-Signatur bleibt unverändert und darf nicht nachgezeichnet oder neu erfunden werden.
-- Das referenzierte Originalasset assets/w-signature-logo.png ist in diesem Repository derzeit nicht vorhanden. Das neue runde Android-Launcher-Symbol ist daher ein technisches TRAKUNA-Paketzeichen in der bestehenden Farbpalette und keine Neuzeichnung der W-Signatur. Für die endgültige Kombination mit dem Original-Dachlogo muss die Originaldatei bereitgestellt werden.
-- Android erhält adaptive und explizit runde Launcher-Ressourcen sowie eine Legacy-Kreisvariante.
+- Dachmarke W-Signatur bleibt in Form und Proportion unverändert; sie wird nicht neu gestaltet.
+- Das Originalasset liegt in CHRONOS als `app/src/main/res/drawable-nodpi/w_signature.jpg`. Für TRAKUNA wurde der im Original-JPG eingebettete SVG-Vektorpfad übernommen; damit bleibt das originale schwarze Symbol erhalten, ohne das JPG zu verändern oder eine neue Form zu zeichnen.
+- Das Launcher-Symbol verwendet eine weiße Kreisfläche mit dem originalen schwarzen W-Symbol. Die Android-Maske rundet das adaptive Icon; die Symbolgeometrie bleibt unverändert.
+- Die TRAKUNA-Appfarben bleiben Waldgrün #0B3D24, Gold #D6A53A, elektrisches Blau #397EAE und Kupfer #AD704B; sie werden nicht auf das Originalsymbol übertragen.
+- Android erhält adaptive und explizit runde Launcher-Ressourcen, monochrome Ebene sowie eine Legacy-Kreisvariante.
 
 ## Explizit ausgeschlossen
 - Keine Sendungsverfolgung, keine Tracking-Ansicht und keine Tracking-Portale.
