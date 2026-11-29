@@ -214,7 +214,7 @@ jobs:
                       val mime = intent.type ?: contentResolver.getType(uri).orEmpty()
                       val isPdf = mime.equals("application/pdf", true)
                       val source = File(cacheDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
-                      contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(source).use(input::copyTo) }
+                      contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(source).use { output -> input.copyTo(output) } }
                           ?: throw IllegalStateException("Datei nicht lesbar")
                       if (source.length() == 0L) throw IllegalStateException("Leere Datei")
                       incomingLabel = if (isPdf) source else imageToPdf(source)
