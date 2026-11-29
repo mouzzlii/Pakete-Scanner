@@ -301,7 +301,7 @@ class MainActivity : ComponentActivity() {
         if (!target.exists() && legacy.exists()) runCatching { legacy.copyTo(target, overwrite = false) }
         return target
     }
-    private fun auditEvent(action: String, id: String = "", code: String = "", carrier: String = "", detail: String = "") {
+    private fun auditEvent(action: String, id: String = "", carrier: String = "", detail: String = "") {
         // Tracking numbers must never be persisted in the exportable audit log.
         val row = listOf(System.currentTimeMillis().toString(), action, id, "", carrier, detail)
             .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
@@ -312,7 +312,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun audit(action: String, parcel: ParcelEntry, detail: String = "") =
-        auditEvent(action, parcel.id, "", parcel.carrier, detail)
+        auditEvent(action, parcel.id, parcel.carrier, detail)
     /** Removes legacy tracking numbers from audit storage, including old edit details. */
     private fun sanitizeLegacyAuditLog() {
         val file = File(filesDir, "trakuna-history-v1.log")
