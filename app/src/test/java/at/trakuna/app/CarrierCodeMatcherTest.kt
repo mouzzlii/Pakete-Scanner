@@ -11,9 +11,11 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
-    @Test fun recognizesOfficialEightCharacterGlsTrackIdWithoutMixedCharacterAssumption() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
-        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
+    @Test fun requiresMixedAlphaNumericEightCharacterGlsTrackId() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
+        assertEquals("GLS", CarrierCodeMatcher.suggest("T3ST1234"))
+        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
+        assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
     @Test fun recognizesObservedElevenDigitGlsParcelNumber() {
@@ -34,14 +36,14 @@ class CarrierCodeMatcherTest {
 
     @Test fun extractsGlsTrackIdFromOfficialPrimary2dQrSample() {
         val result = CarrierCodeMatcher.resolvePayload(
-            "ADE 777DE 77727602208452769995N0EYZIDFFZNAAe 3esa081565760 02400001001564887 "
+            "ADE 777DE 77727602208452769995N0EY2IDFFZNAAe 3esa081565760 02400001001564887 "
         )
         assertEquals(CarrierPayloadMatch("GLS", "YZIDFFZN"), result)
     }
 
     @Test fun extractsGlsTrackIdFromOfficialQrSampleWithSeparator() {
         val result = CarrierCodeMatcher.resolvePayload(
-            "ADE 777DE 7771234567890 1234567890 TEST1234AA 3esa123465760 02320001001 "
+            "ADE 777DE 7771234567890 1234567890 T3ST1234AA 3esa123465760 02320001001 "
         )
         assertEquals(CarrierPayloadMatch("GLS", "TEST1234"), result)
     }
