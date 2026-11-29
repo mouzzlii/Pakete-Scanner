@@ -311,6 +311,7 @@ class MainActivity : ComponentActivity() {
         val labels = mapOf(
             "PAKET_HINZUGEFÜGT" to "Paket zur Liste hinzugefügt",
             "PARTNER_GEÄNDERT" to "Paketpartner geändert",
+            "SENDUNGSNUMMER_GEÄNDERT" to "Sendungsnummer/Paketpartner bearbeitet",
             "PAKET_ENTFERNT" to "Paket aus Liste entfernt",
             "PARTNERÜBERGABE" to "Geschäftskundenportal geöffnet / Nummer kopiert",
             "LISTE_GELEERT" to "Paket aus abgeschlossener Liste geleert",
@@ -379,7 +380,19 @@ class MainActivity : ComponentActivity() {
         var reviewSource by remember { mutableStateOf("Scan") }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
+        var searchQuery by remember { mutableStateOf("") }
+        var selectedIds by remember { mutableStateOf(setOf<String>()) }
+        var editVisible by remember { mutableStateOf(false) }
+        var editId by remember { mutableStateOf("") }
+        var editCode by remember { mutableStateOf("") }
+        var editCarrier by remember { mutableStateOf("") }
+        var editMenu by remember { mutableStateOf(false) }
         val grouped = ParcelBatchRules.groupByPartner(batch)
+        val selectedParcels = batch.filter { it.id in selectedIds }
+        val visibleBatch = batch.filter {
+            searchQuery.isBlank() || it.code.contains(searchQuery.trim(), ignoreCase = true) ||
+                it.carrier.contains(searchQuery.trim(), ignoreCase = true)
+        }
 
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             if (raw.length > 160 || raw.any { it.isISOControl() }) {
@@ -400,6 +413,31 @@ class MainActivity : ComponentActivity() {
             reviewEditing = false
             reviewVisible = true
             status = ""
+        }
+
+        fun saveEditedParcel() {
+            val normalized = ParcelCodeNormalizer.normalize(editCode)
+            if (normalized.isBlank() || normalized.length > 120 || editCarrier !in providers) {
+                status = "Bitte eine gültige Sendungsnummer und einen Paketpartner auswählen."
+                return
+            }
+            if (batch.any { it.id != editId && it.code.equals(normalized, ignoreCase = true) }) {
+                status = "Diese Sendungsnummer ist bereits in der Sammelliste."
+                return
+            }
+            val previous = batch.firstOrNull { it.id == editId } ?: return
+            val updatedParcel = previous.copy(code = normalized, carrier = editCarrier)
+            val updated = batch.map { if (it.id == editId) updatedParcel else it }
+            try {
+                saveBatch(updated)
+                audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Neue Nummer: $normalized; neuer Partner: $editCarrier")
+                batch = updated
+                confirmed = false
+                editVisible = false
+                status = "Sendungsnummer und Paketpartner wurden aktualisiert."
+            } catch (_: Exception) {
+                status = "Änderung konnte nicht sicher gespeichert werden."
+            }
         }
 
         fun confirmReviewedParcel() {
@@ -532,6 +570,13 @@ class MainActivity : ComponentActivity() {
                         }
                         startActivity(Intent.createChooser(share, "Paketliste exportieren"))
                     }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Sendungsnummer suchen") },
+                        singleLine = true
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Color(0xFFFFD978))
                         Spacer(Modifier.weight(1f))
@@ -540,19 +585,32 @@ class MainActivity : ComponentActivity() {
                     if (batch.isEmpty()) {
                         Text("Noch keine Pakete gescannt.", style = MaterialTheme.typography.bodySmall)
                     } else {
-                        LazyColumn(Modifier.height(220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(batch, key = { it.id }) { item ->
+                        LazyColumn(Modifier.height(260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(visibleBatch, key = { it.id }) { item ->
                                 Card(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = CardDefaults.cardColors(containerColor = Color(0xFF13271B))
                                 ) {
                                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = item.id in selectedIds,
+                                            onCheckedChange = { checked ->
+                                                selectedIds = if (checked) selectedIds + item.id else selectedIds - item.id
+                                            }
+                                        )
                                         var itemMenu by remember(item.id) { mutableStateOf(false) }
                                         Column(Modifier.weight(1f)) {
                                             Text(item.code, fontWeight = FontWeight.SemiBold)
                                             Text(item.carrier, style = MaterialTheme.typography.bodySmall, color = Gold)
                                         }
-                                        Box {
+                                        Column {
+                                            TextButton(onClick = {
+                                                editId = item.id
+                                                editCode = item.code
+                                                editCarrier = item.carrier
+                                                editVisible = true
+                                            }) { Text("Bearbeiten") }
+                                            Box {
                                             TextButton(onClick = { itemMenu = true }) { Text("Partner ändern") }
                                             DropdownMenu(expanded = itemMenu, onDismissRequest = { itemMenu = false }) {
                                                 providers.forEach { option ->
@@ -565,6 +623,7 @@ class MainActivity : ComponentActivity() {
                                                     })
                                                 }
                                             }
+                                            }
                                         }
                                         TextButton(onClick = {
                                             batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
@@ -573,6 +632,25 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
+                        }
+                        if (selectedParcels.isNotEmpty()) {
+                            Text("${selectedParcels.size} Paket(e) ausgewählt", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
+                            OutlinedButton(onClick = {
+                                val selectedGroups = ParcelBatchRules.groupByPartner(selectedParcels)
+                                selectedGroups.forEach { (partner, parcels) ->
+                                    val numbers = parcels.joinToString("\\n") { it.code }
+                                    parcels.forEach { audit("PARTNERÜBERGABE", it, "Mehrfachauswahl: Nummer kopiert; Businessportal geöffnet") }
+                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
+                                    try {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
+                                        status = "${parcels.size} ausgewählte Nummer(n) für $partner kopiert."
+                                    } catch (_: Exception) {
+                                        status = "Nummern kopiert; Geschäftskundenseite für $partner konnte nicht geöffnet werden."
+                                    }
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("AUSGEWÄHLTE PAKETE ÜBERGEBEN") }
+                            TextButton(onClick = { selectedIds = emptySet() }) { Text("AUSWAHL AUFHEBEN") }
                         }
                         if (!confirmed) {
                             Button(onClick = { confirmed = true; status = "Sammelliste bestätigt. Übergabe an Partner jetzt je Partnergruppe starten." },
@@ -605,6 +683,44 @@ class MainActivity : ComponentActivity() {
                                 status = "Sammelliste geleert. Verlauf bleibt gespeichert."
                             }, modifier = Modifier.fillMaxWidth()) { Text("ABGESCHLOSSENE LISTE LEEREN") }
                         }
+                    }
+                    if (editVisible) {
+                        AlertDialog(
+                            onDismissRequest = { editVisible = false },
+                            title = { Text("SENDUNGSNUMMER BEARBEITEN") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OutlinedTextField(
+                                        value = editCode,
+                                        onValueChange = { editCode = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Sendungsnummer") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                                    )
+                                    ExposedDropdownMenuBox(expanded = editMenu, onExpandedChange = { editMenu = !editMenu }) {
+                                        OutlinedTextField(
+                                            value = editCarrier,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                            label = { Text("Paketpartner") },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(editMenu) }
+                                        )
+                                        ExposedDropdownMenu(expanded = editMenu, onDismissRequest = { editMenu = false }) {
+                                            providers.forEach { option ->
+                                                DropdownMenuItem(text = { Text(option) }, onClick = {
+                                                    editCarrier = option
+                                                    editMenu = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = { TextButton(onClick = { saveEditedParcel() }) { Text("SPEICHERN") } },
+                            dismissButton = { TextButton(onClick = { editVisible = false }) { Text("ABBRECHEN") } }
+                        )
                     }
                     if (reviewVisible) {
                         AlertDialog(
