@@ -9,11 +9,15 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
+    @Test fun recognizesSevenDigitGlsCodeBeginningWithEight() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("8123456"))
+    }
+
     @Test fun rejectsPreviouslyMisroutedNumericThirteenDigitCodeAsGls() {
         assertNull(CarrierCodeMatcher.suggest("8721335813708"))
     }
 
-    @Test fun rejectsNumericEightCharacterCodeAsGls() {
+    @Test fun rejectsOtherNumericEightCharacterCodeAsGls() {
         assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
