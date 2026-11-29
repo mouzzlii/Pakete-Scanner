@@ -652,12 +652,24 @@ class MainActivity : ComponentActivity() {
                             GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
                                 .addOnSuccessListener { result ->
                                     val scanned = result.rawValue.orEmpty()
+                                    // Keep the concrete barcode symbology in the local audit trail.
+                                    // This is diagnostic evidence only; symbology alone must never
+                                    // override an ambiguous carrier match.
                                     val scanSource = when (result.format) {
                                         Barcode.FORMAT_QR_CODE -> "QR-Code"
                                         Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
                                         Barcode.FORMAT_PDF417 -> "PDF417"
                                         Barcode.FORMAT_AZTEC -> "Aztec"
-                                        else -> "Barcode"
+                                        Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
+                                        Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+                                        Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+                                        Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+                                        Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+                                        Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+                                        Barcode.FORMAT_ITF -> "Barcode:ITF"
+                                        Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+                                        Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
+                                        else -> "Barcode:OTHER"
                                     }
                                     if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
                                 }
