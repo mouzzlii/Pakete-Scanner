@@ -504,12 +504,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("START", "SENDUNGEN", "DRUCKEN", "MEHR").forEach { page ->
-                            val tint = when (page) { "START" -> Gold; "SENDUNGEN" -> ElectricBlue; "DRUCKEN" -> Copper; else -> SteelGray }
+                        listOf("START", "SENDUNGEN", "PORTAL", "DRUCKEN", "MEHR").forEach { page ->
+                            val tint = when (page) { "START" -> Gold; "SENDUNGEN" -> ElectricBlue; "PORTAL" -> Copper; "DRUCKEN" -> Gold; else -> SteelGray }
                             Surface(onClick = { activePage = page }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
                                 color = if (activePage == page) tint.copy(alpha = 0.28f) else Forest,
                                 border = androidx.compose.foundation.BorderStroke(if (activePage == page) 2.dp else 1.dp, tint)) {
-                                Text(when(page) { "SENDUNGEN" -> "LISTE"; "DRUCKEN" -> "DRUCK"; else -> page },
+                                Text(when(page) { "SENDUNGEN" -> "LISTE"; "PORTAL" -> "PORTAL"; "DRUCKEN" -> "DRUCK"; else -> page },
                                     Modifier.padding(vertical = 12.dp), color = tint, fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
@@ -607,10 +607,10 @@ class MainActivity : ComponentActivity() {
                         Text("${batch.size} Pakete", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val allVisibleSelected = visibleBatch.isNotEmpty() && visibleBatch.all { it.id in selectedIds }
+                        val allVisibleSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
                         Button(onClick = {
-                            selectedIds = if (allVisibleSelected) selectedIds - visibleBatch.map { it.id }.toSet()
-                            else selectedIds + visibleBatch.map { it.id }
+                            selectedIds = if (allVisibleSelected) selectedIds - batch.map { it.id }.toSet()
+                            else selectedIds + batch.map { it.id }
                             selectedHandoffReady = false
                         }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (allVisibleSelected) Copper else ElectricBlue, contentColor = Gold)) {
                             Text(if (allVisibleSelected) "AUSWAHL AUFHEBEN" else "ALLE AUSWÄHLEN", fontWeight = FontWeight.Bold)
@@ -669,6 +669,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
+                    }
+                    if (activePage == "PORTAL") {
+                        Text("GESCHÄFTSKUNDEN-ÜBERGABE", color = Copper, fontWeight = FontWeight.Bold)
+                        Text("Nur bestätigte Sendungen werden je Paketpartner an das passende Businessportal übergeben.", color = Gold)
                         if (selectedParcels.isNotEmpty()) {
                             Text("${selectedParcels.size} Paket(e) ausgewählt", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
                             if (!selectedHandoffReady) {
@@ -725,7 +730,6 @@ class MainActivity : ComponentActivity() {
                                 status = "Sammelliste geleert. Verlauf bleibt gespeichert."
                             }, modifier = Modifier.fillMaxWidth()) { Text("ABGESCHLOSSENE LISTE LEEREN") }
                         }
-                    }
                     }
                     if (activePage == "DRUCKEN") {
                         OutlinedButton(onClick = { try { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) } catch (_: Exception) { printMessage = "Druckdienste in Android-Einstellungen verwalten." } }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE EINRICHTEN", color = ElectricBlue) }
