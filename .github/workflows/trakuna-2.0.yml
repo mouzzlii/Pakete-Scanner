@@ -360,9 +360,21 @@ jobs:
                                       items(batch, key = { it.id }) { item ->
                                           Card(shape = RoundedCornerShape(10.dp)) {
                                               Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                  var itemMenu by remember(item.id) { mutableStateOf(false) }
                                                   Column(Modifier.weight(1f)) {
                                                       Text(item.code, fontWeight = FontWeight.SemiBold)
-                                                      Text(item.carrier, style = MaterialTheme.typography.bodySmall, color = Copper)
+                                                      Text(item.carrier, style = MaterialTheme.typography.bodySmall, color = Gold)
+                                                  }
+                                                  Box {
+                                                      TextButton(onClick = { itemMenu = true }) { Text("Partner ändern") }
+                                                      DropdownMenu(expanded = itemMenu, onDismissRequest = { itemMenu = false }) {
+                                                          providers.forEach { option ->
+                                                              DropdownMenuItem(text = { Text(option) }, onClick = {
+                                                                  batch = batch.map { if (it.id == item.id) it.copy(carrier = option) else it }
+                                                                  saveBatch(batch); confirmed = false; itemMenu = false
+                                                              })
+                                                          }
+                                                      }
                                                   }
                                                   TextButton(onClick = {
                                                       batch = batch.filterNot { it.id == item.id }; saveBatch(batch); confirmed = false
