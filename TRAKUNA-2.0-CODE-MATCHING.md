@@ -1,45 +1,43 @@
-# TRAKUNA 2.0 – Paket suchen und Partneretiketten drucken
+# TRAKUNA 2.0 – Mehrfachscanner und Partnerübergabe
 
-## Produktumfang
+## Verbindlicher Umfang
+- Mehrere Paketbarcodes nacheinander erfassen; manuelle Eingabe als Ergänzung.
+- Pakete lokal im App-Cache sammeln.
+- Gemeinsame Liste mit Nummer und ausdrücklich ausgewähltem Partner anzeigen.
+- Pakete aus der Liste entfernen/korrigieren können.
+- Erst nach ausdrücklicher Bestätigung die Übergabe freischalten.
+- Übergabe gruppiert nach Partner: alle Nummern einer Gruppe gemeinsam kopieren und das zugehörige Geschäftskundenportal öffnen.
+- Partneretiketten aus Partnerprogrammen (PDF/Bild) über Android Share/VIEW annehmen und über Android Print Framework drucken.
 
-TRAKUNA hat zwei klar begrenzte Aufgaben:
+## Explizit ausgeschlossen
+- Keine Sendungsverfolgung, keine Tracking-Ansicht und keine Tracking-Portale.
+- Kein Lager, kein „Im Lager“-Modus, keine Lagerverwaltung und keine Lager-Menüpunkte.
+- Das Lagersystem wird später separat entwickelt und bleibt aus TRAKUNA heraus.
+- Keine automatische Buchung, Statusänderung oder automatische Formularbefüllung in Partnerportalen.
 
-1. Paket suchen: Barcode/Sendungsnummer erfassen, **Sendungsverfolgung** oder **Im Lager** wählen, Paketdienst auswählen und an dessen Portal weiterleiten.
-2. Etikett drucken: PDF-/Bild-Druckauftrag des Partnerprogramms übernehmen und über TRAKUNA an den ausgewählten Android-Druckdienst/Drucker weitergeben.
+## Partnerziele
+| Partner | Geschäftskundenportal |
+|---|---|
+| Österreichische Post | https://plc.post.at/ |
+| Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
+| DPD | https://business.dpd.at/ |
+| GLS | https://gls-group.com/AT/de/password-reset |
+| UPS | https://www.campusship.ups.com/ |
 
-Keine eigene Sendungsverwaltung, Lagerverwaltung, Annahme, Abholung, Retoure, Versandauftragsverwaltung oder Drucker-/Etikettenerstellung.
+## Datenfluss und Sicherheit
+- Zwischenspeicherung lokal im App-Cache.
+- Paketpartner pro Paket manuell auswählen; Mustererkennung ist kein sicherer Identitätsnachweis.
+- Die Sammelliste wird nicht ohne Nutzerbestätigung übergeben.
+- Bei Übergabe werden die Nummern partnerweise in die Zwischenablage kopiert und das Portal geöffnet. Eine automatische Annahme durch das Portal ist davon unabhängig.
+- Keine echten Sendungsnummern in Tests, Quellcode oder Logs.
 
-## Partnerportale
+## W-PHONE Designsystem
+- Metallisches Waldgrün und Gold bilden die führende Dachmarken-Farbwelt.
+- Metallisches Blitzblau (Technologie) und Kupfer (unterirdische Technologie) nur als ergänzende Akzente.
+- Originales W-Symbol und ursprüngliche Primärfarbe unverändert lassen; keine Neugenerierung.
+- Gebürstete/polierte Metallwirkung und realistische Reflexionen statt Neon- oder flacher Effektfarben.
 
-| Paketdienst | Sendungsverfolgung | Geschäftskunden-/Partnerbereich |
-|---|---|---|
-| Österreichische Post | https://www.post.at/v2/tnt/sendungssuche | https://plc.post.at/ |
-| Hermes | https://www.myhermes.at/privatkunden/kundenservice/wo-ist-meine-sendung/ | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
-| DPD | https://www.dpd.com/at/de/empfangen/paketverfolgung/ | https://business.dpd.at/ |
-| GLS | https://gls-group.eu/AT/de/paket-verfolgen | https://gls-group.com/AT/de/password-reset |
-| UPS | https://www.ups.com/at/de/support/tracking-support/where-is-my-package | https://www.campusship.ups.com/ |
-
-Die Sendungsnummer wird in die Zwischenablage kopiert; automatisches Einfügen in externe Portalformulare ist nicht implementiert.
-
-## Druckweg
-
-- Android-Intent-Empfang für PDF und Bild ist vorgesehen (ACTION_SEND/ACTION_VIEW).
-- TRAKUNA übernimmt den übergebenen Inhalt in den App-Cache.
-- PDF wird an Androids Print Framework übergeben; Bilder werden in ein PDF umgewandelt.
-- Über Android-Druckdialog wählt der Nutzer Druckdienst und Drucker.
-- WLAN oder Bluetooth hängt vom installierten Android-Druckdienst/Treiber und vom konkreten Druckermodell ab. Beispiele sind Mopria- bzw. Hersteller-Druckdienste.
-- Nicht jedes Druckermodell ist ohne passenden Treiber/Druckdienst universell ansprechbar. Eine solche Kompatibilität wird nicht vorgetäuscht.
-- Eine automatische Partnerportal-Rückgabe funktioniert nur, wenn das Partnerprogramm PDF/Bild per Teilen/Öffnen an TRAKUNA übergeben kann. Sonst ist die Übergabe aus dem Download-/Teilen-Menü nötig.
-
-## Erkennung und Sicherheit
-
-- 22-stellige Nummern werden nicht automatisch Post oder Hermes zugeordnet.
-- UPS-, DPD- und GLS-Formate liefern höchstens unverbindliche Hinweise.
-- Unbekannte oder mehrdeutige Nummern bleiben ohne automatische Paketdienstzuordnung.
-- Vor der Weiterleitung ist eine bewusste Auswahl erforderlich.
-- Keine automatische Buchung, Statusänderung oder Carrier-API-Übertragung.
-- Tests verwenden ausschließlich synthetische Nummern.
-
-## Testgrenzen
-
-CI-Build ist kein Nachweis für reale Android-Installation, Partnerportal-Rückgabe oder erfolgreichen Druck auf WLAN-/Bluetooth-Geräten. Diese Ende-zu-Ende-Tests müssen mit echten Partnerprogrammen und konkreten Druckern erfolgen.
+## Druckgrenzen
+- Partnerprogramm muss PDF/Bild via Android Teilen/Öffnen übergeben.
+- Android Print Service/Treiber ist für konkrete WLAN-/Bluetooth-Drucker erforderlich.
+- Universelle Hardwarekompatibilität und automatische Partnerportal-Rückgabe werden nicht behauptet.
