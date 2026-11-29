@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- TRAKUNA brand palette: preserve established values; blue and copper are accents. -->
+    <!-- TRAKUNA application palette; existing values are preserved. -->
     <color name="trakuna_forest">#0B3D24</color>
     <color name="trakuna_gold">#D6A53A</color>
     <color name="trakuna_electric_blue">#397EAE</color>
     <color name="trakuna_copper">#AD704B</color>
+    <!-- The original W-signature remains black on white; no recoloring. -->
+    <color name="trakuna_icon_background">#FFFFFF</color>
 </resources>
