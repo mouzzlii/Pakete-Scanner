@@ -19,14 +19,14 @@ object CarrierCodeMatcher {
         // UPS standard tracking number: 1Z + 16 alphanumeric characters.
         if (Regex("^1Z[A-Z0-9]{16}$").matches(code)) matches += "UPS"
 
-        // GLS ShipIT: 8-character alphanumeric TrackID or 11/12-digit ParcelNumber.
-        // Official GLS documentation defines TrackID as 8 alphanumeric characters.
-        // A numeric 8-character value is accepted as GLS only in exact 8-char form;
-        // other known overlapping formats below remain explicitly ambiguous.
+        // GLS TrackID suggestion is deliberately strict: exactly 8 characters,
+        // with at least one letter AND one digit. Numeric-only or alphabetic-only
+        // values are not auto-assigned to GLS; structured GLS QR payloads are
+        // handled separately by glsTrackIdFromQr().
         if (
-            Regex("^[A-Z0-9]{8}$").matches(code) ||
-            Regex("^[0-9]{11,12}$").matches(code) ||
-            Regex("^8[0-9]{6}$").matches(code)
+            Regex("^[A-Z0-9]{8}$").matches(code) &&
+            code.any { it.isLetter() } &&
+            code.any { it.isDigit() }
         ) {
             matches += "GLS"
         }
