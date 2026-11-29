@@ -9,9 +9,9 @@ class PartnerPortalDirectoryTest {
         assertEquals("https://plc.post.at/", PartnerPortalDirectory.urlFor("Österreichische Post"))
         assertTrue(PartnerPortalDirectory.urlFor("Hermes").contains("/geschaeftskunden/"))
         assertEquals("https://business.dpd.at/", PartnerPortalDirectory.urlFor("DPD"))
-        assertTrue(PartnerPortalDirectory.urlFor("GLS").contains("gls-group.com/authenticate"))
+        assertTrue(PartnerPortalDirectory.urlFor("GLS").contains("gls-group.eu/authenticate"))
         assertTrue(PartnerPortalDirectory.urlFor("UPS").contains("/business-solutions/"))
-        assertEquals("https://www.dhl.com/at-de/home/login.html", PartnerPortalDirectory.urlFor("DHL"))
+        assertEquals("https://mydhl.express.dhl/at/de/home.html", PartnerPortalDirectory.urlFor("DHL"))
         assertTrue(PartnerPortalDirectory.urlFor("FedEx").contains("/shipping-tools/gsm.html"))
     }
 
