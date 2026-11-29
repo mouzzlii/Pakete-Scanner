@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
 import java.io.FileInputStream
@@ -366,7 +368,23 @@ class MainActivity : ComponentActivity() {
                         style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = {
                         try {
-                            GmsBarcodeScanning.getClient(this@MainActivity).startScan()
+                            // Parcel labels are scanned as linear barcodes only.
+                            // QR codes on Hermes labels can contain unrelated service/return data.
+                            val scannerOptions = GmsBarcodeScannerOptions.Builder()
+                                .setBarcodeFormats(
+                                    Barcode.FORMAT_CODE_128,
+                                    Barcode.FORMAT_CODE_39,
+                                    Barcode.FORMAT_CODE_93,
+                                    Barcode.FORMAT_CODABAR,
+                                    Barcode.FORMAT_EAN_13,
+                                    Barcode.FORMAT_EAN_8,
+                                    Barcode.FORMAT_ITF,
+                                    Barcode.FORMAT_UPC_A,
+                                    Barcode.FORMAT_UPC_E
+                                )
+                                .enableAutoZoom()
+                                .build()
+                            GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
                                 .addOnSuccessListener { result ->
                                     val scanned = result.rawValue.orEmpty()
                                     if (scanned.isNotBlank()) addParcel(scanned) else status = "Kein Barcode gelesen."
