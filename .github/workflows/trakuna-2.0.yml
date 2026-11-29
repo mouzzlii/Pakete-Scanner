@@ -256,6 +256,7 @@ jobs:
               }
           }
           
+          @OptIn(ExperimentalMaterial3Api::class)
           class MainActivity : ComponentActivity() {
               private var incomingLabel by mutableStateOf<File?>(null)
               private var incomingLabelName by mutableStateOf("")
