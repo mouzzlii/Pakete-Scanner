@@ -26,9 +26,20 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
-    @Test fun doesNotGuessBetweenFourteenDigitDpdAndHermesFormats() {
+    @Test fun extractsDpdTrackingNumberFromOfficialTwentyEightCharacterBarcode() {
+        val barcode = "1" + "0071106" + "01632532948375" + "179" + "276"
+        assertEquals(28, barcode.length)
+        assertEquals("DPD", CarrierCodeMatcher.suggest(barcode))
+        assertEquals("01632532948375", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
+    }
+
+    @Test fun doesNotGuessBetweenBareFourteenDigitDpdAndHermesFormats() {
         assertEquals(setOf("DPD", "Hermes"), CarrierCodeMatcher.candidates("01234567890123"))
         assertNull(CarrierCodeMatcher.suggest("01234567890123"))
+    }
+
+    @Test fun recognizesHermesHPrefixedNineteenDigitFamily() {
+        assertEquals("Hermes", CarrierCodeMatcher.suggest("H1234567890123456789"))
     }
 
     @Test fun keepsObservedHermesAndPostOverlappingTwentyTwoDigitCodeUnassigned() {
