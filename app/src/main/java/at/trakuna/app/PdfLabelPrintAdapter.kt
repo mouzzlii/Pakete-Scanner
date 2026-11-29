@@ -33,7 +33,12 @@ internal fun readPdfLabel(input: InputStream, maxBytes: Int = MAX_LABEL_PDF_BYTE
     return bytes
 }
 
-/** Passes the original PDF bytes to Android's print framework. */
+/**
+ * Passes the original PDF bytes to Android's print framework.
+ *
+ * The adapter deliberately rejects partial page selections: without parsing and
+ * rewriting the PDF it cannot safely remove unselected pages from the document.
+ */
 internal class PdfLabelPrintAdapter(
     private val pdfBytes: ByteArray,
     private val documentName: String
@@ -71,16 +76,44 @@ internal class PdfLabelPrintAdapter(
             callback.onWriteCancelled()
             return
         }
+        if (pages.isEmpty()) {
+            callback.onWriteFinished(emptyArray())
+            return
+        }
+        if (pages.size != 1 || pages[0] != PageRange.ALL_PAGES) {
+            callback.onWriteFailed(
+                "Teilseiten-Druck wird für unveränderte PDFs nicht unterstützt. Bitte „Alle Seiten“ auswählen."
+            )
+            return
+        }
+
         try {
             ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
-                output.write(pdfBytes)
+                var offset = 0
+                while (offset < pdfBytes.size) {
+                    if (cancellationSignal.isCanceled) {
+                        callback.onWriteCancelled()
+                        return
+                    }
+                    val count = minOf(8192, pdfBytes.size - offset)
+                    output.write(pdfBytes, offset, count)
+                    offset += count
+                }
                 output.flush()
             }
-            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            if (cancellationSignal.isCanceled) {
+                callback.onWriteCancelled()
+            } else {
+                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            }
         } catch (_: FileNotFoundException) {
             callback.onWriteFailed("PDF-Zieldatei konnte nicht geöffnet werden.")
         } catch (_: Exception) {
-            callback.onWriteFailed("PDF-Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
+            if (cancellationSignal.isCanceled) {
+                callback.onWriteCancelled()
+            } else {
+                callback.onWriteFailed("PDF-Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
+            }
         }
     }
 }
