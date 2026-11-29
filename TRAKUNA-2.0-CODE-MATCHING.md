@@ -2,13 +2,15 @@
 
 ## Verbindlicher Umfang
 - Mehrere Paketbarcodes nacheinander erfassen; manuelle Eingabe als Ergänzung.
-- Pakete lokal im App-Cache sammeln.
+- Pakete lokal im App-internen Speicher sammeln.
 - Gemeinsame Liste mit Nummer und ausdrücklich ausgewähltem Partner anzeigen.
-- Pakete aus der Liste entfernen/korrigieren können.
+- Sendungsnummern und Paketpartner vor dem Hinzufügen sowie nachträglich bearbeiten können.
+- Sammelliste nach Sendungsnummer oder Paketpartner durchsuchen.
+- Mehrere Pakete unabhängig auswählen und die Auswahl vor der Übergabe ausdrücklich bestätigen.
 - Erst nach ausdrücklicher Bestätigung die Übergabe freischalten.
 - Übergabe gruppiert nach Partner: alle Nummern einer Gruppe gemeinsam kopieren und die passende österreichische Geschäftskundenseite öffnen.
 - Nummern müssen auf der geöffneten Partnerseite manuell eingefügt werden. Keine automatische Formularbefüllung oder Buchung.
-- Partneretiketten aus Partnerprogrammen (PDF/Bild) über Android Teilen (ACTION_SEND) annehmen und über Android Print Framework drucken.
+- Partneretiketten aus Partnerprogrammen (PDF/Bild) über Android Teilen annehmen; jeder Druckauftrag benötigt eine ausdrückliche Bestätigung, Bearbeiten oder Abbrechen.
 
 ## Erkennungsregeln – konservativ
 Die Erkennung liefert nur dann eine automatische Vorauswahl, wenn genau ein Anbieterformat passt. Überlappende Nummern bleiben unzugeordnet und müssen manuell zugewiesen werden.
@@ -17,12 +19,12 @@ Die Erkennung liefert nur dann eine automatische Vorauswahl, wenn genau ein Anbi
 |---|---|---|
 | GLS | 8-stellige alphanumerische TrackID mit mindestens einem Buchstaben und einer Ziffer; 11- oder 12-stellige numerische ParcelNumber | TrackID und 11 Ziffern automatisch; 12 Ziffern bleiben wegen FedEx-Überschneidung manuell |
 | GLS | 7-stellige Zahl beginnend mit 8 | Ja, vorläufige Regel aus einem realen Nutzertest; nicht als vollständige offizielle GLS-Spezifikation behandeln |
-| GLS | 8-stellige reine Zahl | Nein, wegen früherer Fehlzuordnung |
+| GLS | 8-stellige reine Zahl | Derzeit als GLS-Kandidat erkannt; vor dem Hinzufügen muss die Sendungsnummer in der Prüfdialog bestätigt oder korrigiert werden |
 | DPD | 28-stelliger Code-128-Datensatz: Kennzeichen + Ziel-PLZ + Trackingfeld (4 alphanumerisch + 10 numerisch) + Servicecode + Zielland | Ja; die App extrahiert das 14-stellige Trackingfeld |
 | DPD | 14-stellige reine Zahl allein | Keine automatische Auswahl, weil sie mit Hermes und FedEx kollidiert |
 | DPD | 14-stelliges Feld A4 + N10 mit Buchstaben im A4-Anteil | Eindeutig DPD; automatisch zuordenbar |
 | Hermes | 14 Ziffern oder H + 19 Ziffern | H + 19 ist eindeutig; 14 Ziffern kollidieren mit DPD und FedEx |
-| Hermes | beobachtetes 22-stelliges Muster 104160 + 16 Ziffern | Nur Kandidat; kann mit dem 22-stelligen IdentCode der Österreichischen Post kollidieren |
+| Hermes | beobachtetes 22-stelliges Muster 104160 + 16 Ziffern | Als Hermes erkannt; die Österreichische-Post-Prüfzifferregel wird für diesen Präfix ausdrücklich nicht angewendet |
 | Österreichische Post | 22-stelliger IdentCode, Partnerkennung 10, Prüfziffer Modulo 10 mit Gewichtung 3/1 | Ja, wenn Prüfziffer stimmt und kein weiteres Format passt |
 | UPS | 1Z + 16 alphanumerische Zeichen | Ja |
 | FedEx | 12- oder 14-stellige Trackingnummern | Keine automatische Auswahl: 12 Ziffern kollidieren mit GLS, 14 Ziffern mit DPD/Hermes |
@@ -31,9 +33,9 @@ Die Erkennung liefert nur dann eine automatische Vorauswahl, wenn genau ein Anbi
 Wichtig:
 - Der 13-stellige Fehlertreffer 8721335813708 darf nicht als GLS erkannt werden.
 - 14-stellige rein numerische Werte bleiben wegen DPD/Hermes-Überschneidung unzugeordnet.
-- Der bekannte Hermes-Beispielcode 1041606105947440140304 erfüllt zugleich die österreichische Post-Prüfzifferregel. TRAKUNA darf diesen Code daher nicht automatisch einem Anbieter zuordnen.
+- Der bekannte Hermes-Beispielcode 1041606105947440140304 erfüllt rechnerisch auch die Post-Prüfzifferregel. Der beobachtete 104160-Präfix wird deshalb in der aktuellen Implementierung ausdrücklich als Hermes behandelt; die Zuordnung muss vor dem Hinzufügen bestätigt werden.
 - Unbekannte oder mehrdeutige Nummern bleiben erhalten; keine erzwungene Zuordnung.
-- QR-Codes werden beim Paket-Scan ignoriert, damit Retouren-/Service-QR-Codes nicht den linearen Paketbarcode ersetzen.
+- QR-Codes, Data Matrix, PDF417 und Aztec werden vom Scanner erfasst. Strukturierte Inhalte werden nur dann automatisch extrahiert, wenn genau eine passende Sendungsnummer gefunden wird; andernfalls muss die Nummer im Prüfdialog korrigiert werden.
 
 ## Österreichische Geschäftskundenseiten
 | Partner | Ziel |
@@ -49,8 +51,11 @@ Wichtig:
 Hermes: Die verifizierte öffentliche Zielseite ist die offizielle Geschäftskunden-Übersicht. Der dortige Login im Kopfbereich ist der allgemeine myHermes-Login und darf nicht als bestätigter Geschäftskunden-Login ausgegeben werden.
 
 ## Datenfluss und Sicherheit
-- Zwischenspeicherung lokal im App-Cache.
+- Zwischenspeicherung lokal im App-internen Speicher.
 - Paketpartner pro Paket manuell auswählen; Mustererkennung ist kein sicherer Identitätsnachweis.
+- Jeder Scan und jede manuelle Eingabe muss mit „Bestätigen“, „Bearbeiten“ oder „Abbrechen“ geprüft werden.
+- Mehrfachauswahl wird vor der Übergabe mit einer Vorschau und expliziter Bestätigung geprüft.
+- Änderungen an Sendungsnummern und Paketpartnern werden im lokalen Verlauf protokolliert.
 - Die Sammelliste wird nicht ohne Nutzerbestätigung übergeben.
 - Bei Übergabe werden die Nummern partnerweise in die Zwischenablage kopiert und die offizielle Geschäftskundenseite geöffnet. Der Nutzer fügt sie dort selbst ein.
 - Keine echten Sendungsnummern in Tests, Quellcode oder Logs.
@@ -72,5 +77,7 @@ Hermes: Die verifizierte öffentliche Zielseite ist die offizielle Geschäftskun
 
 ## Druckgrenzen
 - Partnerprogramm muss PDF/Bild via Android Teilen/Öffnen übergeben.
+- Vor jedem Druckauftrag erscheint eine Prüfung mit „Bestätigen & Drucken“, „Bearbeiten“ und „Abbrechen“.
+- Eine Mehrfachauswahl von Paketen ersetzt keine Etikettenzuordnung. Gemeinsamer Druck setzt ein kombiniertes PDF/Etikettendokument voraus.
 - Android Print Service/Treiber ist für konkrete WLAN-/Bluetooth-Drucker erforderlich.
 - Universelle Hardwarekompatibilität und automatische Partnerportal-Rückgabe werden nicht behauptet.
