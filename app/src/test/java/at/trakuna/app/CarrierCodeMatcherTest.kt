@@ -9,6 +9,11 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
+    @Test fun requiresBothLettersAndDigitsInGlsTrackId() {
+        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
+        assertNull(CarrierCodeMatcher.suggest("81234567"))
+    }
+
     @Test fun recognizesElevenDigitGlsParcelNumber() {
         assertEquals("GLS", CarrierCodeMatcher.suggest("12345678901"))
     }
