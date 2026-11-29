@@ -77,6 +77,17 @@ object CarrierCodeMatcher {
     fun suggest(raw: String): String? = candidates(raw).singleOrNull()
 
     /**
+     * A 2D shop-dropoff code is not necessarily a shipment tracking number.
+     * Refuse to pass opaque QR/DataMatrix/PDF417 tokens into the parcel list
+     * unless a complete, unambiguous carrier identifier can be extracted.
+     */
+    fun isUnresolved2dPayload(raw: String, source: String): Boolean {
+        if (source !in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return false
+        if (resolvePayload(raw) != null) return false
+        return suggest(ParcelCodeNormalizer.normalize(raw)) == null
+    }
+
+    /**
      * Extracts an unambiguous parcel identifier from a QR/barcode payload.
      * URLs and structured text often wrap the actual tracking ID in other data.
      * Only complete tokens that independently match a known carrier format are accepted.

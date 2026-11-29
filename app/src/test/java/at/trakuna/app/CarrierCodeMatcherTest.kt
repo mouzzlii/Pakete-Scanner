@@ -1,6 +1,8 @@
 package at.trakuna.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -143,5 +145,20 @@ class CarrierCodeMatcherTest {
 
     @Test fun unknownCodesRequireManualPartnerSelection() {
         assertNull(CarrierCodeMatcher.suggest("123456789012345"))
+    }    
+    @Test fun refusesOpaqueShop2ShopQrTokenAsTrackingNumber() {
+        val opaquePayload = "SHOP2SHOP-DROP-OFF-TOKEN-ABCD-EFGH-123456"
+        assertNull(CarrierCodeMatcher.resolvePayload(opaquePayload))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload(opaquePayload, "QR-Code"))
     }
+
+    @Test fun acceptsVerifiedHermesIdentifierInsideShop2ShopQrPayload() {
+        val payload = "HERMES SHOP2SHOP 1041606105947440140304"
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload(payload, "QR-Code"))
+    }
+
+    @Test fun doesNotApplyQrCredentialGuardToOrdinaryLinearBarcode() {
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("UNKNOWN-CODE-123", "Barcode"))
+    }
+
 }

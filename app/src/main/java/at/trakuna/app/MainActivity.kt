@@ -448,6 +448,10 @@ class MainActivity : ComponentActivity() {
                 return
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw)
+            if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
+                status = "2D-Code erkannt, aber kein eindeutig verifizierter Sendungs-Identifier. Ein Shop2Shop-Abgabecode ist nicht automatisch eine Trackingnummer. Bitte direkt im offiziellen Partnerprogramm verarbeiten."
+                return
+            }
             val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
                 status = if (source == "QR-Code" || source == "DataMatrix" || source == "PDF417") {
@@ -561,7 +565,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("TRAKUNA 3.1.2", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("TRAKUNA 3.1.3", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
                                 Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
                             }
                         }
