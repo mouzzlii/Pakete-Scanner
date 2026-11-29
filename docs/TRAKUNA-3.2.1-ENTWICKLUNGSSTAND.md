@@ -34,6 +34,19 @@ Diese Version folgt verbindlich auf 3.1.3. Android versionCode: 35.
 4. Gemeinsamer Drucker: Kompatibilität der offiziellen Partnerprogramme, Druckertreiber und Geräte praktisch testen.
 5. Fahrerbetrieb: eigene Fahrerrolle und autorisierte Touren-/Zustellsoftware getrennt vom Paketshopbetrieb behandeln.
 
+## Verifizierter CI-Build – 29.11.2026
+
+- **Branch:** `integration/trakuna-3.2.1`
+- **Commit:** `b8f955e738f2012825676e6b32d93e9ef44571a4`
+- **GitHub Actions:** Build TRAKUNA 3.2.1, Lauf **#56**, Run-ID `46270856603`, Ergebnis **success**.
+- **Ausgeführte Gradle-Aufgaben:** `testDebugUnitTest`, `lintDebug`, `assembleDebug`; Build erfolgreich.
+- **APK-Prüfung im Workflow:** Application-ID `at.trakuna.app`, Version `3.2.1`, versionCode `35`; APK-Signatur mit v2 erfolgreich verifiziert.
+- **Artefakt:** `TRAKUNA-3.2.1-Android`, Artefakt-ID `15313993526`, 9.514.598 Byte ZIP; Ablauf laut GitHub **29.12.2026 14:08 UTC**.
+- **Extrahierte APK:** `TRAKUNA-3.2.1-GLS-AAT-test.apk`, 10.254.240 Byte; SHA-256 `c797a6f1b9828cd7ba088b45d5a127498a3bf0d88a78f70336db88776f5cea00`.
+- **Zusätzlicher GLS-Regressionstest:** Österreichischer Primary2D-Payload mit Präfix `AAT` wird auf `GLS / TEST5678` aufgelöst.
+- **Grenze des Nachweises:** CI belegt automatisierte Tests, Lint, Build und APK-Prüfung. Pixel-Installation, echte GLS-/Hermes-Scans, Partnerportalablauf und physischer Druckertest sind dadurch nicht belegt und bleiben offen.
+- **Build-Typ:** Debug-/Test-APK; keine Produktionsfreigabe.
+
 ## Abnahme 3.2.1
 - Unit-Tests, Android Lint, APK-Build und APK-Signaturprüfung müssen im CI erfolgreich sein.
 - APK muss versionName 3.2.1 und versionCode 35 ausweisen.
