@@ -374,7 +374,7 @@ class MainActivity : ComponentActivity() {
                         label = { Text("Paketnummer manuell eingeben") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                     ExposedDropdownMenuBox(expanded = menu, onExpandedChange = { menu = !menu }) {
-                        OutlinedTextField(carrier.ifBlank { "Paketpartner auswählen" }, {}, Modifier.menuAnchor().fillMaxWidth(),
+                        OutlinedTextField(carrier.ifBlank { "Paketpartner auswählen" }, {}, Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                             readOnly = true, label = { Text("Zugehöriger Paketpartner") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menu) })
                         ExposedDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
