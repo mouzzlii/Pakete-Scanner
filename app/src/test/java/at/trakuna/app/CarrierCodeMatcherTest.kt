@@ -9,9 +9,13 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
-    @Test fun recognizesOfficialElevenAndTwelveDigitGlsParcelNumbers() {
+    @Test fun recognizesElevenDigitGlsParcelNumber() {
         assertEquals("GLS", CarrierCodeMatcher.suggest("12345678901"))
-        assertEquals("GLS", CarrierCodeMatcher.suggest("123456789012"))
+    }
+
+    @Test fun doesNotAutoAssignTwelveDigitsBecauseFedExAndGlsOverlap() {
+        assertEquals(setOf("GLS", "FedEx"), CarrierCodeMatcher.candidates("123456789012"))
+        assertNull(CarrierCodeMatcher.suggest("123456789012"))
     }
 
     @Test fun keepsObservedSevenDigitGlsFormatAsProvisional() {
@@ -33,8 +37,8 @@ class CarrierCodeMatcherTest {
         assertEquals("01632532948375", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
     }
 
-    @Test fun doesNotGuessBetweenBareFourteenDigitDpdAndHermesFormats() {
-        assertEquals(setOf("DPD", "Hermes"), CarrierCodeMatcher.candidates("01234567890123"))
+    @Test fun doesNotGuessBetweenBareFourteenDigitDpdHermesAndFedExFormats() {
+        assertEquals(setOf("FedEx", "DPD", "Hermes"), CarrierCodeMatcher.candidates("01234567890123"))
         assertNull(CarrierCodeMatcher.suggest("01234567890123"))
     }
 
