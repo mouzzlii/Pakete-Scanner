@@ -118,7 +118,7 @@ object CarrierCodeMatcher {
     }
 
     private fun glsTrackIdFromQr(raw: String): String? {
-        val payload = raw.trim().uppercase(java.util.Locale.ROOT)
+        val payload = raw.trim().uppercase(java.util.Locale.ROOT).removePrefix("]Q3").trim()
         if (!payload.startsWith("ADE ")) return null
         return Regex("([A-Z0-9]{8})AA(?:[A-Z])?(?=\\s|$)")
             .find(payload)
