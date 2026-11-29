@@ -94,20 +94,21 @@ internal class PdfLabelPrintAdapter(
         }
 
         try {
+            var cancelledDuringWrite = false
             ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
                 var offset = 0
                 while (offset < pdfBytes.size) {
                     if (cancellationSignal.isCanceled) {
-                        callback.onWriteCancelled()
-                        return
+                        cancelledDuringWrite = true
+                        break
                     }
                     val count = minOf(8192, pdfBytes.size - offset)
                     output.write(pdfBytes, offset, count)
                     offset += count
                 }
-                output.flush()
+                if (!cancelledDuringWrite) output.flush()
             }
-            if (cancellationSignal.isCanceled) {
+            if (cancelledDuringWrite || cancellationSignal.isCanceled) {
                 callback.onWriteCancelled()
             } else {
                 callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
