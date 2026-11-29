@@ -413,19 +413,32 @@ class MainActivity : ComponentActivity() {
         fun openProviderPortal(partner: String, parcels: List<ParcelEntry>): Boolean {
             if (parcels.isEmpty() || partner !in providers) return false
             val numbers = parcels.joinToString("\n") { it.code }
-            parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; Businessportal geöffnet") }
             return try {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
-                status = "${parcels.size} Nummer(n) für $partner kopiert. Geschäftskundenportal geöffnet – Nummer(n) dort einfügen."
+
+                val partnerPackage = PartnerPortalDirectory.partnerAppPackageFor(partner)
+                val partnerIntent = partnerPackage?.let { packageManager.getLaunchIntentForPackage(it) }
+                val openedPartnerApp = partnerIntent?.let { runCatching { startActivity(it) }.isSuccess } == true
+
+                if (openedPartnerApp) {
+                    parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; offizielle Partner-App geöffnet") }
+                    status = parcels.size.toString() + " Nummer(n) kopiert. Offizielle " + partner + "-Partner-App geöffnet. Die Abwicklung dort abschließen."
+                } else {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
+                    parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; offizielles Geschäftskundenportal geöffnet") }
+                    status = if (partnerPackage != null) {
+                        partner + "-Partner-App nicht gefunden. Offizielles Geschäftskundenportal geöffnet; Nummer(n) dort einfügen."
+                    } else {
+                        "Offizielles Geschäftskundenportal für " + partner + " geöffnet; Nummer(n) dort einfügen."
+                    }
+                }
                 true
             } catch (_: Exception) {
-                status = "${parcels.size} Nummer(n) kopiert; Geschäftskundenportal für $partner konnte nicht geöffnet werden."
+                status = "Nummer(n) kopiert; offizielles Partnerprogramm für " + partner + " konnte nicht geöffnet werden."
                 false
             }
         }
-
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             // QR/DataMatrix labels can contain structured routing data and GS1
             // separators. Allow bounded payloads instead of rejecting valid long
@@ -548,7 +561,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("TRAKUNA 3.1.1", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("TRAKUNA 3.1.2", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
                                 Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
                             }
                         }
