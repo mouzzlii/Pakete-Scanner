@@ -15,7 +15,7 @@ Die Erkennung liefert nur dann eine automatische Vorauswahl, wenn genau ein Anbi
 
 | Anbieter | Format / Regel | Automatik |
 |---|---|---|
-| GLS | 8-stellige alphanumerische TrackID mit mindestens einem Buchstaben; 11- oder 12-stellige numerische ParcelNumber | TrackID und 11 Ziffern automatisch; 12 Ziffern bleiben wegen FedEx-Überschneidung manuell |
+| GLS | 8-stellige alphanumerische TrackID mit mindestens einem Buchstaben und einer Ziffer; 11- oder 12-stellige numerische ParcelNumber | TrackID und 11 Ziffern automatisch; 12 Ziffern bleiben wegen FedEx-Überschneidung manuell |
 | GLS | 7-stellige Zahl beginnend mit 8 | Ja, vorläufige Regel aus einem realen Nutzertest; nicht als vollständige offizielle GLS-Spezifikation behandeln |
 | GLS | 8-stellige reine Zahl | Nein, wegen früherer Fehlzuordnung |
 | DPD | 28-stelliger Code-128-Datensatz: Kennzeichen + Ziel-PLZ + Trackingfeld (4 alphanumerisch + 10 numerisch) + Servicecode + Zielland | Ja; die App extrahiert das 14-stellige Trackingfeld |
