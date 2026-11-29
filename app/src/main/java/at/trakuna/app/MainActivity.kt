@@ -496,7 +496,7 @@ class MainActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Gold)
-                        Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Gold)
                         Text(
                             "Mehrere Pakete scannen. Gemeinsam prüfen. Mit deiner Bestätigung übergeben.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -917,17 +917,6 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider(color = Gold)
-                    Text("PARTNERETIKETT DRUCKEN", fontWeight = FontWeight.SemiBold, color = Gold)
-                    if (incomingLabel != null) {
-                        Text("Übernommen: $incomingLabelName", style = MaterialTheme.typography.bodySmall)
-                    } else Text("PDF/Bild aus dem Partnerprogramm über Teilen an TRAKUNA senden.",
-                        style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = {
-                        try { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) }
-                        catch (_: Exception) { printMessage = "Druckdienste in Android-Einstellungen verwalten." }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE EINRICHTEN") }
-                    if (printMessage.isNotBlank()) Text(printMessage, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
