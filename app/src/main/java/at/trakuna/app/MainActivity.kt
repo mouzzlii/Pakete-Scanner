@@ -21,6 +21,7 @@ import android.provider.Settings
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -420,10 +422,25 @@ class MainActivity : ComponentActivity() {
         )) {
             Surface(Modifier.fillMaxSize(), color = Night) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Gold)
-                    Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Gold)
-                    Text("Mehrere Pakete scannen. Gemeinsam prüfen. Mit deiner Bestätigung übergeben.",
-                        style = MaterialTheme.typography.bodyMedium)
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(listOf(
+                                    Forest, Color(0xFF285B3A), Gold, Copper, Color(0xFF174E72), ElectricBlue
+                                )),
+                                RoundedCornerShape(16.dp)
+                            )
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFE6A3))
+                        Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text(
+                            "Mehrere Pakete scannen. Gemeinsam prüfen. Mit deiner Bestätigung übergeben.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White
+                        )
+                    }
                     Button(onClick = {
                         try {
                             // Scan common parcel-label formats, including QR and 2D carrier codes.
@@ -454,8 +471,16 @@ class MainActivity : ComponentActivity() {
                                 }
                                 .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                         } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                    }, enabled = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                        Text("NÄCHSTES PAKET SCANNEN")
+                    }, enabled = true,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(listOf(Forest, Color(0xFF4F8B60), ElectricBlue)),
+                                RoundedCornerShape(12.dp)
+                            ),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White)
+                    ) {
+                        Text("NÄCHSTES PAKET SCANNEN", fontWeight = FontWeight.Bold)
                     }
                     OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(),
                         label = { Text("Paketnummer manuell eingeben") }, singleLine = true,
@@ -475,7 +500,10 @@ class MainActivity : ComponentActivity() {
                     Button(onClick = {
                         if (incomingLabel != null) printLabel()
                         else printMessage = "Bitte zuerst das PDF-/Bildetikett im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
-                    }, modifier = Modifier.fillMaxWidth()) { Text("ETIKETT DRUCKEN") }
+                    }, modifier = Modifier.fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(Gold, Copper)), RoundedCornerShape(12.dp)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
+                    ) { Text("ETIKETT DRUCKEN", fontWeight = FontWeight.Bold) }
                     OutlinedButton(onClick = {
                         val share = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
@@ -485,7 +513,7 @@ class MainActivity : ComponentActivity() {
                         startActivity(Intent.createChooser(share, "Paketliste exportieren"))
                     }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Gold)
+                        Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Color(0xFFFFD978))
                         Spacer(Modifier.weight(1f))
                         Text("${batch.size} Pakete", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
                     }
@@ -494,7 +522,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         LazyColumn(Modifier.height(220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(batch, key = { it.id }) { item ->
-                                Card(shape = RoundedCornerShape(10.dp)) {
+                                Card(
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF13271B))
+                                ) {
                                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         var itemMenu by remember(item.id) { mutableStateOf(false) }
                                         Column(Modifier.weight(1f)) {
@@ -529,7 +560,7 @@ class MainActivity : ComponentActivity() {
                                 Text("LISTE PRÜFEN & ÜBERGABE BESTÄTIGEN")
                             }
                         } else {
-                            Text("BESTÄTIGT – PARTNERÜBERGABE", fontWeight = FontWeight.Bold, color = Forest)
+                            Text("BESTÄTIGT – PARTNERÜBERGABE", fontWeight = FontWeight.Bold, color = Color(0xFF79B98A))
                             Text("Öffne je Partner die passende Geschäftskundenseite. Die Nummern werden kopiert und müssen dort eingefügt werden.",
                                 style = MaterialTheme.typography.bodySmall)
                             grouped.forEach { (partner, parcels) ->
@@ -557,7 +588,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider(color = Gold)
-                    Text("PARTNERETIKETT DRUCKEN", fontWeight = FontWeight.SemiBold, color = Gold)
+                    Text("PARTNERETIKETT DRUCKEN", fontWeight = FontWeight.SemiBold, color = Color(0xFFFFD978))
                     if (incomingLabel != null) {
                         Text("Übernommen: $incomingLabelName", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = { printLabel() }, modifier = Modifier.fillMaxWidth()) {
