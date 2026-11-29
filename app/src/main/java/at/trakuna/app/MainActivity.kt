@@ -323,14 +323,20 @@ class MainActivity : ComponentActivity() {
                 ?: CarrierCodeMatcher.suggest(normalized)
             if (selectedCarrier == null || selectedCarrier !in providers) {
                 code = normalized
-                status = "Partner unbekannt. Nummer bleibt erhalten: bitte Paketpartner auswählen und hinzufügen."
+                status = "Partner unbekannt oder Nummer mehrdeutig. Nummer bleibt erhalten: bitte Paketpartner auswählen und hinzufügen."
                 return
             }
-            if (ParcelBatchRules.alreadyCollected(batch, normalized)) {
+            val parcelNumber = CarrierCodeMatcher.parcelNumberFor(normalized, selectedCarrier)
+            if (parcelNumber.isBlank() || parcelNumber.length > 120) {
+                code = normalized
+                status = "Sendungsnummer konnte nicht sicher aus dem Barcode extrahiert werden."
+                return
+            }
+            if (ParcelBatchRules.alreadyCollected(batch, parcelNumber)) {
                 status = "Dieses Paket ist bereits in der Sammelliste."
                 return
             }
-            val updated = batch + ParcelEntry(UUID.randomUUID().toString(), normalized, selectedCarrier)
+            val updated = batch + ParcelEntry(UUID.randomUUID().toString(), parcelNumber, selectedCarrier)
             try {
                 saveBatch(updated)
                 batch = updated
