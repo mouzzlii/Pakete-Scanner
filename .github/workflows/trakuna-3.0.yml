@@ -1,0 +1,66 @@
+name: Build TRAKUNA 3.0
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - trakuna-3.0-rebuild
+  pull_request:
+    branches:
+      - trakuna-2.0-hardening
+
+concurrency:
+  group: trakuna-3-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v7
+
+      - name: Java einrichten
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK einrichten
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Android SDK installieren
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+          cache-provider: basic
+
+      - name: Unit-Tests, Android Lint und APK bauen
+        run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+
+      - name: APK prüfen
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          test "$(apkanalyzer manifest application-id "$APK")" = "at.trakuna.app"
+          test "$(apkanalyzer manifest version-name "$APK")" = "3.0"
+          test "$(apkanalyzer manifest version-code "$APK")" = "3"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+
+      - name: APK bereitstellen
+        uses: actions/upload-artifact@v6
+        with:
+          name: TRAKUNA-3.0-Android
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
