@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
             val isImage = mime.startsWith("image/")
             require(isPdf || isImage) { "Nur PDF- oder Bildetiketten werden angenommen." }
 
-            val sourceFile = File(cacheDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
+            val sourceFile = File(filesDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
             source = sourceFile
             contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(sourceFile).use { output ->
@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
             incomingLabel = prepared
             if (previous != null && previous != prepared) previous.delete()
             incomingLabelName = if (isPdf) "Partneretikett (PDF)" else "Partneretikett (Bild → PDF)"
+            auditEvent("ETIKETT_IMPORTIERT", detail = incomingLabelName)
             printMessage = "Partneretikett übernommen. Vor dem Drucken Vorschau und Etikettengröße prüfen."
         } catch (_: Exception) {
             source?.delete()
@@ -199,6 +200,7 @@ class MainActivity : ComponentActivity() {
 
     private fun printLabel() {
         val file = incomingLabel ?: return
+        auditEvent("DRUCK_GESTARTET", detail = incomingLabelName)
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         manager.print("TRAKUNA – Partneretikett", object : PrintDocumentAdapter() {
             override fun onLayout(
@@ -267,13 +269,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun cacheFile() = File(filesDir, "trakuna-parcels-v2.txt")
-    private fun audit(action: String, parcel: ParcelEntry, detail: String = "") {
-        val row = listOf(System.currentTimeMillis().toString(), action, parcel.id, parcel.code, parcel.carrier, detail)
+    private fun auditEvent(action: String, id: String = "", code: String = "", carrier: String = "", detail: String = "") {
+        val row = listOf(System.currentTimeMillis().toString(), action, id, code, carrier, detail)
             .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
         FileOutputStream(File(filesDir, "trakuna-history-v1.log"), true).use {
             it.write(row.toByteArray(Charsets.UTF_8)); it.fd.sync()
         }
     }
+    private fun audit(action: String, parcel: ParcelEntry, detail: String = "") =
+        auditEvent(action, parcel.id, parcel.code, parcel.carrier, detail)
     private fun exportHistory(): String {
         val file = File(filesDir, "trakuna-history-v1.log")
         return if (file.exists()) file.readText(Charsets.UTF_8) else "Noch keine Ereignisse protokolliert."
