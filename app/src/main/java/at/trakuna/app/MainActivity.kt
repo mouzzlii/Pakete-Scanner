@@ -295,8 +295,9 @@ class MainActivity : ComponentActivity() {
         if (!target.exists() && legacy.exists()) runCatching { legacy.copyTo(target, overwrite = false) }
         return target
     }
-    private fun auditEvent(action: String, id: String = "", code: String = "", carrier: String = "", detail: String = "") {
-        val row = listOf(System.currentTimeMillis().toString(), action, id, code, carrier, detail)
+    private fun auditEvent(action: String, id: String = "", carrier: String = "", detail: String = "") {
+        // Tracking numbers and QR payloads are deliberately excluded from the audit log.
+        val row = listOf(System.currentTimeMillis().toString(), action, id, carrier, detail)
             .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
         runCatching {
             FileOutputStream(File(filesDir, "trakuna-history-v1.log"), true).use {
@@ -305,7 +306,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun audit(action: String, parcel: ParcelEntry, detail: String = "") =
-        auditEvent(action, parcel.id, parcel.code, parcel.carrier, detail)
+        auditEvent(action, parcel.id, parcel.carrier, detail)
     private fun exportHistory(): String {
         val file = File(filesDir, "trakuna-history-v1.log")
         if (!file.exists()) return "Noch keine Ereignisse protokolliert."
@@ -324,15 +325,17 @@ class MainActivity : ComponentActivity() {
         )
         val rows = file.readLines(Charsets.UTF_8).mapNotNull { line ->
             val parts = line.split('\t', limit = 6)
-            if (parts.size < 6) return@mapNotNull null
+            if (parts.size < 5) return@mapNotNull null
             val timestamp = parts[0].toLongOrNull() ?: return@mapNotNull null
+            // Legacy six-column rows stored a tracking number in column 4. Never export it.
+            val carrierValue = if (parts.size == 6) parts[4] else parts[3]
+            val detailValue = if (parts.size == 6) parts[5] else parts.getOrElse(4) { "" }
             buildString {
                 append(dateFormat.format(java.util.Date(timestamp)))
                 append(" · ")
                 append(labels[parts[1]] ?: parts[1])
-                if (parts[3].isNotBlank()) append("\nSendungsnummer: ").append(parts[3])
-                if (parts[4].isNotBlank()) append("\nPaketpartner: ").append(parts[4])
-                if (parts[5].isNotBlank()) append("\nInfo: ").append(parts[5])
+                if (carrierValue.isNotBlank()) append("\nPaketpartner: ").append(carrierValue)
+                if (detailValue.isNotBlank()) append("\nInfo: ").append(detailValue)
             }
         }
         return "TRAKUNA – Paketverlauf\nExportiert: ${dateFormat.format(java.util.Date())}\n\n" +
@@ -442,7 +445,7 @@ class MainActivity : ComponentActivity() {
             val updated = batch.map { if (it.id == editId) updatedParcel else it }
             try {
                 saveBatch(updated)
-                audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Neue Nummer: $normalized; neuer Partner: $editCarrier")
+                audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Paketdaten bearbeitet; neuer Partner: $editCarrier")
                 batch = updated
                 confirmed = false                selectedHandoffReady = false
                 editVisible = false
