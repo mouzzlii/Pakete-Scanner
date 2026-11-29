@@ -317,13 +317,13 @@ class MainActivity : ComponentActivity() {
                 append(dateFormat.format(java.util.Date(timestamp)))
                 append(" · ")
                 append(labels[parts[1]] ?: parts[1])
-                if (parts[3].isNotBlank()) append("\\nSendungsnummer: ").append(parts[3])
-                if (parts[4].isNotBlank()) append("\\nPaketpartner: ").append(parts[4])
-                if (parts[5].isNotBlank()) append("\\nInfo: ").append(parts[5])
+                if (parts[3].isNotBlank()) append("\nSendungsnummer: ").append(parts[3])
+                if (parts[4].isNotBlank()) append("\nPaketpartner: ").append(parts[4])
+                if (parts[5].isNotBlank()) append("\nInfo: ").append(parts[5])
             }
         }
-        return "TRAKUNA – Paketverlauf\\nExportiert: ${dateFormat.format(java.util.Date())}\\n\\n" +
-            if (rows.isEmpty()) "Keine lesbaren Ereignisse vorhanden." else rows.joinToString("\\n\\n")
+        return "TRAKUNA – Paketverlauf\nExportiert: ${dateFormat.format(java.util.Date())}\n\n" +
+            if (rows.isEmpty()) "Keine lesbaren Ereignisse vorhanden." else rows.joinToString("\n\n")
     }
 
     private fun loadBatch(): List<ParcelEntry> = try {
