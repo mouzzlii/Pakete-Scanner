@@ -5,7 +5,7 @@
             <solid android:color="@color/trakuna_icon_background" />
         </shape>
     </item>
-    <item android:width="88dp" android:height="88dp" android:gravity="center">
+    <item android:width="72dp" android:height="72dp" android:gravity="center">
         <bitmap
             android:src="@drawable/w_signature"
             android:gravity="center"
