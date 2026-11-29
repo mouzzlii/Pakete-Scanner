@@ -134,7 +134,10 @@ object CarrierCodeMatcher {
 
     private fun glsTrackIdFromQr(raw: String): String? {
         val payload = raw.trim().uppercase(java.util.Locale.ROOT).removePrefix("]Q3").trim()
-        if (!payload.startsWith("ADE ")) return null
+        // GLS uses country-specific Primary2D prefixes. Official ShipIT examples
+        // include ADE (Germany) and AAT (Austria); accepting the A + ISO-country
+        // prefix avoids rejecting valid Austrian labels before TrackID extraction.
+        if (!Regex("^A[A-Z]{2}\\s").containsMatchIn(payload)) return null
         return Regex("([A-Z0-9]{8})AA(?:[A-Z])?(?=\\s|$)")
             .find(payload)
             ?.groupValues
