@@ -316,6 +316,7 @@ class MainActivity : ComponentActivity() {
             }
             // Explicit operator selection wins; otherwise apply a conservative code suggestion.
             // Unknown/ambiguous formats are never assigned automatically.
+            val wasManuallySelected = carrier in providers
             val selectedCarrier = carrier.takeIf { it in providers }
                 ?: CarrierCodeMatcher.suggest(normalized)
             if (selectedCarrier !in providers) {
@@ -334,7 +335,7 @@ class MainActivity : ComponentActivity() {
                 code = ""
                 carrier = ""
                 confirmed = false
-                status = "Paket hinzugefügt · " + selectedCarrier + if (carrier in providers) " (manuell). Nächstes Paket scannen." else " (Code-Vorschlag). Nächstes Paket scannen."
+                status = "Paket hinzugefügt · " + selectedCarrier + if (wasManuallySelected) " (manuell). Nächstes Paket scannen." else " (Code-Vorschlag). Nächstes Paket scannen."
             } catch (_: Exception) {
                 status = "Sammelliste konnte nicht sicher im App-Cache gespeichert werden. Bitte erneut versuchen."
             }
