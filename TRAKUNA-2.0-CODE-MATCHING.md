@@ -42,7 +42,7 @@ Wichtig:
 | DPD | https://business.dpd.at/ |
 | GLS | https://gls-group.eu/authenticate?allowed_locales=en-AT,de-AT&locale=de-AT |
 | UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
-| DHL | https://mydhl.express.dhl/at/de/home.html |
+| DHL | https://www.dhl.com/at-de/home/login.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/gsm.html |
 
 Hermes: Die verifizierte öffentliche Zielseite ist die offizielle Geschäftskunden-Übersicht. Der dortige Login im Kopfbereich ist der allgemeine myHermes-Login und darf nicht als bestätigter Geschäftskunden-Login ausgegeben werden.
