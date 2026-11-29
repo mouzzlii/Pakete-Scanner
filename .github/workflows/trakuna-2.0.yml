@@ -163,10 +163,14 @@ jobs:
           import java.io.FileOutputStream
           import java.util.UUID
 
-          private val Forest = Color(0xFF173D32)
-          private val Gold = Color(0xFFC6A45A)
+          private val Forest = Color(0xFF0B3D24)
+          private val Gold = Color(0xFFD6A53A)
           private val ElectricBlue = Color(0xFF397EAE)
           private val Copper = Color(0xFFAD704B)
+          private val Night = Color(0xFF050B07)
+          private val Panel = Color(0xFF0D1C12)
+          private val TextMain = Color(0xFFF2F3EC)
+          private val TextMuted = Color(0xFFB4C0B5)
           private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS")
 
           data class ParcelEntry(val id: String, val code: String, val carrier: String)
@@ -302,13 +306,15 @@ jobs:
                       else -> "https://www.campusship.ups.com/"
                   }
 
-                  MaterialTheme(colorScheme = lightColorScheme(
-                      primary = Forest, onPrimary = Color.White, secondary = Gold,
-                      tertiary = ElectricBlue, surface = Color(0xFFF5F3EC), background = Color(0xFFF5F3EC)
+                  MaterialTheme(colorScheme = darkColorScheme(
+                      primary = Forest, onPrimary = Color.White, secondary = Gold, onSecondary = Night,
+                      tertiary = ElectricBlue, background = Night, onBackground = TextMain,
+                      surface = Panel, onSurface = TextMain, surfaceVariant = Color(0xFF17291C),
+                      onSurfaceVariant = TextMuted, outline = Color(0xFF35523B)
                   )) {
-                      Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                      Surface(Modifier.fillMaxSize(), color = Night) {
                           Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                              Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Forest)
+                              Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Gold)
                               Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Gold)
                               Text("Mehrere Pakete scannen. Gemeinsam prüfen. Mit deiner Bestätigung übergeben.",
                                   style = MaterialTheme.typography.bodyMedium)
