@@ -21,7 +21,8 @@ object WorkflowStateMachine {
             WorkflowStatus.READY to setOf(WorkflowStatus.SUBMITTED, WorkflowStatus.CANCELLED),
             WorkflowStatus.SUBMITTED to setOf(WorkflowStatus.LABEL_RECEIVED, WorkflowStatus.FAILED),
             WorkflowStatus.LABEL_RECEIVED to setOf(WorkflowStatus.PRINT_SUBMITTED, WorkflowStatus.FAILED),
-            WorkflowStatus.PRINT_SUBMITTED to setOf(WorkflowStatus.ACCEPTED, WorkflowStatus.FAILED),
+            WorkflowStatus.PRINT_SUBMITTED to setOf(WorkflowStatus.PRINT_CONFIRMED, WorkflowStatus.FAILED),
+            WorkflowStatus.PRINT_CONFIRMED to setOf(WorkflowStatus.ACCEPTED, WorkflowStatus.FAILED),
             WorkflowStatus.ACCEPTED to setOf(WorkflowStatus.AWAITING_CARRIER)
         ),
         WorkflowType.SHIPMENT_ACCEPT to mapOf(
