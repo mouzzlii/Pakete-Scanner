@@ -180,4 +180,9 @@ class CarrierCodeMatcherTest {
         assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("UNKNOWN-CODE-123", "Barcode"))
     }
 
+    @Test fun rejectsOpaqueAztecPayloadLikeOtherTwoDimensionalCodes() {
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("opaque-token-12345", "Aztec"))
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "Aztec"))
+    }
+
 }
