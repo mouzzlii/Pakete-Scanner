@@ -15,16 +15,17 @@ Die Erkennung liefert nur dann eine automatische Vorauswahl, wenn genau ein Anbi
 
 | Anbieter | Format / Regel | Automatik |
 |---|---|---|
-| GLS | 8-stellige alphanumerische TrackID mit mindestens einem Buchstaben; 11- oder 12-stellige numerische ParcelNumber | Ja |
+| GLS | 8-stellige alphanumerische TrackID mit mindestens einem Buchstaben; 11- oder 12-stellige numerische ParcelNumber | TrackID und 11 Ziffern automatisch; 12 Ziffern bleiben wegen FedEx-Überschneidung manuell |
 | GLS | 7-stellige Zahl beginnend mit 8 | Ja, vorläufige Regel aus einem realen Nutzertest; nicht als vollständige offizielle GLS-Spezifikation behandeln |
 | GLS | 8-stellige reine Zahl | Nein, wegen früherer Fehlzuordnung |
 | DPD | 28-stelliger Code-128-Datensatz: Kennzeichen + Ziel-PLZ + 14-stellige Trackingnummer + Servicecode + Zielland | Ja; die App extrahiert die 14-stellige Trackingnummer |
-| DPD | 14-stellige Paketnummer allein | Keine automatische Auswahl, weil sie mit numerischen Hermes-Formaten kollidiert |
-| Hermes | 14 Ziffern oder H + 19 Ziffern | H + 19 ist eindeutig; 14 Ziffern kollidieren mit DPD |
+| DPD | 14-stellige Paketnummer allein | Keine automatische Auswahl, weil sie mit Hermes und FedEx kollidiert |
+| Hermes | 14 Ziffern oder H + 19 Ziffern | H + 19 ist eindeutig; 14 Ziffern kollidieren mit DPD und FedEx |
 | Hermes | beobachtetes 22-stelliges Muster 104160 + 16 Ziffern | Nur Kandidat; kann mit dem 22-stelligen IdentCode der Österreichischen Post kollidieren |
 | Österreichische Post | 22-stelliger IdentCode, Partnerkennung 10, Prüfziffer Modulo 10 mit Gewichtung 3/1 | Ja, wenn Prüfziffer stimmt und kein weiteres Format passt |
 | UPS | 1Z + 16 alphanumerische Zeichen | Ja |
-| DHL / FedEx | mehrere länder- und produktabhängige Formate | Keine automatische Auswahl, solange kein eindeutig verifiziertes Österreich-Geschäftskundenformat vorliegt |
+| FedEx | 12- oder 14-stellige Trackingnummern | Keine automatische Auswahl: 12 Ziffern kollidieren mit GLS, 14 Ziffern mit DPD/Hermes |
+| DHL | Express häufig 10 Ziffern; eCommerce-/Partnerformate können alphanumerisch sein | Manuelle Auswahl, bis ein eindeutiges österreichisches Geschäftskundenformat erkannt wird |
 
 Wichtig:
 - Der 13-stellige Fehlertreffer 8721335813708 darf nicht als GLS erkannt werden.
