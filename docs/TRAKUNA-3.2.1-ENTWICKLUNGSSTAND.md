@@ -47,6 +47,15 @@ Diese Version folgt verbindlich auf 3.1.3. Android versionCode: 35.
 - **Grenze des Nachweises:** CI belegt automatisierte Tests, Lint, Build und APK-Prüfung. Pixel-Installation, echte GLS-/Hermes-Scans, Partnerportalablauf und physischer Druckertest sind dadurch nicht belegt und bleiben offen.
 - **Build-Typ:** Debug-/Test-APK; keine Produktionsfreigabe.
 
+## Druckerpfad – statische Integrationsprüfung 29.11.2026
+
+- **Aktiv im App-Ablauf:** Unter „MEHR“ öffnet „DRUCKER EINRICHTEN“ die Android-System-Druckeinstellungen. Eingehende PDF-/Bildetiketten werden über Android-Teilen importiert und über den Systemdruckdialog weitergegeben.
+- **Noch nicht in den Hauptablauf integriert:** `PrinterConnectionSection`, `PrinterDiscovery`, `IppPrinterProbe` und `IppProtocolCodec` liegen als Quellcodedateien vor; die geprüfte `MainActivity.kt` bindet `PrinterConnectionSection` jedoch nicht ein. Der sichtbare Einstellungsbereich verwendet stattdessen die Android-Systemdruckeinstellungen.
+- **Folge:** Direkte IPP-/IPPS-Fähigkeitsabfrage, eigene Netzwerkdruckersuche und direkte Bluetooth-SPP-Verbindung sind für diesen Build nicht als nutzbare TRAKUNA-Funktionen nachgewiesen. Derzeit ist der Android-Druckdienst der aktive Druckweg.
+- **Manifest-Prüfung:** In `AndroidManifest.xml` sind keine eigenen Netzwerk- oder Bluetooth-Berechtigungen deklariert. Das passt dazu, dass die genannten Direktverbindungs-Komponenten noch nicht in den App-Ablauf integriert sind.
+- **Offene Abnahme:** Ein echter WLAN-/Bluetooth-Drucker muss über den installierten Android-Druckdienst eingerichtet und mit einem realen Testetikett geprüft werden. Die Anforderung „genau ein von TRAKUNA kontrollierter Drucker“ ist damit noch nicht erfüllt.
+- **Sicherer nächster Schritt:** Vor einer Integration zunächst das gewünschte Betriebsmodell sauber abgrenzen: Android-Systemdruckdienst als einzige Druckschnittstelle oder eine bewusst implementierte, eng begrenzte Direktverbindung. Keine ungenutzten Direktverbindungs-Komponenten als fertige Funktion ausgeben und keine Netzwerk-/Bluetooth-Berechtigungen hinzufügen, solange sie nicht tatsächlich benötigt werden.
+
 ## Abnahme 3.2.1
 - Unit-Tests, Android Lint, APK-Build und APK-Signaturprüfung müssen im CI erfolgreich sein.
 - APK muss versionName 3.2.1 und versionCode 35 ausweisen.
