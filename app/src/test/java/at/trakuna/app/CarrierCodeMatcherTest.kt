@@ -9,20 +9,40 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
-    @Test fun recognizesSevenDigitGlsCodeBeginningWithEight() {
+    @Test fun recognizesOfficialElevenAndTwelveDigitGlsParcelNumbers() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("12345678901"))
+        assertEquals("GLS", CarrierCodeMatcher.suggest("123456789012"))
+    }
+
+    @Test fun keepsObservedSevenDigitGlsFormatAsProvisional() {
         assertEquals("GLS", CarrierCodeMatcher.suggest("8123456"))
     }
 
-    @Test fun rejectsPreviouslyMisroutedNumericThirteenDigitCodeAsGls() {
+    @Test fun rejectsPreviouslyMisroutedThirteenDigitCodeAsGls() {
         assertNull(CarrierCodeMatcher.suggest("8721335813708"))
     }
 
-    @Test fun rejectsOtherNumericEightCharacterCodeAsGls() {
+    @Test fun rejectsAmbiguousNumericEightCharacterCodeAsGls() {
         assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
-    @Test fun recognizesKnownHermesBusinessCodeShape() {
-        assertEquals("Hermes", CarrierCodeMatcher.suggest("1041606105947440140304"))
+    @Test fun doesNotGuessBetweenFourteenDigitDpdAndHermesFormats() {
+        assertEquals(setOf("DPD", "Hermes"), CarrierCodeMatcher.candidates("01234567890123"))
+        assertNull(CarrierCodeMatcher.suggest("01234567890123"))
+    }
+
+    @Test fun keepsObservedHermesAndPostOverlappingTwentyTwoDigitCodeUnassigned() {
+        val sample = "1041606105947440140304"
+        assertEquals(setOf("Hermes", "Österreichische Post"), CarrierCodeMatcher.candidates(sample))
+        assertNull(CarrierCodeMatcher.suggest(sample))
+    }
+
+    @Test fun recognizesAustrianPostIdentCodeWhenChecksumIsValid() {
+        assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345678901234567897"))
+    }
+
+    @Test fun rejectsAustrianPostIdentCodeWithInvalidChecksum() {
+        assertNull(CarrierCodeMatcher.suggest("1012345678901234567898"))
     }
 
     @Test fun recognizesUpsStandardCode() {
