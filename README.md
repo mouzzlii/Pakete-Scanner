@@ -1,22 +1,22 @@
-# Pakete-Scanner
+# TRAKUNA 2.0
 
----
+TRAKUNA ist bewusst auf genau einen Zweck reduziert: **Pakete suchen und an den zuständigen Paketdienst weiterleiten.**
 
-## TRAKUNA 2.0 – Entwicklungsstand
+## Ein Ablauf, zwei Suchziele
 
-Die aktuelle TRAKUNA-2.0-App wird im Entwurfszweig `trakuna-2.0-hardening` aus
-`.github/workflows/trakuna-2.0.yml` generiert. Die Datei `Build TRAKUNA 2.0.`
-ist ein älterer Build-Snapshot und nicht die maßgebliche aktuelle Implementierung.
+1. **Sendungsverfolgung** – öffnet die offizielle öffentliche Sendungssuche des ausgewählten Paketdienstes.
+2. **Im Lager** – öffnet den Geschäftskunden-/Partnerbereich des ausgewählten Paketdienstes.
 
-Die Code-Erkennung, Normalisierung und Zuordnung sind in
-[TRAKUNA-2.0-CODE-MATCHING.md](TRAKUNA-2.0-CODE-MATCHING.md) dokumentiert.
+In beiden Fällen: Barcode scannen oder Sendungsnummer eingeben, Paketdienst auswählen, Suche weiterleiten. Die Sendungsnummer wird in die Zwischenablage kopiert, damit sie im Partnerportal eingefügt werden kann.
 
-Der aktuelle Druckpfad und seine Grenzen sind in
-[TRAKUNA-2.0-PRINTING.md](TRAKUNA-2.0-PRINTING.md) dokumentiert.
+TRAKUNA führt selbst keine Sendungs-, Lager-, Abhol-, Retouren-, Druck- oder Versandverwaltung. Status, Aufträge und weitere Vorgänge bleiben vollständig beim jeweiligen Paketdienst.
 
-Der Entwurfszweig ist nicht mit `main` zusammengeführt. Ein Android-Geräte- und
-Etikettendrucker-Hardwaretest steht noch aus.
+## Sicherheitsregeln
 
-## Rights and confidentiality
+- Paketdienst-Muster sind unverbindliche Hinweise, keine sichere Identität.
+- 22-stellige Nummern werden nicht automatisch Post oder Hermes zugeordnet.
+- Der Paketdienst muss vor dem Weiterleiten ausdrücklich ausgewählt werden.
+- Es gibt keine automatische Buchung, Statusänderung oder Datenübertragung an Partnerdienste.
+- `main` bleibt unverändert; Umsetzung und Tests erfolgen im Draft-PR #6.
 
-See [PROPRIETARY-NOTICE.md](PROPRIETARY-NOTICE.md) for the bilingual rights notice, third-party materials disclaimer, and rules for confidential information. Do not place unpublished invention details, customer data, passwords, API keys, or private signing keys in this repository.
+Die aktive Android-Implementierung wird aus `.github/workflows/trakuna-2.0.yml` gebaut.
