@@ -68,6 +68,16 @@ private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
+internal object AuditHistorySanitizer {
+    fun sanitize(lines: List<String>): List<String> = lines.mapNotNull { line ->
+        val parts = line.split('\t', limit = 6)
+        if (parts.size != 6 || parts[0].toLongOrNull() == null) return@mapNotNull null
+        val safeDetail = if (parts[1] == "SENDUNGSNUMMER_GEÄNDERT") "" else parts[5]
+        listOf(parts[0], parts[1], parts[2], "", parts[4], safeDetail)
+            .joinToString("\t") { it.replace("\n", " ").replace("\r", " ") }
+    }
+}
+
 object ParcelCodeNormalizer {
     fun normalize(raw: String): String {
         if (raw.length > 160 || raw.any { it.isISOControl() }) return ""
@@ -318,13 +328,7 @@ class MainActivity : ComponentActivity() {
         val file = File(filesDir, "trakuna-history-v1.log")
         if (!file.isFile) return
         runCatching {
-            val sanitized = file.readLines(Charsets.UTF_8).mapNotNull { line ->
-                val parts = line.split('\t', limit = 6)
-                if (parts.size != 6 || parts[0].toLongOrNull() == null) return@mapNotNull null
-                val safeDetail = if (parts[1] == "SENDUNGSNUMMER_GEÄNDERT") "" else parts[5]
-                listOf(parts[0], parts[1], parts[2], "", parts[4], safeDetail)
-                    .joinToString("\t") { it.replace("\n", " ").replace("\r", " ") }
-            }
+            val sanitized = AuditHistorySanitizer.sanitize(file.readLines(Charsets.UTF_8))
             val atomic = AtomicFile(file)
             val output = atomic.startWrite()
             try {
