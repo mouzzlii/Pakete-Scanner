@@ -1,4 +1,6 @@
-# TRAKUNA 2.0
+# TRAKUNA 3.2.1
+
+Aktueller Entwicklungsstand und CI-Nachweis: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
 
 TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe.
 
@@ -54,7 +56,7 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus. Der Workflow enthält keine eingebetteten App-Quelldateien mehr.
 
 
-## TRAKUNA 2.0 scanner update
+## Scanner-Grundlagen – fortgeführt in 3.2.1
 
 - Google Code Scanner now accepts QR Code, Data Matrix, PDF417 and Aztec in addition to the existing linear barcode formats.
 - Carrier assignment remains conservative: unrecognized or ambiguous QR payloads are retained for manual partner selection.
