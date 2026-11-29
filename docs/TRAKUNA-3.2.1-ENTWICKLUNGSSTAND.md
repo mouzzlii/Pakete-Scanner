@@ -47,6 +47,13 @@ Diese Version folgt verbindlich auf 3.1.3. Android versionCode: 35.
 - **Grenze des Nachweises:** CI belegt automatisierte Tests, Lint, Build und APK-Prüfung. Pixel-Installation, echte GLS-/Hermes-Scans, Partnerportalablauf und physischer Druckertest sind dadurch nicht belegt und bleiben offen.
 - **Build-Typ:** Debug-/Test-APK; keine Produktionsfreigabe.
 
+## Geschäftskundenportal-Übergabe – statische Integrationsprüfung 29.11.2026
+
+- **Implementiert:** Die ausgewählten Sendungsnummern werden in die Zwischenablage kopiert; anschließend öffnet TRAKUNA die hinterlegte offizielle Partner-App (derzeit DPD Doorman) oder das Geschäftskundenportal.
+- **Nicht implementiert:** Automatisches Einfügen/Autofill in die Webformulare der Anbieter. Die aktuelle Oberfläche weist den Mitarbeiter ausdrücklich an, die kopierten Nummern im Portal selbst einzufügen und die Verarbeitung dort abzuschließen.
+- **Abgrenzung:** Portalstart und Zwischenablage sind keine bestätigte Übermittlung, Versandbuchung, Etikettenerstellung oder Paketannahme.
+- **Besonders Hermes:** Die Nummer wird vorbereitet/kopiert und das Hermes-Geschäftskundenportal geöffnet; ein automatisches Eintragen in das Hermes-Formular ist im geprüften Stand nicht nachgewiesen. Das bleibt ein offener Praxistest bzw. eine mögliche, erst nach Partnerfreigabe zulässige Integration.
+
 ## Druckerpfad – statische Integrationsprüfung 29.11.2026
 
 - **Aktiv im App-Ablauf:** Unter „MEHR“ öffnet „DRUCKER EINRICHTEN“ die Android-System-Druckeinstellungen. Eingehende PDF-/Bildetiketten werden über Android-Teilen importiert und über den Systemdruckdialog weitergegeben.
