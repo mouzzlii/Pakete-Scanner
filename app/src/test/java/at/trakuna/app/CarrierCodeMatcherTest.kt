@@ -9,12 +9,18 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
-    @Test fun doesNotAutoAssignAlphabeticOnlyEightCharacterCodeToGls() {
-        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
+    @Test fun recognizesOfficialEightCharacterGlsTrackIdWithoutMixedCharacterAssumption() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
+        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
     }
 
-    @Test fun doesNotAutoAssignNumericOnlyEightCharacterCodeToGls() {
-        assertNull(CarrierCodeMatcher.suggest("81234567"))
+    @Test fun recognizesObservedElevenDigitGlsParcelNumber() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("31220879741"))
+    }
+
+    @Test fun leavesTwelveDigitGlsNumberAmbiguousWithFedExAndUps() {
+        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
+        assertNull(CarrierCodeMatcher.suggest("123456789012"))
     }
 
     @Test fun extractsGlsTrackIdFromQrUrlPayload() {
@@ -45,13 +51,8 @@ class CarrierCodeMatcherTest {
         assertNull(result)
     }
 
-    @Test fun doesNotAutoAssignElevenDigitNumericCodeToGls() {
-        assertNull(CarrierCodeMatcher.suggest("12345678901"))
-    }
-
-    @Test fun doesNotAutoAssignTwelveDigitNumericCodeToGls() {
-        assertEquals(setOf("FedEx"), CarrierCodeMatcher.candidates("123456789012"))
-        assertEquals("FedEx", CarrierCodeMatcher.suggest("123456789012"))
+    @Test fun recognizesGlsElevenDigitParcelNumberFromOfficialFormat() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("12345678901"))
     }
 
     @Test fun doesNotAutoAssignSevenDigitNumericCodeToGls() {
@@ -100,15 +101,28 @@ class CarrierCodeMatcherTest {
     }
 
     @Test fun recognizesAustrianPostIdentCodeWhenChecksumIsValid() {
-        assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345678901234567897"))
+        assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345123456780110103"))
     }
 
     @Test fun rejectsAustrianPostIdentCodeWithInvalidChecksum() {
-        assertNull(CarrierCodeMatcher.suggest("1012345678901234567898"))
+        assertNull(CarrierCodeMatcher.suggest("1012345123456780110104"))
     }
 
-    @Test fun recognizesUpsStandardCode() {
+    @Test fun recognizesUpsPublishedTrackingFormats() {
         assertEquals("UPS", CarrierCodeMatcher.suggest("1Z9999999999999999"))
+        assertEquals("UPS", CarrierCodeMatcher.suggest("T1234567890"))
+        assertEquals("UPS", CarrierCodeMatcher.suggest("123456789"))
+    }
+
+    @Test fun extractsHermesFourteenDigitIdOnlyWithHermesQrContext() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "https://myhermes.at/shop2shop/qr?sendungsnummer=12345678901234"
+        )
+        assertEquals(CarrierPayloadMatch("Hermes", "12345678901234"), result)
+    }
+
+    @Test fun doesNotGuessFourteenDigitCodeWithoutCarrierContext() {
+        assertNull(CarrierCodeMatcher.resolvePayload("12345678901234"))
     }
 
     @Test fun unknownCodesRequireManualPartnerSelection() {
