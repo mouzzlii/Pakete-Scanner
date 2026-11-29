@@ -635,9 +635,8 @@ class MainActivity : ComponentActivity() {
                         }
                         if (selectedParcels.isNotEmpty()) {
                             Text("${selectedParcels.size} Paket(e) ausgewählt", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
-                            OutlinedButton(onClick = {
-                                val selectedGroups = ParcelBatchRules.groupByPartner(selectedParcels)
-                                selectedGroups.forEach { (partner, parcels) ->
+                            ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
+                                OutlinedButton(onClick = {
                                     val numbers = parcels.joinToString("\\n") { it.code }
                                     parcels.forEach { audit("PARTNERÜBERGABE", it, "Mehrfachauswahl: Nummer kopiert; Businessportal geöffnet") }
                                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -648,8 +647,10 @@ class MainActivity : ComponentActivity() {
                                     } catch (_: Exception) {
                                         status = "Nummern kopiert; Geschäftskundenseite für $partner konnte nicht geöffnet werden."
                                     }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("$partner · ${parcels.size} ausgewählte Pakete übergeben")
                                 }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("AUSGEWÄHLTE PAKETE ÜBERGEBEN") }
+                            }
                             TextButton(onClick = { selectedIds = emptySet() }) { Text("AUSWAHL AUFHEBEN") }
                         }
                         if (!confirmed) {
