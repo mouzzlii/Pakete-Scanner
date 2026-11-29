@@ -256,7 +256,7 @@ jobs:
                       "Paketdienst nicht sicher erkannt. Bitte Paketdienst manuell auswählen.")
               }
 
-           }
+          }
 
           private val Forest = Color(0xFF174D39)
           private val Pale = Color(0xFFF1F5F2)
@@ -936,7 +936,7 @@ jobs:
                   assertTrue(result.message.contains("Hermes"))
               }
 
-              @Test fun rejectsInvalidAustrianPostCheckDigit() {
+              @Test fun keeps22DigitCodesUnassignedRegardlessOfChecksum() {
                   val result = TrackingCodeResolver.detect("1012345000000010110107")
                   assertFalse(result.isCertain)
                   assertNull(result.carrier)
