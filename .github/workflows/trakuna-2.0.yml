@@ -206,7 +206,7 @@ jobs:
 
           /** Conservative provider-neutral identification. A number length alone is never proof. */
           object TrackingCodeResolver {
-               fun normalize(raw: String): String {
+              fun normalize(raw: String): String {
                   var value = raw.trim().uppercase(Locale.ROOT)
                   val gs1Data = value.startsWith("]C1")
                   if (gs1Data) value = value.removePrefix("]C1").trimStart()
