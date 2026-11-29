@@ -409,14 +409,21 @@ class MainActivity : ComponentActivity() {
         }
 
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
-            if (raw.length > 160 || raw.any { it.isISOControl() }) {
-                status = "Barcode ist ungültig oder zu lang."
+            // QR/DataMatrix labels can contain structured routing data and GS1
+            // separators. Allow bounded payloads instead of rejecting valid long
+            // Shop2Shop/2D codes at the old 160-character limit.
+            if (raw.length > 4096 || raw.any { it.isISOControl() && it !in setOf('\u001D', '\n', '\r', '\t') }) {
+                status = "Barcode-/QR-Payload ist ungültig oder größer als 4 KB."
                 return
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw)
             val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
-                status = "Kein gültiger Barcode-Inhalt."
+                status = if (source == "QR-Code" || source == "DataMatrix" || source == "PDF417") {
+                    "2D-Code gelesen, aber keine eindeutige Sendungsnummer erkannt. Es wird nichts falsch weitergeleitet."
+                } else {
+                    "Kein gültiger Barcode-Inhalt."
+                }
                 return
             }
             reviewCode = normalized
