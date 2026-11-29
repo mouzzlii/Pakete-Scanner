@@ -363,8 +363,9 @@ class MainActivity : ComponentActivity() {
                         style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = {
                         try {
-                            // Parcel labels are scanned as linear barcodes only.
-                            // QR codes on Hermes labels can contain unrelated service/return data.
+                            // Scan common parcel-label formats, including QR and 2D carrier codes.
+                            // Carrier assignment remains conservative: unrecognized or ambiguous
+                            // payloads are kept for manual partner selection.
                             val scannerOptions = GmsBarcodeScannerOptions.Builder()
                                 .setBarcodeFormats(
                                     Barcode.FORMAT_CODE_128,
@@ -375,7 +376,11 @@ class MainActivity : ComponentActivity() {
                                     Barcode.FORMAT_EAN_8,
                                     Barcode.FORMAT_ITF,
                                     Barcode.FORMAT_UPC_A,
-                                    Barcode.FORMAT_UPC_E
+                                    Barcode.FORMAT_UPC_E,
+                                    Barcode.FORMAT_QR_CODE,
+                                    Barcode.FORMAT_DATA_MATRIX,
+                                    Barcode.FORMAT_PDF417,
+                                    Barcode.FORMAT_AZTEC
                                 )
                                 .enableAutoZoom()
                                 .build()
