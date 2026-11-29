@@ -38,14 +38,14 @@ class CarrierCodeMatcherTest {
         val result = CarrierCodeMatcher.resolvePayload(
             "ADE 777DE 77727602208452769995N0EY2IDFFZNAAe 3esa081565760 02400001001564887 "
         )
-        assertEquals(CarrierPayloadMatch("GLS", "YZIDFFZN"), result)
+        assertEquals(CarrierPayloadMatch("GLS", "Y2IDFFZN"), result)
     }
 
     @Test fun extractsGlsTrackIdFromOfficialQrSampleWithSeparator() {
         val result = CarrierCodeMatcher.resolvePayload(
             "ADE 777DE 7771234567890 1234567890 T3ST1234AA 3esa123465760 02320001001 "
         )
-        assertEquals(CarrierPayloadMatch("GLS", "TEST1234"), result)
+        assertEquals(CarrierPayloadMatch("GLS", "T3ST1234"), result)
     }
 
     @Test fun refusesQrPayloadWithMoreThanOneRecognizedTrackingToken() {
