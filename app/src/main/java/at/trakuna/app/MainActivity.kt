@@ -314,22 +314,26 @@ class MainActivity : ComponentActivity() {
                 status = "Kein gültiger Barcode-Inhalt."
                 return
             }
-            if (carrier !in providers) {
-                status = "Bitte zuerst den richtigen Paketpartner auswählen."
+            // Explicit operator selection wins; otherwise apply a conservative code suggestion.
+            // Unknown/ambiguous formats are never assigned automatically.
+            val selectedCarrier = carrier.takeIf { it in providers }
+                ?: CarrierCodeMatcher.suggest(normalized)
+            if (selectedCarrier !in providers) {
+                status = "Paket nicht hinzugefügt: Partner unbekannt. Bitte Paketpartner auswählen und erneut hinzufügen."
                 return
             }
             if (ParcelBatchRules.alreadyCollected(batch, normalized)) {
                 status = "Dieses Paket ist bereits in der Sammelliste."
                 return
             }
-            val updated = batch + ParcelEntry(UUID.randomUUID().toString(), normalized, carrier)
+            val updated = batch + ParcelEntry(UUID.randomUUID().toString(), normalized, selectedCarrier)
             try {
                 saveBatch(updated)
                 batch = updated
                 code = ""
                 carrier = ""
                 confirmed = false
-                status = "Paket hinzugefügt. Bitte den Partner für das nächste Paket erneut auswählen."
+                status = "Paket hinzugefügt · " + selectedCarrier + if (carrier in providers) " (manuell). Nächstes Paket scannen." else " (Code-Vorschlag). Nächstes Paket scannen."
             } catch (_: Exception) {
                 status = "Sammelliste konnte nicht sicher im App-Cache gespeichert werden. Bitte erneut versuchen."
             }
@@ -367,7 +371,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                         } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                    }, enabled = carrier in providers, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                    }, enabled = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                         Text("NÄCHSTES PAKET SCANNEN")
                     }
                     OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(),
@@ -382,7 +386,7 @@ class MainActivity : ComponentActivity() {
                                 onClick = { carrier = p; menu = false }) }
                         }
                     }
-                    OutlinedButton(onClick = { addParcel(code) }, enabled = code.isNotBlank() && carrier in providers,
+                    OutlinedButton(onClick = { addParcel(code) }, enabled = code.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                     HorizontalDivider(color = Gold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
