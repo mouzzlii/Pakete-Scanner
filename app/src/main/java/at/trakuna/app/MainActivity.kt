@@ -112,9 +112,10 @@ class MainActivity : ComponentActivity() {
             val isImage = mime.startsWith("image/")
             require(isPdf || isImage) { "Nur PDF- oder Bildetiketten werden angenommen." }
 
-            source = File(cacheDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
+            val sourceFile = File(cacheDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
+            source = sourceFile
             contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(source).use { output ->
+                FileOutputStream(sourceFile).use { output ->
                     val buffer = ByteArray(8192)
                     var total = 0L
                     while (true) {
@@ -127,23 +128,23 @@ class MainActivity : ComponentActivity() {
                     output.fd.sync()
                 }
             } ?: throw IllegalStateException("Datei nicht lesbar")
-            require(source.length() > 0L) { "Leere Datei" }
+            require(sourceFile.length() > 0L) { "Leere Datei" }
 
             val prepared = if (isPdf) {
                 val signature = ByteArray(5)
-                val count = FileInputStream(source).use { it.read(signature) }
+                val count = FileInputStream(sourceFile).use { it.read(signature) }
                 require(count == 5 && signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
                     "PDF-Signatur ungültig."
                 }
-                source
+                sourceFile
             } else {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(source.absolutePath, bounds)
+                BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
                 val pixels = bounds.outWidth.toLong() * bounds.outHeight.toLong()
                 require(bounds.outWidth > 0 && bounds.outHeight > 0 && pixels in 1..MAX_PARTNER_IMAGE_PIXELS) {
                     "Bildgröße nicht unterstützt (max. 8 Megapixel)."
                 }
-                imageToPdf(source).also { source.delete() }
+                imageToPdf(sourceFile).also { sourceFile.delete() }
             }
 
             val previous = incomingLabel
