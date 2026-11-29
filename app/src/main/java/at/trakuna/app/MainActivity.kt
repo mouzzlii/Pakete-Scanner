@@ -565,7 +565,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("TRAKUNA 3.1.3", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("TRAKUNA 3.2.1", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
                                 Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
                             }
                         }
