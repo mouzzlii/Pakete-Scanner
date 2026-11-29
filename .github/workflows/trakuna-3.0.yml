@@ -5,9 +5,10 @@ on:
   push:
     branches:
       - trakuna-3.0-rebuild
+      - trakuna-3.0-multiuser-foundation
   pull_request:
     branches:
-      - trakuna-2.0-hardening
+      - trakuna-3.0-rebuild
 
 concurrency:
   group: trakuna-3-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
