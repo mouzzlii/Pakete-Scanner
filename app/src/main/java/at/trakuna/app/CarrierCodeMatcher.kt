@@ -20,10 +20,11 @@ object CarrierCodeMatcher {
         if (Regex("^1Z[A-Z0-9]{16}$").matches(code)) matches += "UPS"
 
         // GLS ShipIT: 8-character alphanumeric TrackID or 11/12-digit ParcelNumber.
-        // Keep the 7-digit 8xxxxxx pattern only as an observed, provisional format
-        // from the user's real parcel tests. Numeric-only 8-character values stay excluded.
+        // Official GLS documentation defines TrackID as 8 alphanumeric characters.
+        // A numeric 8-character value is accepted as GLS only in exact 8-char form;
+        // other known overlapping formats below remain explicitly ambiguous.
         if (
-            (code.length == 8 && code.any { it.isLetter() } && code.any { it.isDigit() } && code.all { it.isLetterOrDigit() }) ||
+            Regex("^[A-Z0-9]{8}$").matches(code) ||
             Regex("^[0-9]{11,12}$").matches(code) ||
             Regex("^8[0-9]{6}$").matches(code)
         ) {
@@ -85,7 +86,7 @@ object CarrierCodeMatcher {
         val matches = tokens.mapNotNull { token ->
             val carrier = suggest(token) ?: return@mapNotNull null
             CarrierPayloadMatch(carrier, parcelNumberFor(token, carrier))
-        }.distinctBy { "${it.carrier}| ${it.code}" }.toList()
+        }.distinctBy { "${it.carrier}|${it.code}" }.toList()
         return matches.singleOrNull()
     }
 

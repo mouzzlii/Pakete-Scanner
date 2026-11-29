@@ -9,6 +9,14 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
+    @Test fun recognizesAlphabeticEightCharacterGlsTrackId() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
+    }
+
+    @Test fun recognizesNumericEightCharacterGlsTrackId() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
+    }
+
     @Test fun extractsGlsTrackIdFromQrUrlPayload() {
         val result = CarrierCodeMatcher.resolvePayload(
             "https://gls-group.com/AT/de/sendungsverfolgung?match=Z4EIOR5P"
@@ -21,11 +29,6 @@ class CarrierCodeMatcherTest {
             "https://example.test/track?gls=Z4EIOR5P&ups=1Z9999999999999999"
         )
         assertNull(result)
-    }
-
-    @Test fun requiresBothLettersAndDigitsInGlsTrackId() {
-        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
-        assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
     @Test fun recognizesElevenDigitGlsParcelNumber() {
@@ -43,10 +46,6 @@ class CarrierCodeMatcherTest {
 
     @Test fun rejectsPreviouslyMisroutedThirteenDigitCodeAsGls() {
         assertNull(CarrierCodeMatcher.suggest("8721335813708"))
-    }
-
-    @Test fun rejectsAmbiguousNumericEightCharacterCodeAsGls() {
-        assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
     @Test fun extractsDpdTrackingNumberFromOfficialTwentyEightCharacterBarcode() {
