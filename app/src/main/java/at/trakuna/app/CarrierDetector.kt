@@ -54,6 +54,25 @@ internal object CarrierDetector {
         return candidates.singleOrNull()
     }
 
+    /**
+     * A format match alone is only a candidate. Automatic portal handoff is
+     * allowed only when the scanned payload itself explicitly names the
+     * carrier; bare tracking-number patterns require the operator to confirm.
+     */
+    fun isExplicitlyIdentified(raw: String, provider: String): Boolean {
+        val value = raw.trim().uppercase(Locale.ROOT)
+        return when (provider) {
+            "GLS / YourGLS" -> value.contains("GLS") && extractGlsTrackId(raw) != null
+            "Hermes Geschäftskundenbereich" -> value.contains("HERMES")
+            "DPD Business" -> value.contains("DPD")
+            "UPS Business / My Choice for Business" -> value.contains("UPS")
+            "DHL Geschäftskunden / MyDHL+" -> value.contains("DHL")
+            "Österreichische Post Geschäftskunden" ->
+                value.contains("ÖSTERREICHISCHE POST") || value.contains("AUSTRIAN POST")
+            else -> false
+        }
+    }
+
     fun detect(raw: String): String? {
         val value = raw.trim().uppercase(Locale.ROOT)
         val compact = normalize(value)
