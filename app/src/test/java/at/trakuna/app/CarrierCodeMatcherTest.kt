@@ -109,7 +109,7 @@ class CarrierCodeMatcherTest {
     }
 
     @Test fun rejectsAustrianPostIdentCodeWithUndocumentedProductProcessCode() {
-        assertNull(CarrierCodeMatcher.suggest("1012345123456784510100"))
+        assertNull(CarrierCodeMatcher.suggest("1012345123456784510107"))
     }
 
     @Test fun stripsQrSymbologyIdentifierBeforeMatching() {
@@ -127,6 +127,14 @@ class CarrierCodeMatcherTest {
             "https://myhermes.at/shop2shop/qr?sendungsnummer=12345678901234"
         )
         assertEquals(CarrierPayloadMatch("Hermes", "12345678901234"), result)
+    }
+
+    @Test fun extractsHermesIdFromLongShop2ShopQrPayload() {
+        val payload = "HERMES SHOP2SHOP " + "X".repeat(220) + " 1041606105947440140304"
+        assertEquals(
+            CarrierPayloadMatch("Hermes", "1041606105947440140304"),
+            CarrierCodeMatcher.resolvePayload(payload)
+        )
     }
 
     @Test fun doesNotGuessFourteenDigitCodeWithoutCarrierContext() {
