@@ -5,6 +5,8 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -91,12 +93,10 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun TrakunaApp() {
-        var batchItems by remember { mutableStateOf(emptyList<ScanBatchItem>()) }
-        var manualCode by remember { mutableStateOf("") }
-        var status by remember { mutableStateOf("Bereit. Mehrere Pakete scannen und gesammelt übergeben.") }
-        var batchConfirmed by remember { mutableStateOf(false) }
-        var scanSeriesActive by remember { mutableStateOf(false) }
-        var carrierMenuFor by remember { mutableStateOf<String?>(null) }
+        var selected by remember { mutableStateOf("") }
+        var scannedCode by remember { mutableStateOf("") }
+        var status by remember { mutableStateOf("Bereit. Paket scannen oder Anbieter auswählen.") }
+        var detected by remember { mutableStateOf(false) }
         var printerHost by remember { mutableStateOf("") }
         var printerPort by remember { mutableStateOf("9100") }
         var printerIppPort by remember { mutableStateOf("631") }
@@ -106,6 +106,8 @@ class MainActivity : ComponentActivity() {
         var printerConnected by remember { mutableStateOf(false) }
         var printerConnectionAttempt by remember { mutableIntStateOf(0) }
         var printerIppAttempt by remember { mutableIntStateOf(0) }
+        var showManualCarrier by remember { mutableStateOf(false) }
+        var showParcelShop by remember { mutableStateOf(false) }
         var showPrinterSettings by remember { mutableStateOf(false) }
         var pairedPrinters by remember { mutableStateOf(listOf<Pair<BluetoothDevice, String>>()) }
         var discoveredPrinters by remember { mutableStateOf(listOf<DiscoveredPrinter>()) }
@@ -325,74 +327,115 @@ class MainActivity : ComponentActivity() {
 
         
 
-        fun addToBatch(rawCode: String) {
-            when (val result = ScanBatchWorkflow.add(batchItems, rawCode, UUID.randomUUID().toString())) {
-                is ScanBatchAddResult.Added -> {
-                    batchItems = batchItems + result.item
-                    batchConfirmed = false
-                    val carrier = result.item.carrierId?.let { CarrierRegistry.byId(it)?.displayName }
-                    status = if (carrier != null) {
-                        "${result.item.code} erfasst · ${carrier} erkannt. Nächstes Paket scannen."
-                    } else {
-                        "${result.item.code} erfasst. Paketdienst bitte in der Liste zuordnen."
-                    }
-                    DiagnosticLog.record(this@MainActivity, "INFO", "Sammelscan", "Paketcode lokal zur temporären Sammelliste hinzugefügt.")
-                }
-                ScanBatchAddResult.Duplicate -> {
-                    status = "Dieser Code ist bereits in der aktuellen Sammelliste enthalten."
-                    DiagnosticLog.record(this@MainActivity, "WARN", "Sammelscan", "Doppelter Paketcode in aktueller Liste abgewiesen.")
-                }
-                is ScanBatchAddResult.Rejected -> status = result.reason
+        fun detectCode(raw: String): String? {
+            val glsTrackId = CarrierDetector.extractGlsTrackId(raw)
+            scannedCode = glsTrackId ?: raw.trim()
+            val match = CarrierDetector.detect(raw)
+            if (match != null) {
+                DiagnosticLog.record(this@MainActivity, "INFO", "Scanner", "Barcode-Muster erkannt; Anbieter-Kandidat zugeordnet.")
+                selected = match
+                detected = true
+                status = "Anbieter-Kandidat erkannt: $match. Die Sendungsnummer wird lokal kopiert; das Geschäftskundenportal wird beim Verfolgen geöffnet."
+                return match
+            } else {
+                DiagnosticLog.record(this@MainActivity, "WARN", "Scanner", "Barcode erfasst, Anbieter nicht eindeutig zuordenbar.")
+                selected = ""
+                detected = false
+                status = "Anbieter nicht eindeutig erkannt. Bitte Paketdienst manuell auswählen."
+                return null
             }
         }
 
-        fun scanNext() {
+        fun openPortal(provider: String = selected) {
+            val portalUrl = CarrierPortals.all.firstOrNull { it.name == provider }?.url
+            if (portalUrl == null) {
+                status = "Bitte zuerst einen Paketdienst auswählen."
+                DiagnosticLog.record(this@MainActivity, "WARN", "Portal", "Portalöffnung ohne ausgewählten Anbieter angefordert.")
+                return
+            }
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                status = "$provider wird im externen Android-Browser geöffnet. Anmeldung und Vorgänge erfolgen ausschließlich beim Anbieter."
+                DiagnosticLog.record(this@MainActivity, "INFO", "Portal", "Anbieterportal an Android-Browser übergeben.")
+            } catch (_: ActivityNotFoundException) {
+                status = "Kein Browser zum Öffnen des Anbieterportals gefunden."
+                DiagnosticLog.record(this@MainActivity, "ERROR", "Portal", "Kein kompatibler Browser zum Öffnen gefunden.")
+            }
+        }
+
+        fun openTracking(provider: String, rawCode: String) {
+            val adapter = CarrierRegistry.byDisplayName(provider)
+            val trackingNumber = if (adapter?.id == "gls") {
+                CarrierDetector.extractGlsTrackId(rawCode).orEmpty()
+            } else {
+                CarrierDetector.normalize(rawCode)
+            }
+            if (adapter == null || trackingNumber.length !in 5..60 || trackingNumber.any { it.isISOControl() } ||
+                (adapter.id == "gls" && (
+                    trackingNumber.length != 8 ||
+                        trackingNumber.none(Char::isLetter) ||
+                        trackingNumber.none(Char::isDigit)
+                    ))) {
+                status = if (adapter?.id == "gls") {
+                    "GLS benötigt die 8-stellige TrackID mit Buchstaben und Zahlen (z. B. P3L11002). Eine reine 8-/12-stellige Zahl wird nicht als TrackID verwendet."
+                } else {
+                    "Anbieter oder Sendungsnummer ist ungültig. Bitte Eingabe prüfen."
+                }
+                return
+            }
+            val directTrackingUrl = CarrierRegistry.trackingUrl(adapter.id, trackingNumber)
+            val targetUrl = directTrackingUrl ?: adapter.businessTrackingUrl
+            try {
+                if (directTrackingUrl == null) {
+                    // For carriers without a documented handoff, copy the ID
+                    // before opening their B2B page; never invent URL parameters.
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", trackingNumber))
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "Sendungsnummer kopiert – nach der Anmeldung im Suchfeld einfügen.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+                status = if (directTrackingUrl != null) {
+                    "$provider wurde mit übergebener Sendungsnummer geöffnet."
+                } else {
+                    "$provider-Businessseite geöffnet. Sendungsnummer liegt in der Zwischenablage und kann nach der Anmeldung im Suchfeld eingefügt werden."
+                }
+                DiagnosticLog.record(
+                    this@MainActivity,
+                    "INFO",
+                    "Sendungsverfolgung",
+                    if (directTrackingUrl != null) "Offizielle Sendungsnummern-Übergabe an Anbieter geöffnet."
+                    else "Businessportal geöffnet; Sendungsnummer in Zwischenablage kopiert und nicht protokolliert."
+                )
+            } catch (_: ActivityNotFoundException) {
+                status = "Kein Browser zum Öffnen der Businessseite gefunden."
+                DiagnosticLog.record(this@MainActivity, "ERROR", "Sendungsverfolgung", "Kein kompatibler Browser zum Öffnen gefunden.")
+            } catch (_: SecurityException) {
+                status = "Businessseite konnte nicht geöffnet oder Sendungsnummer nicht kopiert werden."
+                DiagnosticLog.record(this@MainActivity, "ERROR", "Sendungsverfolgung", "Zugriff auf Browser oder Zwischenablage fehlgeschlagen.")
+            }
+        }
+
+        fun scan() {
             GmsBarcodeScanning.getClient(this@MainActivity)
                 .startScan()
                 .addOnSuccessListener { result ->
                     val rawCode = result.rawValue.orEmpty()
-                    if (rawCode.isNotBlank()) addToBatch(rawCode)
-                    if (scanSeriesActive) scanNext()
+                    detectCode(rawCode)?.let { provider ->
+                        if (CarrierDetector.isExplicitlyIdentified(rawCode, provider)) {
+                            openTracking(provider, rawCode)
+                        } else {
+                            status = "$provider ist ein Format-Kandidat. Der Code allein beweist den Anbieter nicht; bitte vor dem Öffnen kurz bestätigen."
+                        }
+                    }
                 }
                 .addOnFailureListener {
-                    scanSeriesActive = false
-                    status = if (batchItems.isEmpty()) {
-                        "Scan-Serie beendet. Du kannst erneut starten oder einen Code manuell eingeben."
-                    } else {
-                        "Scan-Serie beendet · ${batchItems.size} Pakete in der temporären Liste."
-                    }
-                    DiagnosticLog.record(this@MainActivity, "INFO", "Sammelscan", "Scan-Serie beendet.")
+                    status = "Scan nicht möglich. Code kann auch über einen externen Scanner eingegeben werden."
+                    DiagnosticLog.record(this@MainActivity, "WARN", "Scanner", "Kamera-Scan fehlgeschlagen.")
                 }
-        }
-
-        fun sharePartnerGroup(carrierId: String) {
-            if (!batchConfirmed) {
-                status = "Bitte die gesamte Sammelliste zuerst bestätigen."
-                return
-            }
-            val carrier = CarrierRegistry.byId(carrierId) ?: return
-            val entries = batchItems.filter { it.carrierId == carrierId }
-            if (entries.isEmpty()) return
-            val payload = buildString {
-                appendLine("TRAKUNA – Paketliste")
-                appendLine("Partner: ${carrier.displayName}")
-                appendLine("Anzahl: ${entries.size}")
-                appendLine()
-                entries.forEach { appendLine(it.code) }
-            }
-            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA Paketliste – ${carrier.displayName}")
-                putExtra(Intent.EXTRA_TEXT, payload)
-            }
-            try {
-                startActivity(Intent.createChooser(sendIntent, "Paketliste an ${carrier.displayName} übergeben"))
-                status = "Android-Teilen-Menü für ${carrier.displayName} geöffnet. Bitte ein kompatibles Partnerprogramm auswählen."
-                DiagnosticLog.record(this@MainActivity, "INFO", "Partnerübergabe", "Paketgruppe über Android-Teilen-Menü angeboten; Zielbestätigung steht aus.")
-            } catch (_: ActivityNotFoundException) {
-                status = "Kein kompatibles Teilen-Ziel auf diesem Gerät gefunden."
-                DiagnosticLog.record(this@MainActivity, "WARN", "Partnerübergabe", "Kein kompatibles Android-Teilen-Ziel gefunden.")
-            }
         }
 
         MaterialTheme(
@@ -441,238 +484,146 @@ class MainActivity : ComponentActivity() {
                         onClick = { detectCode(scannedCode)?.let { openTracking(it, scannedCode) } },
                         enabled = scannedCode.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("ANBIETER ER        MaterialTheme(
-            colorScheme = lightColorScheme(
-                primary = Forest,
-                secondary = Color(0xFF71947D),
-                background = Pale,
-                surface = Color.White
-            )
-        ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Pale) {
-                Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Spacer(Modifier.height(20.dp))
-                    Text("TRAKUNA", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Forest)
-                    Text("PAKETE SAMMELN. PARTNER WEITERLEITEN.", fontSize = 11.sp, color = Forest)
-                    Spacer(Modifier.height(24.dp))
-                    Text("Mehrfachscan", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Scanne mehrere Pakete nacheinander. TRAKUNA sammelt die Codes vorübergehend, ordnet erkennbare Paketdienste zu und zeigt vor jeder Übergabe die vollständige Liste.",
-                        color = Color.DarkGray
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = {
-                            if (scanSeriesActive) {
-                                scanSeriesActive = false
-                                status = "Scan-Serie wird nach dem aktuellen Scan beendet."
-                            } else {
-                                scanSeriesActive = true
-                                status = "Scan-Serie gestartet. Zum Beenden „Scan-Serie stoppen“ antippen."
-                                scanNext()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(58.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(
-                            if (scanSeriesActive) "SCAN-SERIE STOPPEN" else "MEHRERE PAKETE SCANNEN",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    ) { Text("ANBIETER ERKENNEN & SENDUNG VERFOLGEN") }
+                    if (scannedCode.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text("Erfasster Code: $scannedCode", fontSize = 12.sp, color = Color.DarkGray)
                     }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = manualCode,
-                        onValueChange = { manualCode = it },
-                        label = { Text("Barcode manuell / externer Scanner") },
-                        placeholder = { Text("Code eingeben oder HID-Scanner verwenden") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
                     OutlinedButton(
-                        onClick = {
-                            addToBatch(manualCode)
-                            manualCode = ""
-                        },
-                        enabled = manualCode.isNotBlank(),
+                        onClick = { showManualCarrier = !showManualCarrier },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("CODE ZUR SAMMELLISTE HINZUFÜGEN") }
-
-                    Spacer(Modifier.height(18.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
-                    ) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text("AKTUELLE SAMMELLISTE · ${batchItems.size}", fontWeight = FontWeight.Bold, color = Forest)
-                            if (batchItems.isEmpty()) {
-                                Text("Noch keine Pakete erfasst.", color = Color.DarkGray)
-                            } else {
-                                batchItems.forEachIndexed { index, item ->
-                                    Divider(color = Color(0xFFE2E8E4))
-                                    Column(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
-                                        Text("${index + 1}.  ${item.code}", fontWeight = FontWeight.SemiBold)
-                                        val assigned = item.carrierId?.let { CarrierRegistry.byId(it)?.displayName }
-                                        Box {
-                                            OutlinedButton(
-                                                onClick = { carrierMenuFor = item.id },
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(assigned ?: "PAKETDIENST ZUORDNEN")
-                                            }
-                                            DropdownMenu(
-                                                expanded = carrierMenuFor == item.id,
-                                                onDismissRequest = { carrierMenuFor = null }
-                                            ) {
-                                                CarrierRegistry.all.forEach { carrier ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(carrier.displayName) },
-                                                        onClick = {
-                                                            batchItems = ScanBatchWorkflow.assignCarrier(batchItems, item.id, carrier.id)
-                                                            batchConfirmed = false
-                                                            carrierMenuFor = null
-                                                            status = "${carrier.displayName} zugeordnet."
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        TextButton(
-                                            onClick = {
-                                                batchItems = ScanBatchWorkflow.remove(batchItems, item.id)
-                                                batchConfirmed = false
-                                                status = "Paket aus der Sammelliste entfernt."
-                                            }
-                                        ) { Text("ENTFERNEN", color = Color(0xFF9A3412)) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            if (ScanBatchWorkflow.canConfirm(batchItems)) {
-                                batchConfirmed = true
-                                status = "Sammelliste bestätigt. Paketgruppen können einzeln an die jeweiligen Partner weitergegeben werden."
-                            } else {
-                                status = "Bitte jedem Paket einen Paketdienst zuordnen, bevor du bestätigst."
-                            }
-                        },
-                        enabled = ScanBatchWorkflow.canConfirm(batchItems) && !batchConfirmed,
-                        modifier = Modifier.fillMaxWidth().height(54.dp)
-                    ) { Text(if (batchConfirmed) "SAMMELLISTE BESTÄTIGT" else "SAMMELLISTE PRÜFEN & BESTÄTIGEN") }
-
-                    if (batchConfirmed) {
-                        Spacer(Modifier.height(14.dp))
-                        Text("PARTNERGRUPPEN", fontWeight = FontWeight.Bold, color = Forest)
-                        ScanBatchWorkflow.grouped(batchItems).forEach { (carrierId, items) ->
-                            val carrierName = CarrierRegistry.byId(carrierId)?.displayName ?: carrierId
-                            Card(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White)
-                            ) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Text("$carrierName · ${items.size} Pakete", fontWeight = FontWeight.Bold)
-                                    Button(
-                                        onClick = { sharePartnerGroup(carrierId) },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("PAKETLISTE AN PARTNER WEITERGEBEN") }
-                                }
-                            }
-                        }
+                    ) { Text(if (showManualCarrier) "PAKETDIENST-AUSWAHL SCHLIESSEN" else "PAKETDIENST MANUELL AUSWÄHLEN") }
+                    if (showManualCarrier) {
+                        Text("Paketdienst auswählen", fontWeight = FontWeight.SemiBold, color = Forest)
+                        CarrierPortals.all.forEach { portal ->
+                        val active = selected == portal.name
                         OutlinedButton(
                             onClick = {
-                                batchItems = emptyList()
-                                batchConfirmed = false
-                                status = "Neue leere Sammelliste bereit."
+                                selected = portal.name
+                                detected = false
+                                status = "${portal.name} ausgewählt."
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("NEUE SAMMELLISTE STARTEN") }
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (active) Color(0xFFE1EEE6) else Color.White,
+                                contentColor = Forest
+                            )
+                        ) {
+                            Text(
+                                if (active) "✓  ${portal.name}" else portal.name,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                        }
                     }
-
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { openTracking(selected, scannedCode) },
+                        enabled = selected.isNotBlank() && scannedCode.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("SENDUNGSNUMMER AN AUSGEWÄHLTEN ANBIETER ÜBERGEBEN", fontWeight = FontWeight.Bold) }
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = { openPortal() },
+                        enabled = selected.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("GESCHÄFTSKUNDEN-EINSTIEG ÖFFNEN", fontWeight = FontWeight.Bold) }
                     Spacer(Modifier.height(12.dp))
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Column(Modifier.padding(14.dp)) {
-                            Text("STATUS", fontWeight = FontWeight.Bold, color = Forest)
+                            Text("Status", fontWeight = FontWeight.Bold, color = Forest)
                             Text(status, fontSize = 13.sp)
+                            if (detected) {
+                                Text("Die Erkennung nutzt bekannte Barcode-Kandidaten. Bei Unsicherheit bitte Anbieter manuell korrigieren.", fontSize = 11.sp, color = Color.DarkGray)
+                            }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Die Sammelliste bleibt nur vorübergehend im Arbeitsspeicher. Es gibt hier noch kein Lagersystem und keine Sendungsverfolgung. Die Partnerübergabe nutzt vorerst das Android-Teilen-Menü; eine direkte API-/Importanbindung wird nur mit bestätigter Partnerschnittstelle aktiviert.",
-                        fontSize = 11.sp,
-                        color = Color.DarkGray
-                    )
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedButton(
+                        onClick = { showParcelShop = !showParcelShop },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (showParcelShop) "PAKETSHOP-SUCHE SCHLIESSEN" else "PAKETSHOP-SUCHE ÖFFNEN") }
+                    if (showParcelShop) {
+                        Spacer(Modifier.height(8.dp))
+                        ParcelShopSection()
+                    }
+                    Spacer(Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = { showPrinterSettings = !showPrinterSettings },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (showPrinterSettings) "DRUCKER-EINSTELLUNGEN SCHLIESSEN" else "DRUCKER & VERBINDUNG") }
                     if (showPrinterSettings) {
-                        Spacer(Modifier.height(8.dp))
-                        PrinterConnectionSection(
-                            host = printerHost,
-                            port = printerPort,
-                            ippPort = printerIppPort,
-                            ippPath = printerIppPath,
-                            ippSecure = printerIppSecure,
-                            status = printerStatus,
-                            onIppPortChange = { printerIppPort = it.filter(Char::isDigit).take(5) },
-                            onIppPathChange = { printerIppPath = it },
-                            onToggleIppSecure = { printerIppSecure = !printerIppSecure },
-                            onProbeIpp = { probeIppPrinter() },
-                            onSelectPdfLabel = { pdfLabelPicker.launch(arrayOf("application/pdf")) },
-                            pairedPrinters = pairedPrinters,
-                            discoveredPrinters = discoveredPrinters,
-                            onDiscoverNetwork = { startNetworkPrinterDiscovery() },
-                            onStopDiscovery = { stopNetworkPrinterDiscovery() },
-                            onSelectDiscoveredPrinter = { found ->
-                                printerHost = found.host
-                                when (found.serviceType.lowercase()) {
-                                    "_ipp._tcp." -> {
-                                        printerIppPort = found.port.toString()
-                                        printerIppPath = found.metadata.resourcePath ?: "/ipp/print"
-                                        printerIppSecure = false
-                                    }
-                                    "_ipps._tcp." -> {
-                                        printerIppPort = found.port.toString()
-                                        printerIppPath = found.metadata.resourcePath ?: "/ipp/print"
-                                        printerIppSecure = true
-                                    }
+                    Spacer(Modifier.height(8.dp))
+                    PrinterConnectionSection(
+                        host = printerHost,
+                        port = printerPort,
+                        ippPort = printerIppPort,
+                        ippPath = printerIppPath,
+                        ippSecure = printerIppSecure,
+                        status = printerStatus,
+                        onIppPortChange = { printerIppPort = it.filter(Char::isDigit).take(5) },
+                        onIppPathChange = { printerIppPath = it },
+                        onToggleIppSecure = { printerIppSecure = !printerIppSecure },
+                        onProbeIpp = { probeIppPrinter() },
+                        onSelectPdfLabel = { pdfLabelPicker.launch(arrayOf("application/pdf")) },
+                        pairedPrinters = pairedPrinters,
+                        discoveredPrinters = discoveredPrinters,
+                        onDiscoverNetwork = { startNetworkPrinterDiscovery() },
+                        onStopDiscovery = { stopNetworkPrinterDiscovery() },
+                        onSelectDiscoveredPrinter = { found ->
+                            printerHost = found.host
+                            when (found.serviceType.lowercase()) {
+                                "_ipp._tcp." -> {
+                                    printerIppPort = found.port.toString()
+                                    printerIppPath = found.metadata.resourcePath ?: "/ipp/print"
+                                    printerIppSecure = false
                                 }
-                                if (found.serviceType.equals("_pdl-datastream._tcp.", ignoreCase = true)) {
-                                    printerPort = found.port.toString()
-                                    printerStatus = "${found.name} gefunden. PDL-Datastream-Port übernommen; Druckersprache bleibt zu prüfen."
-                                } else {
-                                    printerStatus = "${found.name} gefunden (${found.serviceType}, Port ${found.port}). Host übernommen; RAW-TCP-Port bleibt separat."
+                                "_ipps._tcp." -> {
+                                    printerIppPort = found.port.toString()
+                                    printerIppPath = found.metadata.resourcePath ?: "/ipp/print"
+                                    printerIppSecure = true
                                 }
-                            },
-                            onHostChange = { printerHost = it },
-                            onPortChange = { printerPort = it.filter(Char::isDigit).take(5) },
-                            onTestNetwork = { connectWifiEndpoint() },
-                            onLoadBluetooth = { loadPairedPrinters() },
-                            onTestBluetooth = { device -> connectBluetoothSppToDevice(device) },
-                            isConnected = printerConnected,
-                            onDisconnect = {
-                                printerConnectionAttempt++
-                                try { activePrinterConnection?.close() } catch (_: Exception) {}
-                                activePrinterConnection = null
-                                printerConnected = false
-                                printerStatus = "Druckerverbindung getrennt."
-                                DiagnosticLog.record(this@MainActivity, "INFO", "Drucker", "Druckerverbindung manuell getrennt.")
                             }
-                        )
+                            // Only the PDL datastream service advertises a direct print-data TCP endpoint.
+                            if (found.serviceType.equals("_pdl-datastream._tcp.", ignoreCase = true)) {
+                                printerPort = found.port.toString()
+                                printerStatus = "${found.name} gefunden. Host und PDL-Datastream-Port übernommen; Druckersprache bleibt zu prüfen."
+                            } else {
+                                // IPP/IPPS and LPR-style service ports are not RAW-TCP ports.
+                                printerStatus = "${found.name} gefunden (${found.serviceType}, Port ${found.port}). Host übernommen; RAW-TCP-Port bleibt separat."
+                            }
+                        },
+                        onHostChange = { printerHost = it },
+                        onPortChange = { printerPort = it.filter(Char::isDigit).take(5) },
+                        onTestNetwork = { connectWifiEndpoint() },
+                        onLoadBluetooth = { loadPairedPrinters() },
+                        onTestBluetooth = { device -> connectBluetoothSppToDevice(device) },
+                        isConnected = printerConnected,
+                        onDisconnect = {
+                            printerConnectionAttempt++
+                            try { activePrinterConnection?.close() } catch (_: Exception) {}
+                            activePrinterConnection = null
+                            printerConnected = false
+                            printerStatus = "Druckerverbindung getrennt."
+                            DiagnosticLog.record(this@MainActivity, "INFO", "Drucker", "Druckerverbindung manuell getrennt.")
+                        }
+                    )
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(18.dp))
                     Text(
-                        "Druckaufträge aus Partnerprogrammen sollen künftig über TRAKUNA an den verbundenen Drucker gehen. Die aktuelle Version prüft Verbindungen und kann ein ausgewähltes PDF über den Android-Druckdialog übergeben; ein eigener Android-Druckdienst und direkter IPP-Druckauftrag sind noch nicht implementiert.",
-                        fontSize = 11.sp,
+                        "Browser-Modus: Anbieterportal im externen Browser. TRAKUNA speichert keine Passwörter und führt keine Buchung, Labelbestellung oder Druckaktion aus.",
+                        fontSize = 12.sp,
                         color = Color.DarkGray
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "TRAKUNA benötigt die Internetberechtigung ausschließlich für den manuellen WLAN/LAN-Verbindungstest zum selbst eingegebenen Drucker-Endpunkt. Paketcodes werden nicht an einen TRAKUNA-Server übertragen; Anmeldung und Vorgänge erfolgen im externen Browser direkt beim Anbieter.",
+                        fontSize = 11.sp,
+                        color = Color.Gray
                     )
                 }
             }
