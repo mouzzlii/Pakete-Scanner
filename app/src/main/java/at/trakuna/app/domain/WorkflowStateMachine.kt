@@ -6,10 +6,10 @@ object WorkflowStateMachine {
         WorkflowType.SHIPMENT_CREATE_FROM_QR to mapOf(
             WorkflowStatus.SCANNED to setOf(WorkflowStatus.NEEDS_REVIEW),
             WorkflowStatus.NEEDS_REVIEW to setOf(WorkflowStatus.READY, WorkflowStatus.CANCELLED),
-            WorkflowStatus.READY to setOf(WorkflowStatus.DATA_REQUIRED, WorkflowStatus.SUBMITTED),
+            WorkflowStatus.READY to setOf(WorkflowStatus.DATA_REQUIRED),
             WorkflowStatus.DATA_REQUIRED to setOf(WorkflowStatus.SUBMITTED, WorkflowStatus.CANCELLED),
             WorkflowStatus.SUBMITTED to setOf(WorkflowStatus.LABEL_RECEIVED, WorkflowStatus.FAILED),
-            WorkflowStatus.LABEL_RECEIVED to setOf(WorkflowStatus.PRINTED, WorkflowStatus.FAILED),
+            WorkflowStatus.LABEL_RECEIVED to setOf(WorkflowStatus.PRINT_SUBMITTED, WorkflowStatus.FAILED),
             WorkflowStatus.PRINTED to setOf(WorkflowStatus.ACCEPTED, WorkflowStatus.FAILED)
         ),
         WorkflowType.SHIPMENT_CREATE_AT_COUNTER to mapOf(
