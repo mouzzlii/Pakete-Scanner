@@ -39,3 +39,10 @@ W-PHONE-Technologiesignatur: Das originale W-Symbol und die urspr체ngliche Prim�
 
 ## Technischer Projektaufbau
 Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow f체hrt Unit-Tests, Android Lint, APK-Build und APK-Integrit채tspr체fung aus. Der Workflow enth채lt keine eingebetteten App-Quelldateien mehr.
+
+
+## TRAKUNA 2.0 scanner update
+
+- Google Code Scanner now accepts QR Code, Data Matrix, PDF417 and Aztec in addition to the existing linear barcode formats.
+- Carrier assignment remains conservative: unrecognized or ambiguous QR payloads are retained for manual partner selection.
+- The observed Hermes 22-digit business-label family beginning `104160` is prioritized over the Austrian Post checksum heuristic; this is based on the user's real test sample and requires validation against additional labels.
