@@ -35,6 +35,11 @@ class CarrierCodeMatcherTest {
         assertEquals(28, barcode.length)
         assertEquals("DPD", CarrierCodeMatcher.suggest(barcode))
         assertEquals("01632532948375", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
+
+        val alphanumericTracking = "1" + "0071106" + "A1632532948375" + "179" + "276"
+        assertEquals(28, alphanumericTracking.length)
+        assertEquals("DPD", CarrierCodeMatcher.suggest(alphanumericTracking))
+        assertEquals("A1632532948375", CarrierCodeMatcher.parcelNumberFor(alphanumericTracking, "DPD"))
     }
 
     @Test fun doesNotGuessBetweenBareFourteenDigitDpdHermesAndFedExFormats() {
