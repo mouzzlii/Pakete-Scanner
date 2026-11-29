@@ -73,16 +73,22 @@ internal class PdfLabelPrintAdapter(
         callback: WriteResultCallback
     ) {
         if (cancellationSignal.isCanceled) {
+            closeDestination(destination)
             callback.onWriteCancelled()
             return
         }
         if (pages.isEmpty()) {
+            closeDestination(destination)
             callback.onWriteFinished(emptyArray())
             return
         }
-        if (pages.size != 1 || pages[0] != PageRange.ALL_PAGES) {
+        val requestsAllPages = pages.size == 1 &&
+            pages[0].start == PageRange.ALL_PAGES.start &&
+            pages[0].end == PageRange.ALL_PAGES.end
+        if (!requestsAllPages) {
+            closeDestination(destination)
             callback.onWriteFailed(
-                "Teilseiten-Druck wird für unveränderte PDFs nicht unterstützt. Bitte „Alle Seiten“ auswählen."
+                "Teilseitendruck wird für unveränderte PDFs nicht unterstützt. Bitte „Alle Seiten“ auswählen."
             )
             return
         }
@@ -114,6 +120,14 @@ internal class PdfLabelPrintAdapter(
             } else {
                 callback.onWriteFailed("PDF-Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
             }
+        }
+    }
+
+    private fun closeDestination(destination: ParcelFileDescriptor) {
+        try {
+            destination.close()
+        } catch (_: Exception) {
+            // The framework may already have closed the descriptor.
         }
     }
 }
