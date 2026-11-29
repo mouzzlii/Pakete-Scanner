@@ -32,7 +32,14 @@ object CarrierCodeMatcher {
         // + service code(3) + destination country code(3).
         if (dpdTrackingNumberFromBarcode(code) != null) matches += "DPD"
 
-        // A bare 14-digit value overlaps DPD and Hermes; do not guess.
+        // FedEx Express uses 12-digit tracking numbers (also present inside
+        // longer barcode payloads) and 14-digit tracking identifiers.
+        // These lengths overlap with GLS (12) and DPD/Hermes (14).
+        if (Regex("^[0-9]{12}$").matches(code) || Regex("^[0-9]{14}$").matches(code)) {
+            matches += "FedEx"
+        }
+
+        // A bare 14-digit value overlaps DPD, Hermes and FedEx; do not guess.
         if (Regex("^[0-9]{14}$").matches(code)) {
             matches += "DPD"
             matches += "Hermes"
