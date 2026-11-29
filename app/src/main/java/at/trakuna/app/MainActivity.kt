@@ -624,7 +624,8 @@ class MainActivity : ComponentActivity() {
                             items(visibleBatch, key = { it.id }) { item ->
                                 Card(
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Panel)
+                                    colors = CardDefaults.cardColors(containerColor = Panel),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, SteelGray)
                                 ) {
                                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(
@@ -655,7 +656,7 @@ class MainActivity : ComponentActivity() {
                                                         batch = batch.map { if (it.id == item.id) it.copy(carrier = option) else it }
                                                         saveBatch(batch)
                                                         previous?.let { audit("PARTNER_GEÄNDERT", it.copy(carrier = option), "Neuer Partner: " + option) }
-                                                        confirmed = false; itemMenu = false
+                                                        confirmed = false; selectedHandoffReady = false; itemMenu = false
                                                     })
                                                 }
                                             }
@@ -663,7 +664,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         TextButton(onClick = {
                                             batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
-                                            batch = batch.filterNot { it.id == item.id }; saveBatch(batch); confirmed = false
+                                            batch = batch.filterNot { it.id == item.id }; saveBatch(batch); confirmed = false; selectedIds = selectedIds - item.id; selectedHandoffReady = false
                                         }) { Text("Entfernen") }
                                     }
                                 }
