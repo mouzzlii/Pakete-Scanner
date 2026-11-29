@@ -73,7 +73,8 @@ object CarrierCodeMatcher {
         if (code.length != 28) return null
         if (!code.substring(0, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
-        if (!Regex("^[0-9]{13}[0-9A-Z]$").matches(trackingNumber)) return null
+        // DPD defines the tracking field as 4 alphanumeric + 10 numeric characters.
+        if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(trackingNumber)) return null
         if (!Regex("^[0-9]{6}$").matches(code.substring(22, 28))) return null
         return trackingNumber
     }
