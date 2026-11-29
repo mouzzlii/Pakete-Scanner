@@ -85,6 +85,9 @@ object CarrierCodeMatcher {
     }
 
     private fun isAustrianPostIdentCode(code: String): Boolean {
+        // The 104160-prefixed 22-digit family is an observed Hermes business-label
+        // format. Do not let its checksum-shaped value also trigger Austrian Post.
+        if (code.startsWith("104160")) return false
         if (code.length != 22 || !code.startsWith("10") || !code.all(Char::isDigit)) return false
 
         val payload = code.dropLast(1)
