@@ -319,7 +319,7 @@ class MainActivity : ComponentActivity() {
             val wasManuallySelected = carrier in providers
             val selectedCarrier = carrier.takeIf { it in providers }
                 ?: CarrierCodeMatcher.suggest(normalized)
-            if (selectedCarrier !in providers) {
+            if (selectedCarrier == null || selectedCarrier !in providers) {
                 code = normalized
                 status = "Partner unbekannt. Nummer bleibt erhalten: bitte Paketpartner auswählen und hinzufügen."
                 return
