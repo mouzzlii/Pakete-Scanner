@@ -64,6 +64,13 @@ class CarrierCodeMatcherTest {
         assertEquals(CarrierPayloadMatch("GLS", "T3ST1234"), result)
     }
 
+    @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001 "
+        )
+        assertEquals(CarrierPayloadMatch("GLS", "TEST5678"), result)
+    }
+
     @Test fun refusesQrPayloadWithMoreThanOneRecognizedTrackingToken() {
         val result = CarrierCodeMatcher.resolvePayload(
             "https://example.test/track?gls=Z4EIOR5P&ups=1Z9999999999999999"
