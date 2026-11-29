@@ -9,8 +9,17 @@ class ParcelCodeNormalizerTest {
         assertEquals("1Z9999999999999999", ParcelCodeNormalizer.normalize("1z 9999-9999 9999-9999"))
     }
 
-    @Test fun removesScannerSymbologyPrefix() {
+    @Test fun removesScannerSymbologyAndGs1Prefixes() {
         assertEquals("ABC123", ParcelCodeNormalizer.normalize("]C1ABC123"))
+        assertEquals("ABC123", ParcelCodeNormalizer.normalize("]C0ABC123"))
+        assertEquals("ABC123", ParcelCodeNormalizer.normalize("]D2ABC123"))
+        assertEquals("ABC123", ParcelCodeNormalizer.normalize("(00)ABC123"))
+        assertEquals("ABC123", ParcelCodeNormalizer.normalize("]C1(00)ABC123"))
+    }
+
+    @Test fun rejectsControlCharactersAndExcessivelyLongCodes() {
+        assertEquals("", ParcelCodeNormalizer.normalize("ABC\n123"))
+        assertEquals("", ParcelCodeNormalizer.normalize("A".repeat(161)))
     }
 
     @Test fun duplicateIsDetectedAcrossTheWholeBatch() {
