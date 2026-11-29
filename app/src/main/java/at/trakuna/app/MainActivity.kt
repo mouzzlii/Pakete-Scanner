@@ -319,16 +319,16 @@ class MainActivity : ComponentActivity() {
         if (!file.isFile) return
         runCatching {
             val sanitized = file.readLines(Charsets.UTF_8).mapNotNull { line ->
-                val parts = line.split('\\t', limit = 6)
+                val parts = line.split('\t', limit = 6)
                 if (parts.size != 6 || parts[0].toLongOrNull() == null) return@mapNotNull null
                 val safeDetail = if (parts[1] == "SENDUNGSNUMMER_GEÄNDERT") "" else parts[5]
                 listOf(parts[0], parts[1], parts[2], "", parts[4], safeDetail)
-                    .joinToString("\\t") { it.replace("\\n", " ").replace("\\r", " ") }
+                    .joinToString("\t") { it.replace("\n", " ").replace("\r", " ") }
             }
             val atomic = AtomicFile(file)
             val output = atomic.startWrite()
             try {
-                output.write(sanitized.joinToString("\\n").toByteArray(Charsets.UTF_8))
+                output.write(sanitized.joinToString("\n").toByteArray(Charsets.UTF_8))
                 output.fd.sync()
                 atomic.finishWrite(output)
             } catch (error: Exception) {
