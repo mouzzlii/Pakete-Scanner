@@ -15,8 +15,10 @@ object CarrierCodeMatcher {
             // UPS standard 1Z format: 18 alphanumeric characters.
             Regex("^1Z[A-Z0-9]{16}$").matches(code) -> "UPS"
 
-            // Observed GLS parcel ID shape: eight characters with letters and digits.
-            // Numeric-only 8xxxxx codes are deliberately not accepted as GLS.
+            // Observed GLS parcel formats: seven-digit IDs beginning with 8,
+            // or eight-character IDs containing both letters and digits.
+            // Longer numeric codes are intentionally not classified as GLS.
+            Regex("^8[0-9]{6}$").matches(code) -> "GLS"
             code.length == 8 && code.any { it.isLetter() } && code.any { it.isDigit() } &&
                 code.all { it.isLetterOrDigit() } -> "GLS"
 
