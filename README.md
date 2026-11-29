@@ -17,8 +17,8 @@ Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Ber
 | Österreichische Post | https://plc.post.at/ |
 | Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
 | DPD | https://business.dpd.at/ |
-| GLS | https://gls-group.com/AT/de/password-reset |
-| UPS | https://www.campusship.ups.com/ |
+| GLS | https://gls-group.eu/AT/de/home |
+| UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
 | DHL | https://www.dhl.com/at-de/home/anmelden.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
@@ -28,10 +28,14 @@ Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt und kann in 
 Partnerprogramme können PDF-/Bildetiketten über Android Teilen/Öffnen an TRAKUNA übergeben. TRAKUNA übernimmt die Datei und reicht sie über Android Print Framework an den gewählten Druckdienst weiter. WLAN/Bluetooth hängt vom installierten Android-Druckdienst/Treiber und Druckermodell ab; universelle Kompatibilität mit jedem Drucker wird nicht zugesichert.
 
 ## Gestaltung
-W-PHONE-Technologiesignatur: metallisches Waldgrün und Gold als führende Dachmarken-Farbwelt; Blitzblau und Kupfer nur als ergänzende Akzente. Das originale W-Symbol und die ursprüngliche Primärfarbe werden nicht verändert oder neu interpretiert.
+W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert. Metallisches Waldgrün, Gold, Blitzblau und Kupfer dienen als abgestimmte ergänzende Material- und UI-Akzente.
 
 ## Datenschutz und Grenzen
 - Paketliste bleibt lokal im App-Cache; keine Serverübertragung durch TRAKUNA.
 - Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
 - Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
 - CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.
+
+
+## Technischer Projektaufbau
+Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus. Der Workflow enthält keine eingebetteten App-Quelldateien mehr.
