@@ -108,6 +108,14 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.suggest("1012345123456780110104"))
     }
 
+    @Test fun rejectsAustrianPostIdentCodeWithUndocumentedProductProcessCode() {
+        assertNull(CarrierCodeMatcher.suggest("1012345123456784510100"))
+    }
+
+    @Test fun stripsQrSymbologyIdentifierBeforeMatching() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("]Q3Z4EIOR5P"))
+    }
+
     @Test fun recognizesUpsPublishedTrackingFormats() {
         assertEquals("UPS", CarrierCodeMatcher.suggest("1Z9999999999999999"))
         assertEquals("UPS", CarrierCodeMatcher.suggest("T1234567890"))
