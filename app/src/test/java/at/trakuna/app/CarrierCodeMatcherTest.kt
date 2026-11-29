@@ -9,18 +9,18 @@ import org.junit.Test
 class CarrierCodeMatcherTest {
     @Test fun sanitizesLegacyTrackingNumbersFromAuditHistory() {
         val legacyRows = listOf(
-            "1700000000000\\tPAKET_HINZUGEFÜGT\\tparcel-1\\t1041606105947440140304\\tHermes\\tQR-Code bestätigt",
-            "1700000000001\\tSENDUNGSNUMMER_GEÄNDERT\\tparcel-1\\t8721335813708\\tGLS\\tNeue Nummer: 8721335813708; neuer Partner: GLS",
+            "1700000000000\tPAKET_HINZUGEFÜGT\tparcel-1\t1041606105947440140304\tHermes\tQR-Code bestätigt",
+            "1700000000001\tSENDUNGSNUMMER_GEÄNDERT\tparcel-1\t8721335813708\tGLS\tNeue Nummer: 8721335813708; neuer Partner: GLS",
             "invalid legacy row"
         )
 
         val sanitized = AuditHistorySanitizer.sanitize(legacyRows)
 
         assertEquals(2, sanitized.size)
-        assertEquals("1700000000000\\tPAKET_HINZUGEFÜGT\\tparcel-1\\t\\tHermes\\tQR-Code bestätigt", sanitized[0])
-        assertEquals("1700000000001\\tSENDUNGSNUMMER_GEÄNDERT\\tparcel-1\\t\\tGLS\\t", sanitized[1])
-        assertFalse(sanitized.joinToString("\\n").contains("1041606105947440140304"))
-        assertFalse(sanitized.joinToString("\\n").contains("8721335813708"))
+        assertEquals("1700000000000\tPAKET_HINZUGEFÜGT\tparcel-1\t\tHermes\tQR-Code bestätigt", sanitized[0])
+        assertEquals("1700000000001\tSENDUNGSNUMMER_GEÄNDERT\tparcel-1\t\tGLS\t", sanitized[1])
+        assertFalse(sanitized.joinToString("\n").contains("1041606105947440140304"))
+        assertFalse(sanitized.joinToString("\n").contains("8721335813708"))
     }
 
     @Test fun recognizesObservedAlphanumericGlsCode() {
