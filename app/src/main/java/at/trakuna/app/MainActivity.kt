@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
 
     private fun printLabel() {
         val file = incomingLabel ?: return
-        auditEvent("DRUCK_GESTARTET", detail = incomingLabelName)
+        auditEvent("DRUCKAUFTRAG_GESTARTET", detail = incomingLabelName)
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         manager.print("TRAKUNA – Partneretikett", object : PrintDocumentAdapter() {
             override fun onLayout(
@@ -272,10 +272,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (cancellationSignal.isCanceled) callback.onWriteCancelled()
-                    else callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                    else {
+                        auditEvent("DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN", detail = incomingLabelName)
+                        callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                    }
                 } catch (_: Exception) {
                     if (cancellationSignal.isCanceled) callback.onWriteCancelled()
-                    else callback.onWriteFailed("Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
+                    else {
+                        auditEvent("DRUCKAUFTRAG_FEHLGESCHLAGEN", detail = incomingLabelName)
+                        callback.onWriteFailed("Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
+                    }
                 }
             }
         }, PrintAttributes.Builder().build())
@@ -309,7 +315,9 @@ class MainActivity : ComponentActivity() {
             "PARTNERÜBERGABE" to "Geschäftskundenportal geöffnet / Nummer kopiert",
             "LISTE_GELEERT" to "Paket aus abgeschlossener Liste geleert",
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
-            "DRUCK_GESTARTET" to "Druckauftrag an Android übergeben"
+            "DRUCKAUFTRAG_GESTARTET" to "Druckauftrag gestartet",
+            "DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN" to "Datei an Android-Druckdienst übergeben",
+            "DRUCKAUFTRAG_FEHLGESCHLAGEN" to "Übergabe an Druckdienst fehlgeschlagen"
         )
         val rows = file.readLines(Charsets.UTF_8).mapNotNull { line ->
             val parts = line.split('\t', limit = 6)
@@ -591,9 +599,6 @@ class MainActivity : ComponentActivity() {
                     Text("PARTNERETIKETT DRUCKEN", fontWeight = FontWeight.SemiBold, color = Color(0xFFFFD978))
                     if (incomingLabel != null) {
                         Text("Übernommen: $incomingLabelName", style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { printLabel() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("DRUCKER AUSWÄHLEN & DRUCKEN")
-                        }
                     } else Text("PDF/Bild aus dem Partnerprogramm über Teilen an TRAKUNA senden.",
                         style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = {
