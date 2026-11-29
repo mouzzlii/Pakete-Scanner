@@ -319,7 +319,8 @@ class MainActivity : ComponentActivity() {
             val selectedCarrier = carrier.takeIf { it in providers }
                 ?: CarrierCodeMatcher.suggest(normalized)
             if (selectedCarrier !in providers) {
-                status = "Paket nicht hinzugefügt: Partner unbekannt. Bitte Paketpartner auswählen und erneut hinzufügen."
+                code = normalized
+                status = "Partner unbekannt. Nummer bleibt erhalten: bitte Paketpartner auswählen und hinzufügen."
                 return
             }
             if (ParcelBatchRules.alreadyCollected(batch, normalized)) {
