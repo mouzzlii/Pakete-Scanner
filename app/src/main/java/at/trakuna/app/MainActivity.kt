@@ -372,9 +372,16 @@ class MainActivity : ComponentActivity() {
         var menu by remember { mutableStateOf(false) }
         var confirmed by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("") }
+        var reviewVisible by remember { mutableStateOf(false) }
+        var reviewEditing by remember { mutableStateOf(false) }
+        var reviewCode by remember { mutableStateOf("") }
+        var reviewCarrier by remember { mutableStateOf("") }
+        var reviewSource by remember { mutableStateOf("Scan") }
+        var reviewMenu by remember { mutableStateOf(false) }
+        var printConfirmVisible by remember { mutableStateOf(false) }
         val grouped = ParcelBatchRules.groupByPartner(batch)
 
-        fun addParcel(raw: String) {
+        fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             if (raw.length > 160 || raw.any { it.isISOControl() }) {
                 status = "Barcode ist ungültig oder zu lang."
                 return
@@ -385,45 +392,45 @@ class MainActivity : ComponentActivity() {
                 status = "Kein gültiger Barcode-Inhalt."
                 return
             }
-            // Explicit operator selection wins; otherwise apply a conservative code suggestion.
-            // Unknown/ambiguous formats are never assigned automatically.
-            val wasManuallySelected = carrier in providers
-            val selectedCarrier = carrier.takeIf { it in providers }
+            reviewCode = normalized
+            reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
                 ?: payloadMatch?.carrier
-                ?: CarrierCodeMatcher.suggest(normalized)
-            if (selectedCarrier == null || selectedCarrier !in providers) {
-                code = normalized
-                val possiblePartners = CarrierCodeMatcher.candidates(normalized).filter { it in providers }
-                status = if (possiblePartners.isNotEmpty()) {
-                    "Nummer mehrdeutig. Mögliche Paketpartner: ${possiblePartners.joinToString(", ")}. Bitte auswählen und hinzufügen."
-                } else {
-                    "Partner unbekannt. Nummer bleibt erhalten: bitte Paketpartner auswählen und hinzufügen."
-                }
+                ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
+            reviewSource = source
+            reviewEditing = false
+            reviewVisible = true
+            status = ""
+        }
+
+        fun confirmReviewedParcel() {
+            val finalCode = ParcelCodeNormalizer.normalize(reviewCode)
+            val finalCarrier = reviewCarrier
+            if (finalCode.isBlank() || finalCode.length > 120) {
+                status = "Bitte eine gültige Sendungsnummer eingeben."
                 return
             }
-            val parcelNumber = if (payloadMatch?.carrier == selectedCarrier) payloadMatch.code
-                else CarrierCodeMatcher.parcelNumberFor(normalized, selectedCarrier)
-            if (parcelNumber.isBlank() || parcelNumber.length > 120) {
-                code = normalized
-                status = "Sendungsnummer konnte nicht sicher aus dem Barcode extrahiert werden."
+            if (finalCarrier !in providers) {
+                status = "Bitte zuerst den Paketpartner auswählen."
                 return
             }
-            if (ParcelBatchRules.alreadyCollected(batch, parcelNumber)) {
+            if (ParcelBatchRules.alreadyCollected(batch, finalCode)) {
                 status = "Dieses Paket ist bereits in der Sammelliste."
+                reviewVisible = false
                 return
             }
-            val newParcel = ParcelEntry(UUID.randomUUID().toString(), parcelNumber, selectedCarrier)
+            val newParcel = ParcelEntry(UUID.randomUUID().toString(), finalCode, finalCarrier)
             val updated = batch + newParcel
             try {
                 saveBatch(updated)
-                audit("PAKET_HINZUGEFÜGT", newParcel, "Scan/Manuelleingabe")
+                audit("PAKET_HINZUGEFÜGT", newParcel, "$reviewSource bestätigt")
                 batch = updated
                 code = ""
                 carrier = ""
                 confirmed = false
-                status = "Paket hinzugefügt · " + selectedCarrier + if (wasManuallySelected) " (manuell). Nächstes Paket scannen." else " (Code-Vorschlag). Nächstes Paket scannen."
+                reviewVisible = false
+                status = "Paket hinzugefügt · $finalCarrier. Nächstes Paket scannen."
             } catch (_: Exception) {
-                status = "Sammelliste konnte nicht sicher im App-Cache gespeichert werden. Bitte erneut versuchen."
+                status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
             }
         }
 
@@ -480,7 +487,7 @@ class MainActivity : ComponentActivity() {
                             GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
                                 .addOnSuccessListener { result ->
                                     val scanned = result.rawValue.orEmpty()
-                                    if (scanned.isNotBlank()) addParcel(scanned) else status = "Kein Barcode gelesen."
+                                    if (scanned.isNotBlank()) reviewParcel(scanned, source = "Scan") else status = "Kein Barcode gelesen."
                                 }
                                 .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                         } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
@@ -507,11 +514,11 @@ class MainActivity : ComponentActivity() {
                                 onClick = { carrier = p; menu = false }) }
                         }
                     }
-                    OutlinedButton(onClick = { addParcel(code) }, enabled = code.isNotBlank(),
+                    OutlinedButton(onClick = { reviewParcel(code, carrier, "Manuelleingabe") }, enabled = code.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                     HorizontalDivider(color = Gold)
                     Button(onClick = {
-                        if (incomingLabel != null) printLabel()
+                        if (incomingLabel != null) printConfirmVisible = true
                         else printMessage = "Bitte zuerst das PDF-/Bildetikett im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
                     }, modifier = Modifier.fillMaxWidth()
                         .background(Brush.horizontalGradient(listOf(Gold, Copper)), RoundedCornerShape(12.dp)),
@@ -598,6 +605,97 @@ class MainActivity : ComponentActivity() {
                                 status = "Sammelliste geleert. Verlauf bleibt gespeichert."
                             }, modifier = Modifier.fillMaxWidth()) { Text("ABGESCHLOSSENE LISTE LEEREN") }
                         }
+                    }
+                    if (reviewVisible) {
+                        AlertDialog(
+                            onDismissRequest = { reviewVisible = false },
+                            title = { Text("SENDUNGSNUMMER PRÜFEN") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Vor dem Hinzufügen bitte die erkannte Sendungsnummer und den Paketpartner kontrollieren.")
+                                    OutlinedTextField(
+                                        value = reviewCode,
+                                        onValueChange = { reviewCode = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Sendungsnummer") },
+                                        singleLine = true,
+                                        readOnly = !reviewEditing,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                                    )
+                                    ExposedDropdownMenuBox(
+                                        expanded = reviewMenu,
+                                        onExpandedChange = { if (reviewEditing) reviewMenu = !reviewMenu }
+                                    ) {
+                                        OutlinedTextField(
+                                            value = reviewCarrier.ifBlank { "Paketpartner auswählen" },
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                            label = { Text("Paketpartner") },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(reviewMenu) }
+                                        )
+                                        ExposedDropdownMenu(
+                                            expanded = reviewMenu,
+                                            onDismissRequest = { reviewMenu = false }
+                                        ) {
+                                            if (reviewEditing) providers.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = { Text(option) },
+                                                    onClick = { reviewCarrier = option; reviewMenu = false }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (!reviewEditing) Text("Mit „Bearbeiten“ kannst du Nummer und Anbieter korrigieren.")
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = { confirmReviewedParcel() },
+                                    enabled = reviewCode.isNotBlank() && reviewCarrier in providers
+                                ) { Text("BESTÄTIGEN") }
+                            },
+                            dismissButton = {
+                                Row {
+                                    TextButton(onClick = {
+                                        reviewEditing = true
+                                    }) { Text("BEARBEITEN") }
+                                    TextButton(onClick = {
+                                        reviewVisible = false
+                                        status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
+                                    }) { Text("ABBRECHEN") }
+                                }
+                            }
+                        )
+                    }
+                    if (printConfirmVisible) {
+                        AlertDialog(
+                            onDismissRequest = { printConfirmVisible = false },
+                            title = { Text("DRUCKAUFTRAG PRÜFEN") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Soll dieses Etikett jetzt an den Android-Druckdienst übergeben werden?")
+                                    Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
+                                    Text("Drucker, Papierformat und weitere Druckoptionen kannst du im nächsten Android-Dialog kontrollieren.")
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    printConfirmVisible = false
+                                    printLabel()
+                                }) { Text("BESTÄTIGEN & DRUCKEN") }
+                            },
+                            dismissButton = {
+                                Row {
+                                    TextButton(onClick = {
+                                        printConfirmVisible = false
+                                        try { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) }
+                                        catch (_: Exception) { printMessage = "Druckeinstellungen konnten nicht geöffnet werden." }
+                                    }) { Text("BEARBEITEN") }
+                                    TextButton(onClick = { printConfirmVisible = false }) { Text("ABBRECHEN") }
+                                }
+                            }
+                        )
                     }
                     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider(color = Gold)
