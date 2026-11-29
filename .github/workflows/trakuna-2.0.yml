@@ -353,6 +353,7 @@ jobs:
                   var message by remember { mutableStateOf("") }
                   var search by remember { mutableStateOf("") }
                   var scanFormat by remember { mutableStateOf<Int?>(null) }
+                  var lastAutoOpenedCode by remember { mutableStateOf("") }
                   val codeDetection = TrackingCodeResolver.detect(code)
                   val pickupMatches = parcels.filter {
                       TrackingCodeResolver.normalize(it.code) == TrackingCodeResolver.normalize(code)
@@ -422,14 +423,16 @@ jobs:
                       formType = type
                       code = scanned
                       scanFormat = format
+                      lastAutoOpenedCode = ""
                       val detection = TrackingCodeResolver.detect(scanned)
                       carrier = if (detection.isCertain) detection.carrier ?: "Nicht ausgewählt" else "Nicht ausgewählt"
                       customer = ""
                       message = ""
                       showForm = true
-                      // Automatic navigation is allowed only for a resolver result explicitly
-                      // marked certain. Candidate formats (DPD/GLS/UPS) never open a portal.
-                      if (detection.isCertain && detection.carrier != null) {
+                      // Automatic navigation is allowed only for intake operations and a resolver
+                      // result explicitly marked certain. Pickup scans never open a carrier portal.
+                      if (type != "Abholung" && detection.isCertain && detection.carrier != null) {
+                          lastAutoOpenedCode = TrackingCodeResolver.normalize(scanned)
                           openBusinessPortal(detection.carrier, automatic = true)
                       }
                   }
@@ -680,7 +683,16 @@ jobs:
                                               onValueChange = { value ->
                                                    code = value
                                                    val detection = TrackingCodeResolver.detect(value)
-                                                   carrier = if (detection.isCertain) detection.carrier ?: "Nicht ausgewählt" else "Nicht ausgewählt"
+                                                   // Preserve a manually selected provider for all unconfirmed
+                                                   // candidates. A certain Post code may safely override it.
+                                                   if (formType != "Abholung" && detection.isCertain && detection.carrier != null) {
+                                                       carrier = detection.carrier
+                                                       val normalized = TrackingCodeResolver.normalize(value)
+                                                       if (normalized.isNotBlank() && normalized != lastAutoOpenedCode) {
+                                                           lastAutoOpenedCode = normalized
+                                                           openBusinessPortal(detection.carrier, automatic = true)
+                                                       }
+                                                   }
                                                },
                                               label = {
                                                   Text("Sendungsnummer / Barcode")
