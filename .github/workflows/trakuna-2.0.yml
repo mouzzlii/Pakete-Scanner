@@ -174,11 +174,11 @@ jobs:
           private val Panel = Color(0xFF0D1C12)
           private val TextMain = Color(0xFFF2F3EC)
           private val TextMuted = Color(0xFFB4C0B5)
-          private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
+          private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS")
 
           data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
-          object TrackingCodeResolver {
+          object ParcelCodeNormalizer {
               fun normalize(raw: String): String = raw.trim().uppercase()
                   .filterNot { it.isWhitespace() || it == '-' }
                   .removePrefix("(00)")
@@ -299,7 +299,7 @@ jobs:
                   val grouped = ParcelBatchRules.groupByPartner(batch)
 
                   fun addParcel(raw: String) {
-                      val normalized = TrackingCodeResolver.normalize(raw)
+                      val normalized = ParcelCodeNormalizer.normalize(raw)
                       if (normalized.isBlank()) { status = "Kein gültiger Barcode-Inhalt."; return }
                       if (carrier !in providers) { status = "Bitte zuerst den richtigen Paketpartner auswählen."; return }
                       if (ParcelBatchRules.alreadyCollected(batch, normalized)) { status = "Dieses Paket ist bereits in der Sammelliste."; return }
@@ -316,13 +316,11 @@ jobs:
                       "DPD" -> "https://business.dpd.at/"
                       "GLS" -> "https://gls-group.com/AT/de/password-reset"
                       "UPS" -> "https://www.campusship.ups.com/"
-                      "DHL" -> "https://www.dhl.com/at-de/home/anmelden.html"
-                      "FedEx" -> "https://www.fedex.com/de-at/shipping-tools/online-shipping.html"
                       else -> error("Unbekannter Paketpartner")
                   }
 
                   MaterialTheme(colorScheme = darkColorScheme(
-                      primary = Forest, onPrimary = Color.White, secondary = Gold, onSecondary = Night,
+                      primary = Gold, onPrimary = Night, secondary = Forest, onSecondary = TextMain,
                       tertiary = ElectricBlue, background = Night, onBackground = TextMain,
                       surface = Panel, onSurface = TextMain, surfaceVariant = Color(0xFF17291C),
                       onSurfaceVariant = TextMuted, outline = Color(0xFF35523B)
@@ -361,7 +359,7 @@ jobs:
                                   modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                               HorizontalDivider(color = Gold)
                               Row(verticalAlignment = Alignment.CenterVertically) {
-                                  Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Forest)
+                                  Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Gold)
                                   Spacer(Modifier.weight(1f))
                                   Text("${batch.size} Pakete", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
                               }
@@ -397,7 +395,7 @@ jobs:
                                   }
                                   if (!confirmed) {
                                       Button(onClick = { confirmed = true; status = "Sammelliste bestätigt. Übergabe an Partner jetzt je Partnergruppe starten." },
-                                          modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Forest)) {
+                                          modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
                                           Text("LISTE PRÜFEN & ÜBERGABE BESTÄTIGEN")
                                       }
                                   } else {
@@ -424,7 +422,7 @@ jobs:
                               }
                               if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
                               HorizontalDivider(color = Gold)
-                              Text("PARTNERETIKETT DRUCKEN", fontWeight = FontWeight.SemiBold, color = Forest)
+                              Text("PARTNERETIKETT DRUCKEN", fontWeight = FontWeight.SemiBold, color = Gold)
                               if (incomingLabel != null) {
                                   Text("Übernommen: $incomingLabelName", style = MaterialTheme.typography.bodySmall)
                                   Button(onClick = { printLabel() }, modifier = Modifier.fillMaxWidth()) {
@@ -443,20 +441,20 @@ jobs:
               }
           }
           EOF
-          cat > app/src/test/java/at/trakuna/app/TrackingCodeResolverTest.kt <<'EOF'
+          cat > app/src/test/java/at/trakuna/app/ParcelCodeNormalizerTest.kt <<'EOF'
           package at.trakuna.app
           import org.junit.Assert.assertEquals
           import org.junit.Assert.assertFalse
           import org.junit.Assert.assertTrue
           import org.junit.Test
 
-          class TrackingCodeResolverTest {
+          class ParcelCodeNormalizerTest {
               @Test fun trimsWhitespaceAndSeparators() {
-                  assertEquals("1Z9999999999999999", TrackingCodeResolver.normalize("1z 9999-9999 9999-9999"))
+                  assertEquals("1Z9999999999999999", ParcelCodeNormalizer.normalize("1z 9999-9999 9999-9999"))
               }
 
               @Test fun removesScannerSymbologyPrefix() {
-                  assertEquals("ABC123", TrackingCodeResolver.normalize("]C1ABC123"))
+                  assertEquals("ABC123", ParcelCodeNormalizer.normalize("]C1ABC123"))
               }
 
               @Test fun duplicateIsDetectedAcrossTheWholeBatch() {
