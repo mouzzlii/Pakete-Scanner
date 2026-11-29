@@ -35,7 +35,9 @@ object CarrierCodeMatcher {
         //   digits-only are valid under the documented alphanumeric field).
         // - ParcelNumber: 11 or 12 digits. Twelve digits overlap with other
         //   carriers and therefore remain ambiguous unless QR/context resolves it.
-        if (Regex("^[A-Z0-9]{8}$").matches(code)) matches += "GLS"
+        // A bare 8-character GLS TrackID must contain both letters and digits.
+        // Structured GLS Primary2D QR payloads are handled separately below.
+        if (Regex("^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{8}$").matches(code)) matches += "GLS"
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
 
         // DPD's primary Code 128 barcode is 28 characters:
