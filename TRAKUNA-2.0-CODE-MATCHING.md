@@ -19,14 +19,14 @@
 
 | Regel | Verhalten | Begründung |
 |---|---|---|
-| Österreichische Post | Automatische Vorbelegung nur bei 22 Ziffern, Partnerkennung `10`, bekanntem Produkt-Prozess-Kennzeichen und gültiger 3/1-Modulo-10-Prüfziffer | Offizielle Post-Spezifikation, Version 6.2 |
+| Österreichische Post | 22-stellige Nummern werden derzeit nicht automatisch zugeordnet; Paketdienst manuell bestätigen | Ein bekanntes Hermes-Beispielformat kollidiert mit der bisherigen Post-Prüfregel. Eine Prüfziffer allein ist daher kein hinreichender Carrier-Nachweis |
 | UPS | `1Z` plus 6 alphanumerische Zeichen, 2 Ziffern und 8 Ziffern wird nur als möglicher UPS-Kandidat angezeigt; manuelle Bestätigung bleibt erforderlich | Ein Formatmuster allein beweist keine Carrier-Zuordnung und bestätigt keine tatsächlich ausgegebene Sendungsnummer |
 | DPD | 14 Ziffern werden nur als möglicher DPD-Kandidat angezeigt; manuelle Bestätigung bleibt erforderlich | DPD Österreich nennt 14-stellige Paketnummern; die Länge allein ist kein eindeutiger Identitätsbeweis |
 | DHL | Keine automatische Zuordnung | DHL beschreibt Tracking-IDs als Zahlen-/Buchstabenkombinationen und mehrere Geschäftsbereiche; kein universelles Muster für diese App verifiziert |
 | GLS | 8 alphanumerische Zeichen oder 11/12 Ziffern werden nur als Kandidat angezeigt; manuelle Bestätigung bleibt erforderlich | GLS ShipIT dokumentiert TrackID mit 8 alphanumerischen Zeichen sowie ParcelNumber mit 11 oder 12 Ziffern. Diese Muster können auch mit anderen Nummern kollidieren |
 | GS1 SSCC | Wird als 18-stellige Logistikeinheiten-ID erkannt, aber keinem Paketdienst zugeordnet | SSCC identifiziert eine Logistikeinheit, nicht den Carrier |
 
-**Wichtig:** Eine Format-Erkennung bestätigt nicht, dass eine Sendung tatsächlich existiert oder beim jeweiligen Dienst aktiv ist. Unbekannte und unsichere Codes bleiben unzugeordnet. DHL und GLS bleiben in der festen Auswahlliste verfügbar.
+**Wichtig:** Eine Format-Erkennung bestätigt nicht, dass eine Sendung tatsächlich existiert oder beim jeweiligen Dienst aktiv ist. Unbekannte und unsichere Codes bleiben unzugeordnet. Die feste Auswahlliste enthält aktuell Österreichische Post, Hermes, DPD, GLS und UPS; DHL ist derzeit nicht enthalten.
 
 ## Abholung und Duplikate
 
@@ -68,7 +68,16 @@
 
 ## Manuelle Eingabe und Portalnavigation
 
-- Bei manueller Eingabe wird ein österreichischer Post-IdentCode erst nach vollständiger Prüfung seiner Struktur und Prüfziffer als sicher erkannt. Danach öffnet sich – wie beim Scan – das Post-Geschäftskundenportal einmal pro erfasstem Code.
+- 22-stellige Codes werden wegen der nachgewiesenen Formatüberschneidung zwischen Post- und Hermes-Nummern nicht automatisch zugeordnet. Die Paketdienst-Auswahl muss manuell bestätigt werden; dadurch wird auch keine falsche automatische Portalweiterleitung ausgelöst.
 - Unsichere Muster (insbesondere DPD, GLS, UPS und Hermes) bleiben Vorschläge. Eine bereits manuell gewählte Paketdienst-Zuordnung bleibt beim weiteren Bearbeiten der Nummer erhalten.
 - Der Abholvorgang öffnet kein Geschäftskundenportal. Die Portalnavigation ist ausschließlich Teil der Erfassung.
 - Ein automatisches Einfügen der Sendungsnummer in ein Portalformular ist weiterhin nicht implementiert, solange dafür keine offizielle und belastbar verifizierte Schnittstelle vorliegt.
+
+
+## Sicherheitskorrektur – mehrdeutige 22-stellige Codes (29.11.2026)
+
+- Die bisherige automatische Post-Regel wurde deaktiviert: Eine 22-stellige Nummer mit passender Prüfziffer ist allein kein sicherer Paketdienstnachweis.
+- Ein bekannter Hermes-Beispielfall kollidierte mit der früheren Post-Prüfregel. Zur Vermeidung einer falschen Weiterleitung bleiben 22-stellige Codes jetzt unzugeordnet, bis der Mitarbeiter den Paketdienst manuell auswählt.
+- Der Regressionstest verwendet ausschließlich einen synthetischen Testcode; echte Sendungsnummern werden nicht in das öffentliche Repository geschrieben.
+- Der Abholvorgang bleibt von automatischer Portalnavigation ausgeschlossen.
+- Aktueller Code-Commit: `1eccc8fdf1f81e2933ee1951fbf785187a35ca82`. Der erneute CI-Build läuft bzw. wird unmittelbar nach dem Push geprüft.
