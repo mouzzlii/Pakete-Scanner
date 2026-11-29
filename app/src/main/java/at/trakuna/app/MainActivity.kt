@@ -393,7 +393,12 @@ class MainActivity : ComponentActivity() {
                 ?: CarrierCodeMatcher.suggest(normalized)
             if (selectedCarrier == null || selectedCarrier !in providers) {
                 code = normalized
-                status = "Partner unbekannt oder Nummer mehrdeutig. Nummer bleibt erhalten: bitte Paketpartner auswählen und hinzufügen."
+                val possiblePartners = CarrierCodeMatcher.candidates(normalized).filter { it in providers }
+                status = if (possiblePartners.isNotEmpty()) {
+                    "Nummer mehrdeutig. Mögliche Paketpartner: ${possiblePartners.joinToString(", ")}. Bitte auswählen und hinzufügen."
+                } else {
+                    "Partner unbekannt. Nummer bleibt erhalten: bitte Paketpartner auswählen und hinzufügen."
+                }
                 return
             }
             val parcelNumber = if (payloadMatch?.carrier == selectedCarrier) payloadMatch.code

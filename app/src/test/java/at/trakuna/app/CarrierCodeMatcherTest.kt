@@ -24,6 +24,20 @@ class CarrierCodeMatcherTest {
         assertEquals(CarrierPayloadMatch("GLS", "Z4EIOR5P"), result)
     }
 
+    @Test fun extractsGlsTrackIdFromOfficialPrimary2dQrSample() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "ADE 777DE 77727602208452769995N0EYZIDFFZNAAe 3esa081565760 02400001001564887 "
+        )
+        assertEquals(CarrierPayloadMatch("GLS", "YZIDFFZN"), result)
+    }
+
+    @Test fun extractsGlsTrackIdFromOfficialQrSampleWithSeparator() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "ADE 777DE 7771234567890 1234567890 TEST1234AA 3esa123465760 02320001001 "
+        )
+        assertEquals(CarrierPayloadMatch("GLS", "TEST1234"), result)
+    }
+
     @Test fun refusesQrPayloadWithMoreThanOneRecognizedTrackingToken() {
         val result = CarrierCodeMatcher.resolvePayload(
             "https://example.test/track?gls=Z4EIOR5P&ups=1Z9999999999999999"
@@ -80,7 +94,7 @@ class CarrierCodeMatcherTest {
     }
 
     @Test fun recognizesObservedAustrianHermesTwentyTwoDigitTrackingNumber() {
-        val sample = "1041616123737650294004"
+        val sample = "1041606105947440140304"
         assertEquals(setOf("Hermes"), CarrierCodeMatcher.candidates(sample))
         assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
     }
