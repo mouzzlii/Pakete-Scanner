@@ -380,6 +380,7 @@ class MainActivity : ComponentActivity() {
         var reviewSource by remember { mutableStateOf("Scan") }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
+        var printSelectionConfirmVisible by remember { mutableStateOf(false) }
         var searchQuery by remember { mutableStateOf("") }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
@@ -559,8 +560,10 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                     HorizontalDivider(color = Gold)
                     Button(onClick = {
-                        if (incomingLabel != null) printConfirmVisible = true
-                        else printMessage = "Bitte zuerst das PDF-/Bildetikett im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
+                        if (incomingLabel != null) {
+                            if (selectedParcels.isNotEmpty()) printSelectionConfirmVisible = true
+                            else printConfirmVisible = true
+                        } else printMessage = "Bitte zuerst das PDF-/Bildetikett im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
                     }, modifier = Modifier.fillMaxWidth()
                         .background(Brush.horizontalGradient(listOf(Gold, Copper)), RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
@@ -814,6 +817,37 @@ class MainActivity : ComponentActivity() {
                                         reviewVisible = false
                                         status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
                                     }) { Text("ABBRECHEN") }
+                                }
+                            }
+                        )
+                    }
+                    if (printSelectionConfirmVisible) {
+                        AlertDialog(
+                            onDismissRequest = { printSelectionConfirmVisible = false },
+                            title = { Text("MEHRERE DRUCKAUFTRÄGE PRÜFEN") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("${selectedParcels.size} Paket(e) wurden zum Drucken ausgewählt:")
+                                    selectedParcels.forEach { parcel ->
+                                        Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text("Importiertes Dokument: $incomingLabelName")
+                                    Text("Bitte nur ein kombiniertes PDF mit genau den ausgewählten Etiketten in passender Reihenfolge verwenden. TRAKUNA kann die Zuordnung der PDF-Seiten zu den Sendungsnummern nicht automatisch prüfen.")
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    printSelectionConfirmVisible = false
+                                    selectedParcels.forEach { parcel ->
+                                        audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
+                                    }
+                                    printLabel()
+                                }) { Text("BESTÄTIGEN & DRUCKEN") }
+                            },
+                            dismissButton = {
+                                Row {
+                                    TextButton(onClick = { printSelectionConfirmVisible = false }) { Text("BEARBEITEN") }
+                                    TextButton(onClick = { printSelectionConfirmVisible = false }) { Text("ABBRECHEN") }
                                 }
                             }
                         )
