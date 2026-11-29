@@ -64,3 +64,11 @@
 - Keine automatische Abholung bei mehrdeutigen Treffern.
 - Keine automatische Paketdienst-Zuordnung allein aufgrund eines UPS-Formatmusters; kein automatisches Öffnen eines Paketdienst-Portals.
 - Keine erfundenen Carrier-Muster.
+
+
+## Manuelle Eingabe und Portalnavigation
+
+- Bei manueller Eingabe wird ein österreichischer Post-IdentCode erst nach vollständiger Prüfung seiner Struktur und Prüfziffer als sicher erkannt. Danach öffnet sich – wie beim Scan – das Post-Geschäftskundenportal einmal pro erfasstem Code.
+- Unsichere Muster (insbesondere DPD, GLS, UPS und Hermes) bleiben Vorschläge. Eine bereits manuell gewählte Paketdienst-Zuordnung bleibt beim weiteren Bearbeiten der Nummer erhalten.
+- Der Abholvorgang öffnet kein Geschäftskundenportal. Die Portalnavigation ist ausschließlich Teil der Erfassung.
+- Ein automatisches Einfügen der Sendungsnummer in ein Portalformular ist weiterhin nicht implementiert, solange dafür keine offizielle und belastbar verifizierte Schnittstelle vorliegt.
