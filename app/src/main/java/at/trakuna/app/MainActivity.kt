@@ -444,7 +444,8 @@ class MainActivity : ComponentActivity() {
                 saveBatch(updated)
                 audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Neue Nummer: $normalized; neuer Partner: $editCarrier")
                 batch = updated
-                confirmed = false                selectedHandoffReady = false
+                confirmed = false
+                selectedHandoffReady = false
                 editVisible = false
                 status = "Sendungsnummer und Paketpartner wurden aktualisiert."
             } catch (_: Exception) {
