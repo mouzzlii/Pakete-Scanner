@@ -343,17 +343,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        fun partnerUrl(provider: String): String = when (provider) {
-            "Österreichische Post" -> "https://plc.post.at/"
-            "Hermes" -> "https://www.myhermes.at/geschaeftskunden/uebersicht/"
-            "DPD" -> "https://business.dpd.at/"
-            "GLS" -> "https://gls-group.com/authenticate?allowed_locales=de-AT&locale=de-AT"
-            "UPS" -> "https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship"
-            "DHL" -> "https://www.dhl.com/at-de/home/anmelden.html"
-            "FedEx" -> "https://www.fedex.com/de-at/shipping-tools/online-shipping.html"
-            else -> error("Unbekannter Paketpartner")
-        }
-
         MaterialTheme(colorScheme = darkColorScheme(
             primary = Gold, onPrimary = Night, secondary = Forest, onSecondary = TextMain,
             tertiary = ElectricBlue, background = Night, onBackground = TextMain,
@@ -451,18 +440,21 @@ class MainActivity : ComponentActivity() {
                             }
                         } else {
                             Text("BESTÄTIGT – PARTNERÜBERGABE", fontWeight = FontWeight.Bold, color = Forest)
-                            Text("Öffne jede Partnergruppe. Die zugehörigen Paketnummern werden gemeinsam kopiert.",
+                            Text("Öffne je Partner die passende Geschäftskundenseite. Die Nummern werden kopiert und müssen dort eingefügt werden.",
                                 style = MaterialTheme.typography.bodySmall)
                             grouped.forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
                                     val numbers = parcels.joinToString("\n") { it.code }
                                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
-                                    status = "${parcels.size} Nummer(n) für $partner kopiert. Partnerportal wird geöffnet."
-                                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(partnerUrl(partner)))) }
-                                    catch (_: Exception) { status = "Portal nicht geöffnet; Nummern bleiben kopiert." }
+                                    try {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
+                                        status = "${parcels.size} Nummer(n) für $partner kopiert. Geschäftskundenseite geöffnet – Nummern dort einfügen."
+                                    } catch (_: Exception) {
+                                        status = "${parcels.size} Nummer(n) für $partner kopiert; Geschäftskundenseite konnte nicht geöffnet werden."
+                                    }
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${partner} · ${parcels.size} Paket(e) übergeben")
+                                    Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
                                 }
                             }
                             OutlinedButton(onClick = {
