@@ -329,7 +329,10 @@ class MainActivity : ComponentActivity() {
             val timestamp = parts[0].toLongOrNull() ?: return@mapNotNull null
             // Legacy six-column rows stored a tracking number in column 4. Never export it.
             val carrierValue = if (parts.size == 6) parts[4] else parts[3]
-            val detailValue = if (parts.size == 6) parts[5] else parts.getOrElse(4) { "" }
+            val legacyDetail = if (parts.size == 6) parts[5] else parts.getOrElse(4) { "" }
+            val detailValue = if (legacyDetail.contains("Neue Nummer:", ignoreCase = true)) {
+                "Paketdaten bearbeitet"
+            } else legacyDetail
             buildString {
                 append(dateFormat.format(java.util.Date(timestamp)))
                 append(" · ")
