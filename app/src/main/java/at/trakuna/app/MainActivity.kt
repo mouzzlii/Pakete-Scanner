@@ -619,7 +619,7 @@ class MainActivity : ComponentActivity() {
                             Surface(onClick = { activePage = page }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
                                 color = if (activePage == page) Gold.copy(alpha = 0.16f) else Panel,
                                 border = androidx.compose.foundation.BorderStroke(if (activePage == page) 2.dp else 1.dp, tint)) {
-                                Text(when(page) { "SENDUNGEN" -> "LISTE"; "PORTAL" -> "PORTAL"; "DRUCKEN" -> "DRUCK"; else -> page },
+                                Text(when(page) { "SENDUNGEN" -> "LISTE"; "PORTAL" -> "PORTAL"; "DRUCKEN" -> "DRUCK"; "MEHR" -> "EINST."; else -> page },
                                     Modifier.padding(vertical = 12.dp), color = tint, fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
@@ -704,6 +704,33 @@ class MainActivity : ComponentActivity() {
                     ) { Text("ETIKETT DRUCKEN", fontWeight = FontWeight.Bold) }
                     }
                     if (activePage == "MEHR") {
+                    Text("EINSTELLUNGEN", color = Gold, fontWeight = FontWeight.Bold)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Panel)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("DRUCKER & VERBINDUNG", color = Gold, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "WLAN- und Bluetooth-Drucker werden über einen installierten Android-Druckdienst eingerichtet. TRAKUNA übergibt heruntergeladene Etiketten anschließend über den Android-Systemdruckdialog.",
+                                color = TextMain,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    try {
+                                        startActivity(Intent(Settings.ACTION_PRINT_SETTINGS))
+                                    } catch (_: Exception) {
+                                        status = "Android-Druckeinstellungen konnten nicht geöffnet werden."
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("DRUCKER EINRICHTEN") }
+                        }
+                    }
                     OutlinedButton(onClick = {
                         val share = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
