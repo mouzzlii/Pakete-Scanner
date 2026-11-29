@@ -18,7 +18,7 @@ Die Erkennung liefert nur dann eine automatische Vorauswahl, wenn genau ein Anbi
 | GLS | 8-stellige alphanumerische TrackID mit mindestens einem Buchstaben; 11- oder 12-stellige numerische ParcelNumber | TrackID und 11 Ziffern automatisch; 12 Ziffern bleiben wegen FedEx-Überschneidung manuell |
 | GLS | 7-stellige Zahl beginnend mit 8 | Ja, vorläufige Regel aus einem realen Nutzertest; nicht als vollständige offizielle GLS-Spezifikation behandeln |
 | GLS | 8-stellige reine Zahl | Nein, wegen früherer Fehlzuordnung |
-| DPD | 28-stelliger Code-128-Datensatz: Kennzeichen + Ziel-PLZ + 14-stellige Trackingnummer + Servicecode + Zielland | Ja; die App extrahiert die 14-stellige Trackingnummer |
+| DPD | 28-stelliger Code-128-Datensatz: Kennzeichen + Ziel-PLZ + Trackingfeld (4 alphanumerisch + 10 numerisch) + Servicecode + Zielland | Ja; die App extrahiert das 14-stellige Trackingfeld |
 | DPD | 14-stellige Paketnummer allein | Keine automatische Auswahl, weil sie mit Hermes und FedEx kollidiert |
 | Hermes | 14 Ziffern oder H + 19 Ziffern | H + 19 ist eindeutig; 14 Ziffern kollidieren mit DPD und FedEx |
 | Hermes | beobachtetes 22-stelliges Muster 104160 + 16 Ziffern | Nur Kandidat; kann mit dem 22-stelligen IdentCode der Österreichischen Post kollidieren |
