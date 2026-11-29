@@ -5,7 +5,7 @@ TRAKUNA ist in dieser Teststufe ein schlanker Barcode-Scanner und Weiterleitungs
 ## Ablauf
 
 1. Barcode mit dem Smartphone-Kamera-Scanner erfassen oder über einen externen HID-/Keyboard-Wedge-Scanner in das Codefeld eingeben.
-2. **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** antippen. Bei einem erkannten Format öffnet TRAKUNA den hinterlegten Geschäftskunden-Einstieg. Eine direkte Übergabe der Sendungsnummer ist derzeit für keinen Anbieter als B2B-Schnittstelle verifiziert; TRAKUNA kopiert die Nummer lokal in die Zwischenablage.
+2. Bei einem Kamera-Scan öffnet TRAKUNA den Geschäftskunden-Einstieg nur, wenn der Barcode-Inhalt den Anbieter ausdrücklich nennt. Ein bloß passendes Nummernformat ist nur ein Kandidat und löst keine automatische Weiterleitung aus. Der Mitarbeiter bestätigt den Anbieter über **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** oder wählt ihn manuell. Eine direkte Übergabe der Sendungsnummer ist derzeit für keinen Anbieter als B2B-Schnittstelle verifiziert; TRAKUNA kopiert die Nummer lokal in die Zwischenablage.
 3. Hermes Österreich: Es wird ausschließlich das Geschäftskundenportal geöffnet. Die Sendungsnummer wird lokal in die Android-Zwischenablage kopiert; ein automatisches Einfügen in das Portal ist nicht bestätigt. Die öffentliche Hermes-Sendungsverfolgung ist eine Privatkundenansicht und wird deshalb nicht als Geschäftskundenportal verwendet.
 4. Bei unbekannten oder mehrdeutigen Codes erfolgt keine automatische Anbieterzuordnung. In diesem Fall den Paketdienst über **„PAKETDIENST MANUELL AUSWÄHLEN“** auswählen und anschließend **„SENDUNGSNUMMER AN AUSGEWÄHLTEN ANBIETER ÜBERGEBEN“** oder **„GESCHÄFTSKUNDEN-EINSTIEG ÖFFNEN“** verwenden.
 5. Anmeldung und weitere Geschäftsvorgänge erfolgen ausschließlich beim jeweiligen Anbieter.
@@ -25,7 +25,7 @@ Die Portaladressen können sich ändern. Vor einem produktiven Einsatz müssen s
 
 ## Grenzen der automatischen Erkennung
 
-Die aktuelle Implementierung verwendet bewusst begrenzte Kandidatenmuster. Anbieter-spezifische Muster werden vor dem allgemeinen GLS-Kandidaten geprüft:
+Die aktuelle Implementierung verwendet bewusst begrenzte Kandidatenmuster. Sie dienen nur als Vorschlag für die manuelle Bestätigung. Automatische Weiterleitung erfolgt ausschließlich, wenn der Barcode-Inhalt den Anbieter ausdrücklich nennt. Anbieter-spezifische Muster werden vor dem allgemeinen GLS-Kandidaten geprüft:
 
 - Hermes Österreich: `104` gefolgt von 19 Ziffern.
 - DPD: `P` gefolgt von 12 Ziffern oder 14 Ziffern.
