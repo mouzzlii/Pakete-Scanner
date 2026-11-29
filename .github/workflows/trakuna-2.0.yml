@@ -292,7 +292,7 @@ jobs:
               private fun BatchScanScreen() {
                   var batch by remember { mutableStateOf(loadBatch()) }
                   var code by remember { mutableStateOf("") }
-                  var carrier by remember { mutableStateOf(providers.first()) }
+                  var carrier by remember { mutableStateOf("") }
                   var menu by remember { mutableStateOf(false) }
                   var confirmed by remember { mutableStateOf(false) }
                   var status by remember { mutableStateOf("") }
@@ -301,6 +301,7 @@ jobs:
                   fun addParcel(raw: String) {
                       val normalized = TrackingCodeResolver.normalize(raw)
                       if (normalized.isBlank()) { status = "Kein gültiger Barcode-Inhalt."; return }
+                      if (carrier !in providers) { status = "Bitte zuerst den richtigen Paketpartner auswählen."; return }
                       if (ParcelBatchRules.alreadyCollected(batch, normalized)) { status = "Dieses Paket ist bereits in der Sammelliste."; return }
                       batch = batch + ParcelEntry(UUID.randomUUID().toString(), normalized, carrier)
                       saveBatch(batch)
@@ -345,7 +346,7 @@ jobs:
                                   label = { Text("Paketnummer manuell eingeben") }, singleLine = true,
                                   keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                               ExposedDropdownMenuBox(expanded = menu, onExpandedChange = { menu = !menu }) {
-                                  OutlinedTextField(carrier, {}, Modifier.menuAnchor().fillMaxWidth(),
+                                  OutlinedTextField(carrier.ifBlank { "Paketpartner auswählen" }, {}, Modifier.menuAnchor().fillMaxWidth(),
                                       readOnly = true, label = { Text("Zugehöriger Paketpartner") },
                                       trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menu) })
                                   ExposedDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -353,7 +354,7 @@ jobs:
                                           onClick = { carrier = p; menu = false }) }
                                   }
                               }
-                              OutlinedButton(onClick = { addParcel(code) }, enabled = code.isNotBlank(),
+                              OutlinedButton(onClick = { addParcel(code) }, enabled = code.isNotBlank() && carrier in providers,
                                   modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                               HorizontalDivider(color = Gold)
                               Row(verticalAlignment = Alignment.CenterVertically) {
