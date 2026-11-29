@@ -87,6 +87,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val savedLabel = getSharedPreferences("trakuna-print", MODE_PRIVATE)
+            .getString("incoming-label-path", null)?.let(::File)
+        if (savedLabel?.isFile == true) {
+            incomingLabel = savedLabel
+            incomingLabelName = getSharedPreferences("trakuna-print", MODE_PRIVATE)
+                .getString("incoming-label-name", "Partneretikett (gespeichert)") ?: "Partneretikett (gespeichert)"
+        }
         receivePartnerPrintJob(intent)
         setContent { BatchScanScreen() }
     }
@@ -154,6 +161,10 @@ class MainActivity : ComponentActivity() {
             incomingLabel = prepared
             if (previous != null && previous != prepared) previous.delete()
             incomingLabelName = if (isPdf) "Partneretikett (PDF)" else "Partneretikett (Bild → PDF)"
+            getSharedPreferences("trakuna-print", MODE_PRIVATE).edit()
+                .putString("incoming-label-path", prepared.absolutePath)
+                .putString("incoming-label-name", incomingLabelName)
+                .apply()
             auditEvent("ETIKETT_IMPORTIERT", detail = incomingLabelName)
             printMessage = "Partneretikett übernommen. Vor dem Drucken Vorschau und Etikettengröße prüfen."
         } catch (_: Exception) {
@@ -166,7 +177,7 @@ class MainActivity : ComponentActivity() {
     private fun imageToPdf(image: File): File {
         val bitmap = BitmapFactory.decodeFile(image.absolutePath) ?: error("Bild nicht lesbar")
         val document = PdfDocument()
-        val output = File(cacheDir, "partner-label-${System.currentTimeMillis()}.pdf")
+        val output = File(filesDir, "partner-label-${System.currentTimeMillis()}.pdf")
         try {
             val pageWidth = 288
             val pageHeight = 432
@@ -277,15 +288,42 @@ class MainActivity : ComponentActivity() {
     private fun auditEvent(action: String, id: String = "", code: String = "", carrier: String = "", detail: String = "") {
         val row = listOf(System.currentTimeMillis().toString(), action, id, code, carrier, detail)
             .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
-        FileOutputStream(File(filesDir, "trakuna-history-v1.log"), true).use {
-            it.write(row.toByteArray(Charsets.UTF_8)); it.fd.sync()
+        runCatching {
+            FileOutputStream(File(filesDir, "trakuna-history-v1.log"), true).use {
+                it.write(row.toByteArray(Charsets.UTF_8)); it.fd.sync()
+            }
         }
     }
     private fun audit(action: String, parcel: ParcelEntry, detail: String = "") =
         auditEvent(action, parcel.id, parcel.code, parcel.carrier, detail)
     private fun exportHistory(): String {
         val file = File(filesDir, "trakuna-history-v1.log")
-        return if (file.exists()) file.readText(Charsets.UTF_8) else "Noch keine Ereignisse protokolliert."
+        if (!file.exists()) return "Noch keine Ereignisse protokolliert."
+        val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY)
+        val labels = mapOf(
+            "PAKET_HINZUGEFÜGT" to "Paket zur Liste hinzugefügt",
+            "PARTNER_GEÄNDERT" to "Paketpartner geändert",
+            "PAKET_ENTFERNT" to "Paket aus Liste entfernt",
+            "PARTNERÜBERGABE" to "Geschäftskundenportal geöffnet / Nummer kopiert",
+            "LISTE_GELEERT" to "Paket aus abgeschlossener Liste geleert",
+            "ETIKETT_IMPORTIERT" to "Etikett importiert",
+            "DRUCK_GESTARTET" to "Druckauftrag an Android übergeben"
+        )
+        val rows = file.readLines(Charsets.UTF_8).mapNotNull { line ->
+            val parts = line.split('\t', limit = 6)
+            if (parts.size < 6) return@mapNotNull null
+            val timestamp = parts[0].toLongOrNull() ?: return@mapNotNull null
+            buildString {
+                append(dateFormat.format(java.util.Date(timestamp)))
+                append(" · ")
+                append(labels[parts[1]] ?: parts[1])
+                if (parts[3].isNotBlank()) append("\\nSendungsnummer: ").append(parts[3])
+                if (parts[4].isNotBlank()) append("\\nPaketpartner: ").append(parts[4])
+                if (parts[5].isNotBlank()) append("\\nInfo: ").append(parts[5])
+            }
+        }
+        return "TRAKUNA – Paketverlauf\\nExportiert: ${dateFormat.format(java.util.Date())}\\n\\n" +
+            if (rows.isEmpty()) "Keine lesbaren Ereignisse vorhanden." else rows.joinToString("\\n\\n")
     }
 
     private fun loadBatch(): List<ParcelEntry> = try {
@@ -331,7 +369,8 @@ class MainActivity : ComponentActivity() {
                 status = "Barcode ist ungültig oder zu lang."
                 return
             }
-            val normalized = ParcelCodeNormalizer.normalize(raw)
+            val payloadMatch = CarrierCodeMatcher.resolvePayload(raw)
+            val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
                 status = "Kein gültiger Barcode-Inhalt."
                 return
@@ -340,13 +379,15 @@ class MainActivity : ComponentActivity() {
             // Unknown/ambiguous formats are never assigned automatically.
             val wasManuallySelected = carrier in providers
             val selectedCarrier = carrier.takeIf { it in providers }
+                ?: payloadMatch?.carrier
                 ?: CarrierCodeMatcher.suggest(normalized)
             if (selectedCarrier == null || selectedCarrier !in providers) {
                 code = normalized
                 status = "Partner unbekannt oder Nummer mehrdeutig. Nummer bleibt erhalten: bitte Paketpartner auswählen und hinzufügen."
                 return
             }
-            val parcelNumber = CarrierCodeMatcher.parcelNumberFor(normalized, selectedCarrier)
+            val parcelNumber = if (payloadMatch?.carrier == selectedCarrier) payloadMatch.code
+                else CarrierCodeMatcher.parcelNumberFor(normalized, selectedCarrier)
             if (parcelNumber.isBlank() || parcelNumber.length > 120) {
                 code = normalized
                 status = "Sendungsnummer konnte nicht sicher aus dem Barcode extrahiert werden."

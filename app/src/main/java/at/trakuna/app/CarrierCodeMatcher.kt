@@ -6,6 +6,9 @@ package at.trakuna.app
  * A carrier is suggested automatically only when exactly one documented or
  * explicitly observed format matches. Overlapping formats stay unassigned.
  */
+
+data class CarrierPayloadMatch(val carrier: String, val code: String)
+
 object CarrierCodeMatcher {
     fun candidates(raw: String): Set<String> {
         val code = ParcelCodeNormalizer.normalize(raw)
@@ -64,6 +67,27 @@ object CarrierCodeMatcher {
 
     /** Returns a carrier only if the format points to exactly one provider. */
     fun suggest(raw: String): String? = candidates(raw).singleOrNull()
+
+    /**
+     * Extracts an unambiguous parcel identifier from a QR/barcode payload.
+     * URLs and structured text often wrap the actual tracking ID in other data.
+     * Only complete tokens that independently match a known carrier format are accepted.
+     */
+    fun resolvePayload(raw: String): CarrierPayloadMatch? {
+        val directCarrier = suggest(raw)
+        if (directCarrier != null) {
+            return CarrierPayloadMatch(directCarrier, parcelNumberFor(raw, directCarrier))
+        }
+        val tokens = Regex("[A-Z0-9]{7,28}")
+            .findAll(raw.uppercase(java.util.Locale.ROOT))
+            .map { it.value }
+            .distinct()
+        val matches = tokens.mapNotNull { token ->
+            val carrier = suggest(token) ?: return@mapNotNull null
+            CarrierPayloadMatch(carrier, parcelNumberFor(token, carrier))
+        }.distinctBy { "${it.carrier}| ${it.code}" }.toList()
+        return matches.singleOrNull()
+    }
 
     /**
      * Extract the actual DPD tracking number from its complete 28-character
