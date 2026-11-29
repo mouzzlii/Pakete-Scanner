@@ -27,8 +27,12 @@ object CarrierCodeMatcher {
             matches += "GLS"
         }
 
-        // DPD and Hermes both use numeric formats that can overlap at 14 digits.
-        // Do not guess which carrier owns a 14-digit number.
+        // DPD's primary Code 128 barcode is 28 characters:
+        // identifier(1) + destination postal code(7) + tracking number(14)
+        // + service code(3) + destination country code(3).
+        if (dpdTrackingNumberFromBarcode(code) != null) matches += "DPD"
+
+        // A bare 14-digit value overlaps DPD and Hermes; do not guess.
         if (Regex("^[0-9]{14}$").matches(code)) {
             matches += "DPD"
             matches += "Hermes"
@@ -36,8 +40,10 @@ object CarrierCodeMatcher {
 
         // Observed Hermes business-label family from the user's test sample.
         if (Regex("^104160[0-9]{16}$").matches(code)) matches += "Hermes"
+        // Hermes H-prefixed 19-digit family.
+        if (Regex("^H[0-9]{19}$").matches(code)) matches += "Hermes"
 
-        // Austrian Post business-label IdentCode: 22 digits, partner ID 10,
+        // Austrian Post business-label IdentCode: 22 digits, partnerkennung 10,
         // final digit is Post's Modulo-10 (3/1) check digit.
         if (isAustrianPostIdentCode(code)) matches += "Österreichische Post"
 
@@ -47,12 +53,32 @@ object CarrierCodeMatcher {
     /** Returns a carrier only if the format points to exactly one provider. */
     fun suggest(raw: String): String? = candidates(raw).singleOrNull()
 
+    /**
+     * Extract the actual DPD tracking number from its complete 28-character
+     * Code 128 payload before the code is saved or copied to the portal.
+     */
+    fun parcelNumberFor(raw: String, provider: String): String {
+        val code = ParcelCodeNormalizer.normalize(raw)
+        return if (provider == "DPD") dpdTrackingNumberFromBarcode(code) ?: code else code
+    }
+
+    private fun dpdTrackingNumberFromBarcode(code: String): String? {
+        if (code.length != 28) return null
+        if (!code.substring(0, 8).all { it.isLetterOrDigit() }) return null
+        val trackingNumber = code.substring(8, 22)
+        if (!Regex("^[0-9]{13}[0-9A-Z]$").matches(trackingNumber)) return null
+        if (!Regex("^[0-9]{6}$").matches(code.substring(22, 28))) return null
+        return trackingNumber
+    }
+
     private fun isAustrianPostIdentCode(code: String): Boolean {
         if (code.length != 22 || !code.startsWith("10") || !code.all(Char::isDigit)) return false
 
         val payload = code.dropLast(1)
         var sum = 0
         var weight = 3
+        // Post specifies weighting 3,1,3,1 from the first digit, left to right.
+        // With 21 payload digits, iterating from the right also starts with weight 3.
         for (index in payload.lastIndex downTo 0) {
             sum += (payload[index] - '0') * weight
             weight = if (weight == 3) 1 else 3
