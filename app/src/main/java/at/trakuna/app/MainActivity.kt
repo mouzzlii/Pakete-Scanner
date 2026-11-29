@@ -301,7 +301,8 @@ class MainActivity : ComponentActivity() {
         return target
     }
     private fun auditEvent(action: String, id: String = "", code: String = "", carrier: String = "", detail: String = "") {
-        val row = listOf(System.currentTimeMillis().toString(), action, id, code, carrier, detail)
+        // Tracking numbers must never be persisted in the exportable audit log.
+        val row = listOf(System.currentTimeMillis().toString(), action, id, "", carrier, detail)
             .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
         runCatching {
             FileOutputStream(File(filesDir, "trakuna-history-v1.log"), true).use {
@@ -335,7 +336,6 @@ class MainActivity : ComponentActivity() {
                 append(dateFormat.format(java.util.Date(timestamp)))
                 append(" · ")
                 append(labels[parts[1]] ?: parts[1])
-                if (parts[3].isNotBlank()) append("\nSendungsnummer: ").append(parts[3])
                 if (parts[4].isNotBlank()) append("\nPaketpartner: ").append(parts[4])
                 if (parts[5].isNotBlank()) append("\nInfo: ").append(parts[5])
             }
