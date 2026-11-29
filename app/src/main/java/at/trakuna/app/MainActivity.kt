@@ -509,7 +509,7 @@ class MainActivity : ComponentActivity() {
                     val pages = buildList {
                         add("START")
                         add("SENDUNGEN")
-                        if (selectedParcels.isNotEmpty() || selectedHandoffReady) add("PORTAL")
+                        if (selectedHandoffReady) add("PORTAL")
                         if (incomingLabel != null) add("DRUCKEN")
                         add("MEHR")
                     }
