@@ -1,22 +1,28 @@
 # TRAKUNA 2.0
 
-TRAKUNA ist bewusst auf genau einen Zweck reduziert: **Pakete suchen und an den zuständigen Paketdienst weiterleiten.**
+TRAKUNA bleibt bewusst schlank und hat genau zwei Aufgaben:
 
-## Ein Ablauf, zwei Suchziele
+1. **Pakete suchen und weiterleiten** – Barcode oder Nummer erfassen, Suchziel wählen (**Sendungsverfolgung** oder **Im Lager**), Paketdienst auswählen und dessen Portal öffnen.
+2. **Partneretiketten drucken** – einen vom Partnerprogramm an TRAKUNA übergebenen PDF-/Bild-Druckauftrag übernehmen und über den Android-Druckdialog an den ausgewählten Druckdienst/Drucker senden.
 
-1. **Sendungsverfolgung** – öffnet die offizielle öffentliche Sendungssuche des ausgewählten Paketdienstes.
-2. **Im Lager** – öffnet den Geschäftskunden-/Partnerbereich des ausgewählten Paketdienstes.
+TRAKUNA verwaltet keine Sendungen, Lagerbestände, Annahmen, Abholungen, Retouren oder Versandaufträge. Diese Prozesse bleiben beim Partnerprogramm. Der Druckauftrag und die Druckerweiterleitung laufen ausdrücklich über TRAKUNA.
 
-In beiden Fällen: Barcode scannen oder Sendungsnummer eingeben, Paketdienst auswählen, Suche weiterleiten. Die Sendungsnummer wird in die Zwischenablage kopiert, damit sie im Partnerportal eingefügt werden kann.
+## Druckweg
 
-TRAKUNA führt selbst keine Sendungs-, Lager-, Abhol-, Retouren-, Druck- oder Versandverwaltung. Status, Aufträge und weitere Vorgänge bleiben vollständig beim jeweiligen Paketdienst.
+- Partnerprogramm übergibt das Etikett über die Android-Teilen-/Öffnen-Funktion als PDF oder Bild an TRAKUNA.
+- TRAKUNA übernimmt die Datei und öffnet über **Drucker auswählen & drucken** den Android-Druckdialog.
+- Drucker können über WLAN oder Bluetooth genutzt werden, sofern ein passender Android-Druckdienst/Treiber für das konkrete Modell installiert ist.
+- Android-Druckdienste (z. B. Mopria oder Herstellerservice) übernehmen Gerätesuche, Verbindung und Druckprotokoll. TRAKUNA verspricht daher keine universelle Treiberkompatibilität mit jedem jemals gebauten Drucker.
+- Direkte automatische Rückgabe aus einem Partnerportal funktioniert nur, wenn dieses Portal/Partnerprogramm eine Teilen-/Öffnen-Übergabe bereitstellt. Andernfalls muss der Nutzer den Etiketten-PDF-Download im Teilen-Menü an TRAKUNA übergeben.
 
 ## Sicherheitsregeln
 
 - Paketdienst-Muster sind unverbindliche Hinweise, keine sichere Identität.
 - 22-stellige Nummern werden nicht automatisch Post oder Hermes zugeordnet.
 - Der Paketdienst muss vor dem Weiterleiten ausdrücklich ausgewählt werden.
-- Es gibt keine automatische Buchung, Statusänderung oder Datenübertragung an Partnerdienste.
-- `main` bleibt unverändert; Umsetzung und Tests erfolgen im Draft-PR #6.
+- Es gibt keine automatische Buchung, Statusänderung oder Carrier-API-Übertragung.
+- Echte Sendungsnummern gehören nicht in Quellcode, Tests oder öffentliche Logs.
 
-Die aktive Android-Implementierung wird aus `.github/workflows/trakuna-2.0.yml` gebaut.
+## Testgrenzen
+
+CI-Tests und APK-Build belegen nicht, dass die App auf einem realen Telefon installiert wird, jedes Partnerportal Dateien an TRAKUNA zurückgeben kann oder ein konkreter WLAN-/Bluetooth-Drucker korrekt druckt. Diese Ende-zu-Ende-Tests benötigen reale Partnerübergaben und Druckermodelle.
