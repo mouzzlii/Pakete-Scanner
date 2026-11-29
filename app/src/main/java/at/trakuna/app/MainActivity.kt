@@ -417,6 +417,10 @@ class MainActivity : ComponentActivity() {
                 status = "Barcode ist ungültig oder zu lang."
                 return
             }
+            if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
+                status = "2D-Code enthält keine eindeutig erkannte Sendungsnummer. Bitte den offiziellen Partnerprozess verwenden oder den Code prüfen."
+                return
+            }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw)
             val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
@@ -558,7 +562,14 @@ class MainActivity : ComponentActivity() {
                             GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
                                 .addOnSuccessListener { result ->
                                     val scanned = result.rawValue.orEmpty()
-                                    if (scanned.isNotBlank()) reviewParcel(scanned, source = "Scan") else status = "Kein Barcode gelesen."
+                                    val scanSource = when (result.format) {
+                                        Barcode.FORMAT_QR_CODE -> "QR-Code"
+                                        Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+                                        Barcode.FORMAT_PDF417 -> "PDF417"
+                                        Barcode.FORMAT_AZTEC -> "Aztec"
+                                        else -> "Barcode"
+                                    }
+                                    if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
                                 }
                                 .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                         } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
