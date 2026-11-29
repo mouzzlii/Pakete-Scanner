@@ -38,6 +38,42 @@ class WorkflowStateMachineTest {
         ))
     }
 
+    @Test fun shipmentCannotBeAcceptedUntilPrintIsConfirmed() {
+        assertTrue(WorkflowStateMachine.canTransition(
+            WorkflowType.SHIPMENT_CREATE_FROM_QR,
+            WorkflowStatus.PRINT_SUBMITTED,
+            WorkflowStatus.PRINT_CONFIRMED
+        ))
+        assertFalse(WorkflowStateMachine.canTransition(
+            WorkflowType.SHIPMENT_CREATE_FROM_QR,
+            WorkflowStatus.PRINT_SUBMITTED,
+            WorkflowStatus.ACCEPTED
+        ))
+        assertTrue(WorkflowStateMachine.canTransition(
+            WorkflowType.SHIPMENT_CREATE_AT_COUNTER,
+            WorkflowStatus.PRINT_CONFIRMED,
+            WorkflowStatus.ACCEPTED
+        ))
+    }
+
+    @Test fun terminalStatesCannotBeReopened() {
+        assertTrue(WorkflowStateMachine.canTransition(
+            WorkflowType.SHIPMENT_ACCEPT, WorkflowStatus.READY, WorkflowStatus.FAILED
+        ))
+        assertFalse(WorkflowStateMachine.canTransition(
+            WorkflowType.SHIPMENT_ACCEPT, WorkflowStatus.FAILED, WorkflowStatus.READY
+        ))
+    }
+
+    @Test fun initialStatusIsDefinedForEveryWorkflow() {
+        assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.SHIPMENT_CREATE_FROM_QR))
+        assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.SHIPMENT_ACCEPT))
+        assertEquals(WorkflowStatus.DATA_REQUIRED, WorkflowStateMachine.initialStatus(WorkflowType.SHIPMENT_CREATE_AT_COUNTER))
+        assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.PARCEL_PICKUP))
+        assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.CARRIER_DELIVERY))
+        assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.CARRIER_COLLECTION))
+    }
+
     @Test fun transitionReturnsUpdatedCopyWithoutMutatingOriginal() {
         val original = workflow(WorkflowType.SHIPMENT_ACCEPT, WorkflowStatus.SCANNED)
         val updated = WorkflowStateMachine.transition(original, WorkflowStatus.NEEDS_REVIEW, 200L)

@@ -30,7 +30,12 @@ Waldgrün `#0B3D24` und Gold `#D6A53A` bilden die Hauptgestaltung. Elektrisches 
 ## Entwicklungsstatus
 - [x] 3.0-Architektur und sechs Workflows dokumentiert
 - [x] Erste Domainmodelle und Workflow-Statusmaschine angelegt
-- [ ] Persistenz und Ereignisprotokoll
+- [x] Explizite Druckbestätigung vor Abschluss einer neu angelegten Sendung
+- [x] Konservative Paketdienst-Erkennung und QR-Payload-Extraktion aus TRAKUNA 3.1.3 übernommen und mit Regressionstests ergänzt
+- [x] Datenschutz-minimales Audit-Ereignismodell ergänzt
+- [ ] Persistenz und dauerhafte Ereignisablage
+- [ ] Serverseitige Benutzeranmeldung und Rollenprüfung
+- [ ] Geräteübergreifende Synchronisierung und gemeinsame Druckwarteschlange
 - [ ] Neue schlanke Bedienoberfläche
 - [ ] Scanner-Anbindung an die neuen Workflows
 - [ ] Etiketten- und Druckmanager
