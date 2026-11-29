@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="at.itpro.doorman" />
+    </queries>
     <application
         android:allowBackup="false"
         android:label="TRAKUNA 3.1"
