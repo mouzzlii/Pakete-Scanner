@@ -2,12 +2,14 @@
 
 TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe.
 
-## Kernablauf
-1. Mehrere Paketbarcodes nacheinander scannen oder Nummern manuell ergänzen.
-2. Erfasste Pakete lokal im App-Cache sammeln.
-3. Eine gemeinsame Liste mit Paketnummer und manuell gewähltem Partner prüfen und korrigieren.
-4. Die Sammelliste ausdrücklich bestätigen.
-5. Die Pakete je Partnergruppe an das jeweilige Geschäftskundenportal weitergeben. Die Nummern der Gruppe werden gemeinsam in die Zwischenablage kopiert; das Portal wird geöffnet. Eine automatische Eingabe in fremde Webseiten wird nicht behauptet.
+## Kernablauf – auf wenige Arbeitsschritte reduziert
+1. **Scannen:** Paketcodes nacheinander erfassen. Vor dem Speichern kann die Sendungsnummer und der Anbieter bestätigt, bearbeitet oder verworfen werden.
+2. **Auswählen:** In der Sammelliste einzelne Pakete markieren oder mit „Alle auswählen“ den gesamten Bestand übernehmen – auch bei aktiver Suche. Die Sendungsnummer und der Anbieter werden über eine gemeinsame Bearbeiten-Funktion geändert; doppelte Einzelaktionen wurden entfernt.
+3. **Auftrag ausführen:** Eine gemeinsame Bestätigung für die gesamte Auswahl. Erst danach wird die Portal-Ebene freigeschaltet; die Sendungen werden automatisch nach Anbieter gruppiert.
+4. **Etikett zurückgeben:** Nach dem Download im Anbieterportal das PDF/Bild über Android „Teilen → TRAKUNA“ zurückgeben. TRAKUNA wechselt nach erfolgreicher Übernahme direkt zur Druckebene.
+5. **Drucken:** Die Etiketten werden gesammelt an Android Print Framework übergeben. Bei mehreren Sendungen muss das importierte PDF die ausgewählten Etiketten in passender Reihenfolge enthalten.
+
+Der Ablauf ist derzeit **teilautomatisiert**: Auswahl, Gruppierung, Portalnavigation, Rückgabe-Import und Druckweitergabe sind unterstützt. Die eigentliche Versandbuchung und Etikettenrückgabe über Carrier-APIs ist noch nicht implementiert.
 
 Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Bereich**. Das eigenständige Lagersystem ist ein späteres separates Projekt und gehört nicht zur aktuellen App.
 
@@ -28,7 +30,17 @@ Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt und kann in 
 Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) an TRAKUNA übergeben. Das Öffnen aus einem Dateimanager per ACTION_VIEW ist derzeit nicht als Intent-Filter registriert. TRAKUNA übernimmt die Datei und reicht sie über Android Print Framework an den gewählten Druckdienst weiter. WLAN/Bluetooth hängt vom installierten Android-Druckdienst/Treiber und Druckermodell ab; universelle Kompatibilität mit jedem Drucker wird nicht zugesichert.
 
 ## Gestaltung und Bedienoberfläche
-Die Oberfläche ist in die Ebenen Start, Sendungsliste, Geschäftskunden-Portal, Druck und Mehr aufgeteilt. Die Sendungsliste bietet eine Suche sowie „Alle auswählen“ für den gesamten gespeicherten Bestand; bei aktiver Suche wird nicht versehentlich nur die gefilterte Teilmenge ausgewählt. Die Oberfläche verwendet ausschließlich metallisches Waldgrün, Gold, elektrisches Blau, Kupfer und Stahlgrau mit gebürsteten/gradientartigen Materialakzenten. W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert.
+Die Hauptnavigation zeigt nur die gerade relevanten Ebenen: Start, Liste, Mehr; Portal erscheint erst nach bestätigter Auswahl und Druck erst nach Etiketteneingang. Das Interface nutzt eine zurückhaltende Farbverteilung statt einer gleichzeitigen Vollpalette: Waldgrün als Grundfläche, Gold für die primäre Aktion, Stahlgrau für neutrale Informationen, elektrisches Blau für einzelne Navigations-/Informationshinweise und Kupfer nur für Warnungen. Farbverläufe mit allen Markenfarben gleichzeitig werden vermieden. W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert.
+
+## Anbieter-APIs – geprüfter Stand und nächste Ausbaustufe
+Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertraglich freigeschaltete Zugangsdaten. Die App darf keine erfolgreiche Buchung vortäuschen, solange die API nicht antwortet und ein Etikett nicht tatsächlich zurückgeliefert wurde.
+
+- **GLS Österreich:** GLS nennt für ShipIT eine REST-/SOAP-Schnittstelle; Labels können als PDF, PNG oder ZPL zurückgegeben werden. Individuelle GLS-Zugangsdaten und Freischaltung sind erforderlich. [GLS Österreich – Versandsysteme](https://gls-group.eu/AT/en/sending-parcel/shiping-information/dispatch-system/) · [ShipIT REST-Dokumentation](https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/index.html)
+- **DPD:** DPD stellt Webservices für Paketscheindruck und Versandprozesse sowie ein Entwicklerportal bereit. Die konkrete Aktivierung für einen österreichischen Vertrag muss vor Implementierung bestätigt werden. [DPD Entwickler-Integration](https://www.dpd.com/de/de/entwickler-integration-in-ihre-versandloesung/) · [DPD Webservice-Dokumentation](https://esolutions.dpd.com/entwickler/dpdwebservices/dokumentationen.aspx)
+- **Hermes:** Die offizielle HSI-REST-Schnittstelle ersetzt die alte ProPS-API. Ob die Freischaltung für das konkrete österreichische Geschäftskundenkonto gilt, ist noch offen. [Hermes HSI-FAQ](https://www.myhermes.de/geschaeftskunden/faq-umstellung-hsi/)
+- **Österreichische Post:** Geschäftskunden nutzen Post-Labelcenter und Datenübertragungs-/Avisodatenformate. Eine öffentlich zugängliche Paketlabel-REST-API wurde in dieser Recherche nicht verifiziert; die Schnittstellenfreigabe muss mit der Post geklärt werden. [Post Geschäftskunden-Versandsoftware](https://www.post.at/g/c/paket-versandsoftware-geschaeftlich) · [Kunden-Versandsoftware und Datenformate](https://www.post.at/g/c/paket-kundensoftware-geschaeftlich)
+
+**Wichtige Datenabhängigkeit:** Ein bereits vorhandener Trackingcode ist keine vollständige Versandbuchung. Neue Aufträge brauchen abhängig vom Anbieter u. a. Empfänger- und Absenderdaten, Gewicht, Produkt und Versandoptionen. Der nächste sichere Schritt ist deshalb eine Provider-Adapter-Architektur mit Status „nicht verbunden / verbunden / Test / produktiv“, ohne Zugangsdaten im Quellcode. Erst nach Freischaltung und Testzugang wird je Anbieter echte Buchung aktiviert.
 
 ## Datenschutz und Grenzen
 - Paketliste bleibt lokal im App-Cache; keine Serverübertragung durch TRAKUNA.
