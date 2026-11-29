@@ -339,7 +339,7 @@ jobs:
                                           }
                                           .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                                   } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                              }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                              }, enabled = carrier in providers, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                                   Text("NÄCHSTES PAKET SCANNEN")
                               }
                               OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(),
