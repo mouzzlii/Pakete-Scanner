@@ -11,9 +11,10 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
-    @Test fun recognizesOfficialEightCharacterGlsTrackIdWithoutMixedCharacterAssumption() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
-        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
+    @Test fun recognizesMixedEightCharacterGlsTrackIdAndRejectsPureNumericOrAlphabeticTokens() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
+        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
+        assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
     @Test fun recognizesObservedElevenDigitGlsParcelNumber() {
