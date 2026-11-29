@@ -1,28 +1,35 @@
 # TRAKUNA 2.0
 
-TRAKUNA bleibt bewusst schlank und hat genau zwei Aufgaben:
+TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe.
 
-1. **Pakete suchen und weiterleiten** – Barcode oder Nummer erfassen, Suchziel wählen (**Sendungsverfolgung** oder **Im Lager**), Paketdienst auswählen und dessen Portal öffnen.
-2. **Partneretiketten drucken** – einen vom Partnerprogramm an TRAKUNA übergebenen PDF-/Bild-Druckauftrag übernehmen und über den Android-Druckdialog an den ausgewählten Druckdienst/Drucker senden.
+## Kernablauf
+1. Mehrere Paketbarcodes nacheinander scannen oder Nummern manuell ergänzen.
+2. Erfasste Pakete lokal im App-Cache sammeln.
+3. Eine gemeinsame Liste mit Paketnummer und manuell gewähltem Partner prüfen und korrigieren.
+4. Die Sammelliste ausdrücklich bestätigen.
+5. Die Pakete je Partnergruppe an das jeweilige Geschäftskundenportal weitergeben. Die Nummern der Gruppe werden gemeinsam in die Zwischenablage kopiert; das Portal wird geöffnet. Eine automatische Eingabe in fremde Webseiten wird nicht behauptet.
 
-TRAKUNA verwaltet keine Sendungen, Lagerbestände, Annahmen, Abholungen, Retouren oder Versandaufträge. Diese Prozesse bleiben beim Partnerprogramm. Der Druckauftrag und die Druckerweiterleitung laufen ausdrücklich über TRAKUNA.
+Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Bereich**. Das eigenständige Lagersystem ist ein späteres separates Projekt und gehört nicht zur aktuellen App.
 
-## Druckweg
+## Partnerportale
+| Partner | Geschäftskundenportal |
+|---|---|
+| Österreichische Post | https://plc.post.at/ |
+| Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
+| DPD | https://business.dpd.at/ |
+| GLS | https://gls-group.com/AT/de/password-reset |
+| UPS | https://www.campusship.ups.com/ |
 
-- Partnerprogramm übergibt das Etikett über die Android-Teilen-/Öffnen-Funktion als PDF oder Bild an TRAKUNA.
-- TRAKUNA übernimmt die Datei und öffnet über **Drucker auswählen & drucken** den Android-Druckdialog.
-- Drucker können über WLAN oder Bluetooth genutzt werden, sofern ein passender Android-Druckdienst/Treiber für das konkrete Modell installiert ist.
-- Android-Druckdienste (z. B. Mopria oder Herstellerservice) übernehmen Gerätesuche, Verbindung und Druckprotokoll. TRAKUNA verspricht daher keine universelle Treiberkompatibilität mit jedem jemals gebauten Drucker.
-- Direkte automatische Rückgabe aus einem Partnerportal funktioniert nur, wenn dieses Portal/Partnerprogramm eine Teilen-/Öffnen-Übergabe bereitstellt. Andernfalls muss der Nutzer den Etiketten-PDF-Download im Teilen-Menü an TRAKUNA übergeben.
+Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt. Nummernformate sind nicht zuverlässig genug, um die Partnerzugehörigkeit ohne Bestätigung festzulegen.
 
-## Sicherheitsregeln
+## Etikettendruck
+Partnerprogramme können PDF-/Bildetiketten über Android Teilen/Öffnen an TRAKUNA übergeben. TRAKUNA übernimmt die Datei und reicht sie über Android Print Framework an den gewählten Druckdienst weiter. WLAN/Bluetooth hängt vom installierten Android-Druckdienst/Treiber und Druckermodell ab; universelle Kompatibilität mit jedem Drucker wird nicht zugesichert.
 
-- Paketdienst-Muster sind unverbindliche Hinweise, keine sichere Identität.
-- 22-stellige Nummern werden nicht automatisch Post oder Hermes zugeordnet.
-- Der Paketdienst muss vor dem Weiterleiten ausdrücklich ausgewählt werden.
-- Es gibt keine automatische Buchung, Statusänderung oder Carrier-API-Übertragung.
-- Echte Sendungsnummern gehören nicht in Quellcode, Tests oder öffentliche Logs.
+## Gestaltung
+W-PHONE-Technologiesignatur: metallisches Waldgrün und Gold als führende Dachmarken-Farbwelt; Blitzblau und Kupfer nur als ergänzende Akzente. Das originale W-Symbol und die ursprüngliche Primärfarbe werden nicht verändert oder neu interpretiert.
 
-## Testgrenzen
-
-CI-Tests und APK-Build belegen nicht, dass die App auf einem realen Telefon installiert wird, jedes Partnerportal Dateien an TRAKUNA zurückgeben kann oder ein konkreter WLAN-/Bluetooth-Drucker korrekt druckt. Diese Ende-zu-Ende-Tests benötigen reale Partnerübergaben und Druckermodelle.
+## Datenschutz und Grenzen
+- Paketliste bleibt lokal im App-Cache; keine Serverübertragung durch TRAKUNA.
+- Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
+- Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
+- CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.
