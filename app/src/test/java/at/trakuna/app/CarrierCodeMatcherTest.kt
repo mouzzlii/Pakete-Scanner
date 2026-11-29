@@ -145,9 +145,10 @@ class CarrierCodeMatcherTest {
 
     @Test fun unknownCodesRequireManualPartnerSelection() {
         assertNull(CarrierCodeMatcher.suggest("123456789012345"))
-    }    
+    }
+
     @Test fun refusesOpaqueShop2ShopQrTokenAsTrackingNumber() {
-        val opaquePayload = "SHOP2SHOP-DROP-OFF-TOKEN-ABCD-EFGH-123456"
+        val opaquePayload = "shop2shop/drop?key=abc1234"
         assertNull(CarrierCodeMatcher.resolvePayload(opaquePayload))
         assertTrue(CarrierCodeMatcher.isUnresolved2dPayload(opaquePayload, "QR-Code"))
     }
