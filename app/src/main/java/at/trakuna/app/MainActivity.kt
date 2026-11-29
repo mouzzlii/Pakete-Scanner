@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
                 .getString("incoming-label-name", "Partneretikett (gespeichert)") ?: "Partneretikett (gespeichert)"
         }
         receivePartnerPrintJob(intent)
+        sanitizeLegacyAuditLog()
         setContent { BatchScanScreen() }
     }
 
@@ -311,7 +312,32 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun audit(action: String, parcel: ParcelEntry, detail: String = "") =
-        auditEvent(action, parcel.id, parcel.code, parcel.carrier, detail)
+        auditEvent(action, parcel.id, "", parcel.carrier, detail)
+    /** Removes legacy tracking numbers from audit storage, including old edit details. */
+    private fun sanitizeLegacyAuditLog() {
+        val file = File(filesDir, "trakuna-history-v1.log")
+        if (!file.isFile) return
+        runCatching {
+            val sanitized = file.readLines(Charsets.UTF_8).mapNotNull { line ->
+                val parts = line.split('\\t', limit = 6)
+                if (parts.size != 6 || parts[0].toLongOrNull() == null) return@mapNotNull null
+                val safeDetail = if (parts[1] == "SENDUNGSNUMMER_GEÄNDERT") "" else parts[5]
+                listOf(parts[0], parts[1], parts[2], "", parts[4], safeDetail)
+                    .joinToString("\\t") { it.replace("\\n", " ").replace("\\r", " ") }
+            }
+            val atomic = AtomicFile(file)
+            val output = atomic.startWrite()
+            try {
+                output.write(sanitized.joinToString("\\n").toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+                atomic.finishWrite(output)
+            } catch (error: Exception) {
+                atomic.failWrite(output)
+                throw error
+            }
+        }
+    }
+
     private fun exportHistory(): String {
         val file = File(filesDir, "trakuna-history-v1.log")
         if (!file.exists()) return "Noch keine Ereignisse protokolliert."
@@ -485,7 +511,7 @@ class MainActivity : ComponentActivity() {
             val updated = batch.map { if (it.id == editId) updatedParcel else it }
             try {
                 saveBatch(updated)
-                audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Neue Nummer: $normalized; neuer Partner: $editCarrier")
+                audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Paketpartner geändert: $editCarrier")
                 batch = updated
                 confirmed = false
                 selectedHandoffReady = false
