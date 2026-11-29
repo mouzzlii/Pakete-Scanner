@@ -382,6 +382,8 @@ class MainActivity : ComponentActivity() {
         var printConfirmVisible by remember { mutableStateOf(false) }
         var searchQuery by remember { mutableStateOf("") }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
+        var selectedConfirmVisible by remember { mutableStateOf(false) }
+        var selectedHandoffReady by remember { mutableStateOf(false) }
         var editVisible by remember { mutableStateOf(false) }
         var editId by remember { mutableStateOf("") }
         var editCode by remember { mutableStateOf("") }
@@ -596,6 +598,7 @@ class MainActivity : ComponentActivity() {
                                             checked = item.id in selectedIds,
                                             onCheckedChange = { checked ->
                                                 selectedIds = if (checked) selectedIds + item.id else selectedIds - item.id
+                                                selectedHandoffReady = false
                                             }
                                         )
                                         var itemMenu by remember(item.id) { mutableStateOf(false) }
@@ -635,7 +638,12 @@ class MainActivity : ComponentActivity() {
                         }
                         if (selectedParcels.isNotEmpty()) {
                             Text("${selectedParcels.size} Paket(e) ausgewählt", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
-                            ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
+                            if (!selectedHandoffReady) {
+                                OutlinedButton(onClick = { selectedConfirmVisible = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("AUSWAHL PRÜFEN & ÜBERGABE BESTÄTIGEN")
+                                }
+                            }
+                            if (selectedHandoffReady) ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
                                     val numbers = parcels.joinToString("\\n") { it.code }
                                     parcels.forEach { audit("PARTNERÜBERGABE", it, "Mehrfachauswahl: Nummer kopiert; Businessportal geöffnet") }
@@ -651,7 +659,7 @@ class MainActivity : ComponentActivity() {
                                     Text("$partner · ${parcels.size} ausgewählte Pakete übergeben")
                                 }
                             }
-                            TextButton(onClick = { selectedIds = emptySet() }) { Text("AUSWAHL AUFHEBEN") }
+                            TextButton(onClick = { selectedIds = emptySet(); selectedHandoffReady = false }) { Text("AUSWAHL AUFHEBEN") }
                         }
                         if (!confirmed) {
                             Button(onClick = { confirmed = true; status = "Sammelliste bestätigt. Übergabe an Partner jetzt je Partnergruppe starten." },
@@ -684,6 +692,30 @@ class MainActivity : ComponentActivity() {
                                 status = "Sammelliste geleert. Verlauf bleibt gespeichert."
                             }, modifier = Modifier.fillMaxWidth()) { Text("ABGESCHLOSSENE LISTE LEEREN") }
                         }
+                    }
+                    if (selectedConfirmVisible) {
+                        AlertDialog(
+                            onDismissRequest = { selectedConfirmVisible = false },
+                            title = { Text("AUSGEWÄHLTE PAKETE PRÜFEN") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("${selectedParcels.size} Paket(e) wurden ausgewählt.")
+                                    selectedParcels.forEach { parcel ->
+                                        Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text("Die Übergabe erfolgt anschließend je Paketpartner einzeln.")
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    selectedConfirmVisible = false
+                                    selectedHandoffReady = true
+                                }) { Text("BESTÄTIGEN") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { selectedConfirmVisible = false }) { Text("ABBRECHEN") }
+                            }
+                        )
                     }
                     if (editVisible) {
                         AlertDialog(
