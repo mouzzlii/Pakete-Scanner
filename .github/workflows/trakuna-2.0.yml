@@ -398,6 +398,26 @@ jobs:
                       prefs.edit().putString("parcels", writeParcels(parcels)).apply()
                   }
 
+                  fun businessPortal(provider: String): String? = when (provider.trim().lowercase()) {
+                      "post", "österreichische post" -> "https://plc.post.at/"
+                      "hermes" -> "https://www.myhermes.at/geschaeftskunden/uebersicht/"
+                      "dpd" -> "https://business.dpd.at/"
+                      "gls" -> "https://gls-group.com/AT/de/password-reset"
+                      "ups" -> "https://www.campusship.ups.com/"
+                      else -> null
+                  }
+
+                  fun openBusinessPortal(provider: String, automatic: Boolean = false) {
+                      val portal = businessPortal(provider) ?: return
+                      try {
+                          logEvent(if (automatic) "Geschäftskundenportal automatisch geöffnet: $provider" else "Geschäftskundenportal manuell geöffnet: $provider")
+                          startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portal)))
+                      } catch (error: Exception) {
+                          logEvent("Geschäftskundenportal konnte nicht geöffnet werden: $provider; ${error.javaClass.simpleName}")
+                          message = "Das Geschäftskundenportal konnte nicht geöffnet werden."
+                      }
+                  }
+
                   fun openForm(type: String, scanned: String = "", format: Int? = null) {
                       formType = type
                       code = scanned
@@ -407,6 +427,11 @@ jobs:
                       customer = ""
                       message = ""
                       showForm = true
+                      // Automatic navigation is allowed only for a resolver result explicitly
+                      // marked certain. Candidate formats (DPD/GLS/UPS) never open a portal.
+                      if (detection.isCertain && detection.carrier != null) {
+                          openBusinessPortal(detection.carrier, automatic = true)
+                      }
                   }
 
                   fun scanAndOpen(type: String) {
@@ -694,7 +719,7 @@ jobs:
                                                       expanded = carrierMenuExpanded,
                                                       onDismissRequest = { carrierMenuExpanded = false }
                                                   ) {
-                                                      listOf("Nicht ausgewählt", "Österreichische Post", "DHL", "DPD", "GLS", "UPS").forEach { option ->
+                                                      listOf("Nicht ausgewählt", "Österreichische Post", "Hermes", "DPD", "GLS", "UPS").forEach { option ->
                                                           DropdownMenuItem(
                                                               text = { Text(option) },
                                                               onClick = {
@@ -711,22 +736,12 @@ jobs:
                                                   label = { Text("Kundenname (optional)") },
                                                   singleLine = true
                                               )
-                                              val portal = when (carrier.trim().lowercase()) {
-                                                  "post", "österreichische post" -> "https://www.post.at/v2/tnt/sendungssuche"
-                                                  "dhl" -> "https://www.dhl.com/at-de/home/tracking.html"
-                                                  "dpd" -> "https://www.dpd.com/at/de/"
-                                                  "gls" -> "https://gls-group.com/AT/en/parcel-tracking/"
-                                                  "ups" -> "https://www.ups.com/track?loc=de_AT"
-                                                  else -> null
-                                              }
+                                              val portal = businessPortal(carrier)
                                               if (portal != null) {
                                                   TextButton(
-                                                      onClick = {
-                                                          logEvent("Paketdienst-Portal manuell geöffnet: ${carrier.trim()}")
-                                                          startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portal)))
-                                                      }
+                                                      onClick = { openBusinessPortal(carrier) }
                                                   ) {
-                                                      Text("OFFIZIELLES PAKETDIENST-PORTAL ÖFFNEN")
+                                                      Text("GESCHÄFTSKUNDENPORTAL ÖFFNEN")
                                                   }
                                               }
                                           }
