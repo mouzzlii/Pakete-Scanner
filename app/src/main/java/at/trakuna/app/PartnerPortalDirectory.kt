@@ -1,10 +1,8 @@
 package at.trakuna.app
 
 /**
- * Official Austrian business shipping destinations.
- *
- * Hermes exposes its business portal from the official Geschäftskunden page;
- * that page is used instead of the consumer myHermes login.
+ * Official Austrian business destinations and verified partner-app launch targets.
+ * Consumer apps are never treated as substitutes for partner software.
  */
 object PartnerPortalDirectory {
     private val businessUrls = mapOf(
@@ -17,6 +15,11 @@ object PartnerPortalDirectory {
         "FedEx" to "https://www.fedex.com/de-at/shipping-tools/online-shipping.html"
     )
 
+    // Verified from DPD Austria official Doorman Play listing.
+    private val partnerAppPackages = mapOf("DPD" to "at.itpro.doorman")
+
     fun urlFor(provider: String): String =
         businessUrls[provider] ?: throw IllegalArgumentException("Unbekannter Paketpartner: $provider")
+
+    fun partnerAppPackageFor(provider: String): String? = partnerAppPackages[provider]
 }
