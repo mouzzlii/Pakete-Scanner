@@ -206,9 +206,7 @@ jobs:
 
           /** Conservative provider-neutral identification. A number length alone is never proof. */
           object TrackingCodeResolver {
-              private val postProductCodes = setOf("01", "02", "07", "08", "10", "12", "30", "39")
-
-              fun normalize(raw: String): String {
+               fun normalize(raw: String): String {
                   var value = raw.trim().uppercase(Locale.ROOT)
                   val gs1Data = value.startsWith("]C1")
                   if (gs1Data) value = value.removePrefix("]C1").trimStart()
@@ -232,9 +230,9 @@ jobs:
               fun detect(raw: String): CarrierDetection {
                   val code = normalize(raw)
                   if (code.isBlank()) return CarrierDetection(null, false, "Noch kein Barcode erfasst.")
-                  if (code.matches(Regex("[0-9]{22}")) && isValidAustrianPostCode(code)) {
-                      return CarrierDetection("Österreichische Post", true,
-                          "Österreichische Post erkannt: 22-stelliger IdentCode mit gültiger Prüfziffer.")
+                  if (code.matches(Regex("[0-9]{22}"))) {
+                      return CarrierDetection(null, false,
+                          "22-stellige Sendungsnummer erkannt. Das Format allein unterscheidet Österreichische Post und Hermes nicht sicher; bitte Paketdienst manuell auswählen.")
                   }
                   // A 1Z-shaped value is only a format hint. Without a trusted carrier
                   // lookup it must never be treated as a 100% carrier assignment.
@@ -258,15 +256,7 @@ jobs:
                       "Paketdienst nicht sicher erkannt. Bitte Paketdienst manuell auswählen.")
               }
 
-              private fun isValidAustrianPostCode(code: String): Boolean {
-                  if (!code.startsWith("10") || code.substring(15, 17) !in postProductCodes) return false
-                  val weightedSum = code.take(21).mapIndexed { index, char ->
-                      char.digitToInt() * if (index % 2 == 0) 3 else 1
-                  }.sum()
-                  val expectedCheckDigit = (10 - (weightedSum % 10)) % 10
-                  return code.last().digitToInt() == expectedCheckDigit
-              }
-          }
+           }
 
           private val Forest = Color(0xFF174D39)
           private val Pale = Color(0xFFF1F5F2)
@@ -939,10 +929,11 @@ jobs:
                   assertEquals("123456789012345678", TrackingCodeResolver.normalize("]C1 00 123456789012345678"))
               }
 
-              @Test fun detectsAustrianPostWithValidStructureAndCheckDigit() {
+              @Test fun doesNotAutoClassify22DigitCodeFromFormatAlone() {
                   val result = TrackingCodeResolver.detect("1012345000000010110106")
-                  assertEquals("Österreichische Post", result.carrier)
-                  assertTrue(result.isCertain)
+                  assertNull(result.carrier)
+                  assertFalse(result.isCertain)
+                  assertTrue(result.message.contains("Hermes"))
               }
 
               @Test fun rejectsInvalidAustrianPostCheckDigit() {
