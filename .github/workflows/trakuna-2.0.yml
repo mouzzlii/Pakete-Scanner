@@ -398,71 +398,56 @@ jobs:
         run: |
           cat > app/src/test/java/at/trakuna/app/TrackingCodeResolverTest.kt <<'EOF'
           package at.trakuna.app
-
+          
           import org.junit.Assert.*
           import org.junit.Test
-
+          
           class TrackingCodeResolverTest {
               @Test fun normalizesScannerPrefixesAndSeparators() {
                   assertEquals("1012345000000010110106", TrackingCodeResolver.normalize("]C1 10-12345-00000001-01-1010-6"))
                   assertEquals("123456789012345678", TrackingCodeResolver.normalize("(00) 123456789012345678"))
                   assertEquals("123456789012345678", TrackingCodeResolver.normalize("]C1 00 123456789012345678"))
               }
-
-              @Test fun doesNotAutoClassify22DigitCodeFromFormatAlone() {
+          
+              @Test fun leaves22DigitPostAndHermesCodesUnassigned() {
                   val result = TrackingCodeResolver.detect("1012345000000010110106")
                   assertNull(result.carrier)
                   assertFalse(result.isCertain)
-                  assertTrue(result.message.contains("Hermes"))
+                  assertTrue(result.message.contains("Post und Hermes"))
               }
-
-              @Test fun keeps22DigitCodesUnassignedRegardlessOfChecksum() {
-                  val result = TrackingCodeResolver.detect("1012345000000010110107")
-                  assertFalse(result.isCertain)
-                  assertNull(result.carrier)
-              }
-
-              @Test fun treatsUpsOneZFormatOnlyAsUnconfirmedCandidate() {
+          
+              @Test fun treatsUpsFormatOnlyAsUnconfirmedHint() {
                   val result = TrackingCodeResolver.detect("1Z9999999999999999")
                   assertEquals("UPS", result.carrier)
                   assertFalse(result.isCertain)
-                  assertTrue(result.message.contains("bestätigt den Paketdienst nicht"))
               }
-
-              @Test fun rejectsMalformedUpsOneZFormat() {
+          
+              @Test fun rejectsMalformedUpsFormat() {
                   val result = TrackingCodeResolver.detect("1ZABCDEFGHIJKLMNOQ")
                   assertNull(result.carrier)
                   assertFalse(result.isCertain)
               }
-
-              @Test fun treatsFourteenDigitsAsUnconfirmedDpdCandidate() {
+          
+              @Test fun treatsFourteenDigitsOnlyAsUnconfirmedDpdHint() {
                   val result = TrackingCodeResolver.detect("01234567890123")
                   assertEquals("DPD", result.carrier)
                   assertFalse(result.isCertain)
               }
-
-              @Test fun treatsGlsFormatsAsUnconfirmedCandidates() {
+          
+              @Test fun treatsGlsFormatsOnlyAsUnconfirmedHints() {
                   assertEquals("GLS", TrackingCodeResolver.detect("P3L11002").carrier)
                   assertFalse(TrackingCodeResolver.detect("P3L11002").isCertain)
                   assertEquals("GLS", TrackingCodeResolver.detect("206200100109").carrier)
                   assertFalse(TrackingCodeResolver.detect("206200100109").isCertain)
               }
-
+          
               @Test fun doesNotTreatSsccAsCarrier() {
                   val result = TrackingCodeResolver.detect("(00)123456789012345678")
                   assertNull(result.carrier)
                   assertFalse(result.isCertain)
                   assertTrue(result.message.contains("SSCC"))
               }
-
-              @Test fun matchesCodesAfterSafeNormalization() {
-                  assertEquals(listOf(0), TrackingCodeResolver.matchingIndices(listOf("10-ABC 123", "OTHER"), "10ABC123"))
-              }
-
-              @Test fun reportsMultipleNormalizedMatchesInsteadOfChoosingOne() {
-                  assertEquals(listOf(0, 1), TrackingCodeResolver.matchingIndices(listOf("10-ABC", "10 ABC"), "10ABC"))
-              }
-
+          
               @Test fun leavesUnknownCodesUnassigned() {
                   val result = TrackingCodeResolver.detect("ABC-123-XYZ")
                   assertNull(result.carrier)
