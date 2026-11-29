@@ -1,4 +1,4 @@
-name: Build TRAKUNA 2.0
+name: Build TRAKUNA 3.0
 
 concurrency:
   # Use the same key for push and pull_request events on one head branch.
@@ -73,7 +73,7 @@ jobs:
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-2.0-Android
+          name: TRAKUNA-3.0-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

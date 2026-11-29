@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,8 @@ import kotlin.coroutines.resume
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +47,7 @@ import java.io.Closeable
 
 private val Forest = Color(0xFF174D39)
 private val Pale = Color(0xFFF1F5F2)
+private val Gold = Color(0xFFC6A15B)
 
 private data class BluetoothConnectResult(val socket: BluetoothSocket?, val message: String)
 
@@ -87,7 +91,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DiagnosticLog.record(applicationContext, "INFO", "App", "TRAKUNA gestartet.")
+        DiagnosticLog.record(applicationContext, "INFO", "App", "TRAKUNA 3.0 gestartet.")
         setContent { TrakunaApp() }
     }
 
@@ -441,7 +445,7 @@ class MainActivity : ComponentActivity() {
         MaterialTheme(
             colorScheme = lightColorScheme(
                 primary = Forest,
-                secondary = Color(0xFF71947D),
+                secondary = Gold,
                 background = Pale,
                 surface = Color.White
             )
@@ -452,8 +456,15 @@ class MainActivity : ComponentActivity() {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(Modifier.height(24.dp))
-                    Text("TRAKUNA", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Forest)
-                    Text("PAKETDIENSTE. EIN BROWSER.", fontSize = 11.sp, color = Forest)
+                    Image(
+                        painter = painterResource(id = R.drawable.w_signature_gold_forest),
+                        contentDescription = "Originale W-Signatur – Gold auf Waldgrün",
+                        modifier = Modifier.size(112.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text("TRAKUNA 3.0", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Forest)
+                    Text("PAKETDIENSTE. EIN BROWSER.", fontSize = 11.sp, color = Gold)
                     Spacer(Modifier.height(28.dp))
                     Text("Paketdienst weiterleiten", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(

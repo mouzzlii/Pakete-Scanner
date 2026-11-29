@@ -1,6 +1,11 @@
-# TRAKUNA – Android-Testversion
+# TRAKUNA 3.0 – Android-Testversion
 
-TRAKUNA ist in dieser Teststufe ein schlanker Barcode-Scanner und Weiterleitungshelfer für ausgewählte Geschäftskunden-Einstiege von Paketdiensten.
+TRAKUNA 3.0 ist in dieser Teststufe ein schlanker Barcode-Scanner und Weiterleitungshelfer für ausgewählte Geschäftskunden-Einstiege von Paketdiensten.
+
+## Markenauftritt
+
+- App-Version: **TRAKUNA 3.0** (`versionCode` 3).
+- Das originale W-Masteremblem in Gold auf Waldgrün wird unverändert verwendet; nur proportionale Skalierung ist zulässig.
 
 ## Ablauf
 
@@ -92,7 +97,7 @@ GitHub Actions führt diese drei Schritte ebenfalls getrennt aus und veröffentl
 
 ## Teststatus
 
-- GitHub Actions Debug-APK: Build erfolgreich für den zuletzt dokumentierten Workflow-Lauf; siehe [GitHub Actions](https://github.com/mouzzlii/Pakete-Scanner/actions/workflows/trakuna-2.0.yml).
+- GitHub Actions Debug-APK: Build erfolgreich für den zuletzt dokumentierten Workflow-Lauf; siehe [GitHub Actions](https://github.com/mouzzlii/Pakete-Scanner/actions/workflows/trakuna-3.0.yml).
 - Der Nutzer hat am 27.11.2026 einen realen Android-Gerätetest im Paketshop durchgeführt. Die konkreten Beobachtungen sind im derzeit zugänglichen Projektprotokoll nicht vollständig erfasst; daraus wird kein pauschales „bestanden“ abgeleitet.
 - Weitere Kamera-/HID-Tests und konkrete Drucker-Hardwaretests müssen separat dokumentiert werden.
 - Der CI-Build belegt nur Kompilierung und Artefakterstellung, nicht die Funktion auf einem konkreten Android-Gerät oder mit einem konkreten Druckermodell.
