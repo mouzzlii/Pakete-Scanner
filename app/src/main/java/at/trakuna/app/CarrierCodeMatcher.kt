@@ -17,8 +17,8 @@ object CarrierCodeMatcher {
 
             // Observed GLS parcel ID shape: eight characters with letters and digits.
             // Numeric-only 8xxxxx codes are deliberately not accepted as GLS.
-            code.length == 8 && code.any(Char::isLetter) && code.any(Char::isDigit) &&
-                code.all(Char::isLetterOrDigit) -> "GLS"
+            code.length == 8 && code.any { it.isLetter() } && code.any { it.isDigit() } &&
+                code.all { it.isLetterOrDigit() } -> "GLS"
 
             // Known Hermes business-label family sample: 104160 + 16 digits.
             // Kept as a suggestion only; partner can be corrected in the batch.
