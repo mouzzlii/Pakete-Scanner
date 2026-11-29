@@ -60,6 +60,15 @@ class CarrierDetectorTest {
         assertNull(CarrierDetector.detect("8721335813708"))
     }
 
+    @Test fun automaticHandoffRequiresExplicitCarrierIdentification() {
+        assertEquals(false, CarrierDetector.isExplicitlyIdentified("Z4EIOR5P", "GLS / YourGLS"))
+        assertEquals(true, CarrierDetector.isExplicitlyIdentified("GLS Track-ID: Z4EIOR5P", "GLS / YourGLS"))
+        assertEquals(false, CarrierDetector.isExplicitlyIdentified("1041606105947440140304", "Hermes Geschäftskundenbereich"))
+        assertEquals(true, CarrierDetector.isExplicitlyIdentified("HERMES 1041606105947440140304", "Hermes Geschäftskundenbereich"))
+        assertEquals(false, CarrierDetector.isExplicitlyIdentified("1Z999AA10123456784", "UPS Business / My Choice for Business"))
+        assertEquals(true, CarrierDetector.isExplicitlyIdentified("UPS 1Z999AA10123456784", "UPS Business / My Choice for Business"))
+    }
+
     @Test fun recognizesTheReportedHermesTrackingNumber() {
         assertEquals("Hermes Geschäftskundenbereich", CarrierDetector.detect("1041606105947440140304"))
     }
