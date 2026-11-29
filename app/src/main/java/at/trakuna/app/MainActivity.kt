@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Bundle
@@ -39,6 +40,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.Locale
 import java.util.UUID
 
 private val Forest = Color(0xFF0B3D24)
@@ -49,15 +51,21 @@ private val Night = Color(0xFF050B07)
 private val Panel = Color(0xFF0D1C12)
 private val TextMain = Color(0xFFF2F3EC)
 private val TextMuted = Color(0xFFB4C0B5)
-private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS")
+private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
+private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
+private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
 object ParcelCodeNormalizer {
-    fun normalize(raw: String): String = raw.trim().uppercase()
-        .filterNot { it.isWhitespace() || it == '-' }
-        .removePrefix("(00)")
-        .removePrefix("]C1")
+    fun normalize(raw: String): String {
+        if (raw.length > 160 || raw.any { it.isISOControl() }) return ""
+        var value = raw.trim().uppercase(Locale.ROOT)
+        listOf("]C1", "]C0", "]D2", "(00)").forEach { prefix ->
+            if (value.startsWith(prefix)) value = value.removePrefix(prefix)
+        }
+        return value.filterNot { it.isWhitespace() || it == '-' }
+    }
 }
 
 object ParcelBatchRules {
@@ -96,55 +104,160 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_VIEW -> intent.data
             else -> null
         } ?: return
+
+        var source: File? = null
         try {
-            val mime = intent.type ?: contentResolver.getType(uri).orEmpty()
-            val isPdf = mime.equals("application/pdf", true)
-            val source = File(cacheDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
-            contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(source).use { output -> input.copyTo(output) } }
-                ?: throw IllegalStateException("Datei nicht lesbar")
-            if (source.length() == 0L) throw IllegalStateException("Leere Datei")
-            incomingLabel = if (isPdf) source else imageToPdf(source)
-            incomingLabelName = source.name
-            printMessage = "Partneretikett übernommen."
+            val mime = (intent.type ?: contentResolver.getType(uri).orEmpty()).substringBefore(';').trim().lowercase(Locale.ROOT)
+            val isPdf = mime == "application/pdf"
+            val isImage = mime.startsWith("image/")
+            require(isPdf || isImage) { "Nur PDF- oder Bildetiketten werden angenommen." }
+
+            source = File(cacheDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(source).use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_PARTNER_LABEL_BYTES) { "Etikett ist größer als 20 MB." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.fd.sync()
+                }
+            } ?: throw IllegalStateException("Datei nicht lesbar")
+            require(source.length() > 0L) { "Leere Datei" }
+
+            val prepared = if (isPdf) {
+                val signature = ByteArray(5)
+                val count = FileInputStream(source).use { it.read(signature) }
+                require(count == 5 && signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
+                    "PDF-Signatur ungültig."
+                }
+                source
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(source.absolutePath, bounds)
+                val pixels = bounds.outWidth.toLong() * bounds.outHeight.toLong()
+                require(bounds.outWidth > 0 && bounds.outHeight > 0 && pixels in 1..MAX_PARTNER_IMAGE_PIXELS) {
+                    "Bildgröße nicht unterstützt (max. 8 Megapixel)."
+                }
+                imageToPdf(source).also { source.delete() }
+            }
+
+            val previous = incomingLabel
+            incomingLabel = prepared
+            if (previous != null && previous != prepared) previous.delete()
+            incomingLabelName = if (isPdf) "Partneretikett (PDF)" else "Partneretikett (Bild → PDF)"
+            printMessage = "Partneretikett übernommen. Vor dem Drucken Vorschau und Etikettengröße prüfen."
         } catch (_: Exception) {
-            printMessage = "Etikett konnte nicht übernommen werden. PDF/Bild bitte über Teilen an TRAKUNA senden."
+            source?.delete()
+            printMessage = "Etikett abgewiesen. Nur gültige PDF-/Bilddateien bis 20 MB und Bilder bis 8 MP werden angenommen."
         }
     }
 
+    /** Converts an image to a 4×6 inch PDF page without cropping or changing its aspect ratio. */
     private fun imageToPdf(image: File): File {
         val bitmap = BitmapFactory.decodeFile(image.absolutePath) ?: error("Bild nicht lesbar")
-        val doc = PdfDocument()
-        val page = doc.startPage(PdfDocument.PageInfo.Builder(bitmap.width, bitmap.height, 1).create())
-        page.canvas.drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
-        doc.finishPage(page)
+        val document = PdfDocument()
         val output = File(cacheDir, "partner-label-${System.currentTimeMillis()}.pdf")
-        FileOutputStream(output).use { doc.writeTo(it) }
-        doc.close()
-        bitmap.recycle()
-        return output
+        try {
+            val pageWidth = 288
+            val pageHeight = 432
+            val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+            page.canvas.drawColor(android.graphics.Color.WHITE)
+            val scale = minOf(pageWidth.toFloat() / bitmap.width, pageHeight.toFloat() / bitmap.height)
+            val drawWidth = bitmap.width * scale
+            val drawHeight = bitmap.height * scale
+            val left = (pageWidth - drawWidth) / 2f
+            val top = (pageHeight - drawHeight) / 2f
+            page.canvas.drawBitmap(
+                bitmap,
+                null,
+                RectF(left, top, left + drawWidth, top + drawHeight),
+                Paint(Paint.FILTER_BITMAP_FLAG)
+            )
+            document.finishPage(page)
+            FileOutputStream(output).use {
+                document.writeTo(it)
+                it.fd.sync()
+            }
+            return output
+        } catch (error: Exception) {
+            output.delete()
+            throw error
+        } finally {
+            document.close()
+            bitmap.recycle()
+        }
     }
 
     private fun printLabel() {
         val file = incomingLabel ?: return
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         manager.print("TRAKUNA – Partneretikett", object : PrintDocumentAdapter() {
-            override fun onLayout(oldAttributes: PrintAttributes?, newAttributes: PrintAttributes,
-                cancellationSignal: CancellationSignal, callback: LayoutResultCallback, extras: Bundle?) {
-                if (cancellationSignal.isCanceled) { callback.onLayoutCancelled(); return }
+            override fun onLayout(
+                oldAttributes: PrintAttributes?,
+                newAttributes: PrintAttributes,
+                cancellationSignal: CancellationSignal,
+                callback: LayoutResultCallback,
+                extras: Bundle?
+            ) {
+                if (cancellationSignal.isCanceled) {
+                    callback.onLayoutCancelled()
+                    return
+                }
                 val info = PrintDocumentInfo.Builder("Paketetikett.pdf")
                     .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                    .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build()
+                    .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
+                    .build()
                 callback.onLayoutFinished(info, true)
             }
-            override fun onWrite(pages: Array<out PageRange>, destination: ParcelFileDescriptor,
-                cancellationSignal: CancellationSignal, callback: WriteResultCallback) {
+
+            override fun onWrite(
+                pages: Array<out PageRange>,
+                destination: ParcelFileDescriptor,
+                cancellationSignal: CancellationSignal,
+                callback: WriteResultCallback
+            ) {
+                if (cancellationSignal.isCanceled) {
+                    runCatching { destination.close() }
+                    callback.onWriteCancelled()
+                    return
+                }
+                if (pages.isEmpty()) {
+                    runCatching { destination.close() }
+                    callback.onWriteFinished(emptyArray())
+                    return
+                }
+                if (pages.size != 1 || pages[0] != PageRange.ALL_PAGES) {
+                    runCatching { destination.close() }
+                    callback.onWriteFailed("Teilseiten-Druck wird nicht unterstützt. Bitte „Alle Seiten“ auswählen.")
+                    return
+                }
                 try {
                     FileInputStream(file).use { input ->
-                        FileOutputStream(destination.fileDescriptor).use { output -> input.copyTo(output) }
+                        ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
+                            val buffer = ByteArray(8192)
+                            while (true) {
+                                if (cancellationSignal.isCanceled) {
+                                    callback.onWriteCancelled()
+                                    return
+                                }
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                            }
+                            output.flush()
+                        }
                     }
                     if (cancellationSignal.isCanceled) callback.onWriteCancelled()
                     else callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-                } catch (e: Exception) { callback.onWriteFailed(e.message) }
+                } catch (_: Exception) {
+                    if (cancellationSignal.isCanceled) callback.onWriteCancelled()
+                    else callback.onWriteFailed("Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
+                }
             }
         }, PrintAttributes.Builder().build())
     }
@@ -152,15 +265,31 @@ class MainActivity : ComponentActivity() {
     private fun cacheFile() = File(cacheDir, "trakuna-parcels-v2.txt")
 
     private fun loadBatch(): List<ParcelEntry> = try {
-        cacheFile().readLines().mapNotNull { line ->
-            val p = line.split('\t')
-            if (p.size == 3 && p[1].isNotBlank() && p[2] in providers)
-                ParcelEntry(p[0], p[1], p[2]) else null
+        AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.mapNotNull { line ->
+                val parts = line.split('\t', limit = 3)
+                if (parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120 && parts[2] in providers) {
+                    ParcelEntry(parts[0], parts[1], parts[2])
+                } else null
+            }.toList()
         }
-    } catch (_: Exception) { emptyList() }
+    } catch (_: Exception) {
+        emptyList()
+    }
 
+    @Synchronized
     private fun saveBatch(entries: List<ParcelEntry>) {
-        cacheFile().writeText(entries.joinToString("\n") { "${it.id}\t${it.code}\t${it.carrier}" })
+        val atomic = AtomicFile(cacheFile())
+        val output = atomic.startWrite()
+        try {
+            val content = entries.joinToString("\n") { "${it.id}\t${it.code}\t${it.carrier}" }
+            output.write(content.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+            atomic.finishWrite(output)
+        } catch (error: Exception) {
+            atomic.failWrite(output)
+            throw error
+        }
     }
 
     @Composable
@@ -174,23 +303,44 @@ class MainActivity : ComponentActivity() {
         val grouped = ParcelBatchRules.groupByPartner(batch)
 
         fun addParcel(raw: String) {
+            if (raw.length > 160 || raw.any { it.isISOControl() }) {
+                status = "Barcode ist ungültig oder zu lang."
+                return
+            }
             val normalized = ParcelCodeNormalizer.normalize(raw)
-            if (normalized.isBlank()) { status = "Kein gültiger Barcode-Inhalt."; return }
-            if (carrier !in providers) { status = "Bitte zuerst den richtigen Paketpartner auswählen."; return }
-            if (ParcelBatchRules.alreadyCollected(batch, normalized)) { status = "Dieses Paket ist bereits in der Sammelliste."; return }
-            batch = batch + ParcelEntry(UUID.randomUUID().toString(), normalized, carrier)
-            saveBatch(batch)
-            code = ""
-            confirmed = false
-            status = "Paket zur Sammelliste hinzugefügt."
+            if (normalized.isBlank() || normalized.length > 120) {
+                status = "Kein gültiger Barcode-Inhalt."
+                return
+            }
+            if (carrier !in providers) {
+                status = "Bitte zuerst den richtigen Paketpartner auswählen."
+                return
+            }
+            if (ParcelBatchRules.alreadyCollected(batch, normalized)) {
+                status = "Dieses Paket ist bereits in der Sammelliste."
+                return
+            }
+            val updated = batch + ParcelEntry(UUID.randomUUID().toString(), normalized, carrier)
+            try {
+                saveBatch(updated)
+                batch = updated
+                code = ""
+                carrier = ""
+                confirmed = false
+                status = "Paket hinzugefügt. Bitte den Partner für das nächste Paket erneut auswählen."
+            } catch (_: Exception) {
+                status = "Sammelliste konnte nicht sicher im App-Cache gespeichert werden. Bitte erneut versuchen."
+            }
         }
 
         fun partnerUrl(provider: String): String = when (provider) {
             "Österreichische Post" -> "https://plc.post.at/"
             "Hermes" -> "https://www.myhermes.at/geschaeftskunden/uebersicht/"
             "DPD" -> "https://business.dpd.at/"
-            "GLS" -> "https://gls-group.com/AT/de/password-reset"
-            "UPS" -> "https://www.campusship.ups.com/"
+            "GLS" -> "https://gls-group.eu/AT/de/home"
+            "UPS" -> "https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship"
+            "DHL" -> "https://www.dhl.com/at-de/home/anmelden.html"
+            "FedEx" -> "https://www.fedex.com/de-at/shipping-tools/online-shipping.html"
             else -> error("Unbekannter Paketpartner")
         }
 
