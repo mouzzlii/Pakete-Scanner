@@ -12,7 +12,7 @@ class PartnerPortalDirectoryTest {
         assertTrue(PartnerPortalDirectory.urlFor("GLS").contains("gls-group.eu/authenticate"))
         assertTrue(PartnerPortalDirectory.urlFor("UPS").contains("/business-solutions/"))
         assertEquals("https://www.dhl.com/at-de/home/login.html", PartnerPortalDirectory.urlFor("DHL"))
-        assertTrue(PartnerPortalDirectory.urlFor("FedEx").contains("/shipping-tools/gsm.html"))
+        assertTrue(PartnerPortalDirectory.urlFor("FedEx").contains("/shipping-tools/online-shipping.html"))
     }
 
     @Test(expected = IllegalArgumentException::class)
