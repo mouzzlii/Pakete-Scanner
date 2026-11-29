@@ -500,7 +500,7 @@ class MainActivity : ComponentActivity() {
                         Text(
                             "Mehrere Pakete scannen. Gemeinsam prüfen. Mit deiner Bestätigung übergeben.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White
+                            color = Gold
                         )
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -553,7 +553,7 @@ class MainActivity : ComponentActivity() {
                                 RoundedCornerShape(12.dp)
                             ),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Gold)
                     ) {
                         Text("NÄCHSTES PAKET SCANNEN", fontWeight = FontWeight.Bold)
                     }
