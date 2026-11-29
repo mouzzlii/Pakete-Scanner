@@ -111,3 +111,76 @@ Diese Angaben sind Recherchebefunde, keine Bestätigung eines Zugangs zum konkre
 2. GLS: Partner-App und Drucker-Workflow mit einem realen Partnergerät verifizieren.
 3. Post und Hermes: offizielle Partnerprogramme und unterstützte Schnittstellen beim jeweiligen Geschäftskunden-/Partnerkontakt erfragen.
 4. Erst danach Android-App-Wechsel, Deep Links, Share-/Print-Intents oder API-Verbindungen umsetzen. Bis dahin nur sichere, klare manuelle Übergabe.
+
+
+## Aktualisierte Anbieterprüfung Österreich (29.11.2026)
+
+### DPD Pickup – Partner-App Doorman (verifiziert)
+
+Offizielle Google-Play-Beschreibung von DPD Austria, zuletzt aktualisiert am 15.09.2026:
+https://play.google.com/store/apps/details?id=at.itpro.doorman
+
+Die Partner-App „Doorman“ ist ausdrücklich für DPD Pickup Paketshop Partner. Beschriebene Funktionen:
+- Empfängerabholung: Paket aus Bestand nehmen, Ausweis erfassen und Unterschrift einholen.
+- Kundenversand: Versandlabel und Quittung über die App erzeugen; Barverkauf, Webpaket und Retoure abbilden.
+- Fahrerabholung: Fahrer scannt die zum Versand abgegebenen Pakete; Bestand wird ausgebucht und Fahrer quittiert am Smartphone.
+- Berichte: Bestand, Druckaufträge, Inventur, Umsatz und Leistung.
+
+**Bewertung:** DPD hat öffentlich die klarste belegte End-to-End-Shop-App. TRAKUNA soll Doorman als offizielle DPD-Abwicklungsinstanz behandeln. Keine parallele DPD-Bestandsverwaltung und keine eigenen DPD-Labels erzeugen.
+
+### GLS PaketShop – offizielle Partner-App (verifiziert)
+
+Offizielle GLS-Partnerinformationen:
+https://gls-group.com/AT/de/faq/paketshop-partner/
+https://gls-group.com/AT/de/uber-us/unsere-partner/unsere-paketshop-partner/
+
+GLS bestätigt eine eigens entwickelte PaketShop-App sowie Smartphone und Bluetooth-Drucker für Partner. Öffentlich beschriebene Partneraufgaben: Kundenpakete annehmen, Empfängerpakete gegen Ausweis ausgeben, Retouren annehmen. Die GLS-Schulungsmappe 07/2025 beschreibt zusätzlich:
+- Paketübernahme vom Fahrer: Scan in Übernahmeliste, Abschluss und Shop-ID-Vorlage.
+- Paketübergabe an Fahrer: separate „ZUM FAHRER“-Funktion und Scan der Sendungen.
+- Die GLS-App führt Lager-/Übergabelisten und der Fahrerprozess wird abgeschlossen.
+
+Quelle Schulungsmappe:
+https://gls-group.com/AT/media/downloads/2025_1/GLS-Schulungsmappe-Normal-A5_AT_07-2025.pdf
+
+**Bewertung:** GLS-Partner-App ist die verbindliche Shop-Instanz für Annahme, Ausgabe, Retouren sowie Fahrerübernahme/-übergabe. Die Endkunden-App oder GLS-ONE ist dafür kein Ersatz. Öffentliche Unterlagen bestätigen die Partner-App, aber nicht deren öffentlich verfügbare Installations-URL oder eine externe API.
+
+### Hermes PaketShop – Aufgaben bestätigt, Partner-App/Schnittstelle offen
+
+Offizielle Hermes-Partnerseite:
+https://www.hermesworld.com/at/ueber-uns/hermes-gruppe/hermes-logistik-oesterreich/paketshop-partner/
+
+Hermes Österreich beschreibt Partneraufgaben:
+- Annahme privater Pakete und Kassieren des Beförderungsentgelts.
+- Annahme kostenfreier Versandhaus-Retouren.
+- Ausgabe angelieferter Pakete nach gültigem Ausweis.
+
+**Nicht öffentlich verifiziert:** Name/Android-Verfügbarkeit einer aktuellen österreichischen Partner-App, konkreter Shop2Shop-QR-Einlöseworkflow, Etikettendruckintegration, digitale Fahrerübergabe oder externe Schnittstelle. Die Hermes-Endkunden-App ist ausdrücklich nicht als Partner-App anzunehmen.
+
+**Bewertung:** Bis Hermes die Partner-Software und den konkreten Ablauf bestätigt, nur den offiziellen Hermes-Partnerprozess verwenden. TRAKUNA darf den Hermes-Prozess nicht durch einen Endkunden-Login oder eine erfundene URL ersetzen.
+
+### Österreichische Post – Postpartner-EDV, konkrete Software nicht öffentlich spezifiziert
+
+Offizielle Postpartner-Seite:
+https://www.post.at/i/c/post-partner
+
+Die Post bestätigt ein umfassendes Postpartner-Leistungsangebot, darunter Annahme und Abgabe von Briefen und Paketen inklusive Zusatzleistungen sowie EMS und weitere Filialservices. Ein Postpartner berichtet, dass die Post die EDV-Ausstattung für Dienstleistungen bereitstellt.
+
+**Nicht öffentlich verifiziert:** Produktname/Android-App, externe Schnittstelle, Deep Links oder Druck-API für die Postpartner-EDV. Die Endkunden-Post-App und die Online-Paketmarke sind keine nachgewiesenen Ersatzsysteme für die Postpartner-Abwicklung.
+
+**Bewertung:** Verbindliche Postpartner-EDV und die von der Post bereitgestellte Ausstattung nutzen. Paketmarke für Geschäftskund*innen ist ein separater offizieller Online-Prozess, aber keine nachgewiesene Partner-Terminalintegration.
+
+## Konsequenz für die TRAKUNA-Architektur
+
+TRAKUNA bekommt keinen eigenen, lieferantenübergreifenden „Buchen/Annehmen/Zustellen“-Ersatzprozess. Stattdessen:
+
+1. **Startzentrale:** ein sauberer Anbieter- und Arbeitsbereichswechsel in die offizielle Partner-/Fahrer-App.
+2. **DPD:** Doorman für Pickup-Shop-Bestand, Kundenversand, Quittung, Empfängerabholung und Fahrerabholung.
+3. **GLS:** GLS PaketShop-App für Shopannahme/-ausgabe/Retouren und die dokumentierten Fahrerübergaben.
+4. **Hermes:** Partnerprozess nach Hermes-Vorgabe; App und Schnittstellen vorerst ungeklärt.
+5. **Post:** Postpartner-EDV nach Vorgabe der Post; konkrete technische Schnittstelle vorerst ungeklärt.
+6. **Etikettendruck:** nur durch die offizielle Partner-App bzw. eine nachweislich freigegebene Druckübergabe. Ein einziger physischer Drucker für mehrere Anbieter ist nur dann möglich, wenn jede offizielle App denselben Drucker unterstützt oder eine vom Anbieter freigegebene gemeinsame Drucklösung existiert.
+7. **Keine Scheinintegration:** Ein App-Start ist nur App-Start. Er bedeutet weder automatische Datenübergabe noch bestätigte Annahme, Buchung oder Zustellung.
+
+## Konkrete nächste technische Aufgabe
+
+Die offizielle DPD-App „Doorman“ und die GLS-PaketShop-App sind als externe, eigenständige Betriebsprogramme in der TRAKUNA-Startzentrale zu berücksichtigen. Vor einer Umsetzung sind die Android-Paketnamen/Installationswege auf Partnergeräten und erlaubte Start-/Rückkehrmöglichkeiten zu prüfen. Für Hermes und Post ist zunächst nur ein klar gekennzeichneter offizieller Prozess-Einstieg zulässig, bis der Partnerzugang belegt ist.
