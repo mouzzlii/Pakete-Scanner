@@ -7,7 +7,7 @@
     </item>
     <item android:width="72dp" android:height="72dp" android:gravity="center">
         <bitmap
-            android:src="@drawable/w_signature"
+            android:src="@drawable/w_signature_gold_forest"
             android:gravity="center"
             android:filter="true" />
     </item>
