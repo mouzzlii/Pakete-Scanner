@@ -19,8 +19,10 @@ Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Ber
 | DPD | https://business.dpd.at/ |
 | GLS | https://gls-group.com/AT/de/password-reset |
 | UPS | https://www.campusship.ups.com/ |
+| DHL | https://www.dhl.com/at-de/home/anmelden.html |
+| FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
-Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt. Nummernformate sind nicht zuverlässig genug, um die Partnerzugehörigkeit ohne Bestätigung festzulegen.
+Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt und kann in der Sammelliste korrigiert werden. Nummernformate sind nicht zuverlässig genug, um die Partnerzugehörigkeit ohne Bestätigung festzulegen. DHL und FedEx sind als zusätzliche Geschäftskunden-Einstiege enthalten; ihre Zuordnung erfolgt ebenfalls manuell.
 
 ## Etikettendruck
 Partnerprogramme können PDF-/Bildetiketten über Android Teilen/Öffnen an TRAKUNA übergeben. TRAKUNA übernimmt die Datei und reicht sie über Android Print Framework an den gewählten Druckdienst weiter. WLAN/Bluetooth hängt vom installierten Android-Druckdienst/Treiber und Druckermodell ab; universelle Kompatibilität mit jedem Drucker wird nicht zugesichert.
