@@ -43,29 +43,30 @@ Abnahmekriterien:
 - Native Zebra-SDK- oder herstellerspezifische Integration ohne konkreten, freigegebenen Modell-/Protokollnachweis.
 - Behauptung einer universellen Kompatibilität ohne reale Modelltests.
 
-## Teststatus (Stand 27.11.2026)
+## Teststatus (Stand 28.11.2026)
 
-- **CI-Build, Commit `b6b39282e163cfe71372817ef6465847ca2fcae2`:** GitHub Actions-Lauf [#46006540110](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46006540110) vollständig erfolgreich. Unit-Tests, Android Lint, Debug-APK-Build und Artefakt-Upload wurden erfolgreich abgeschlossen.
-- **Unit-Tests:** 11 Tests im aktuellen Lauf erfolgreich. Zusätzlich wurden die reinen Kotlin-Komponenten lokal kompiliert und ein separater 10-Fälle-Smoke-Test erfolgreich ausgeführt; das sind keine Android-Geräte- oder Hardwaretests.
-- **APK-Artefakt:** `TRAKUNA-2.0-Android`, GitHub-Artefakt-ID `15201352884`, ca. 9,25 MB; laut GitHub bis 25.02.2027 verfügbar. Der Download ist über den Workflow-Lauf erreichbar.
-- **Im Android-Testbuild enthalten:** manuelle WLAN/LAN-Host-/Port-Prüfung per TCP mit Zeitlimit; die Anzeige weist ausdrücklich darauf hin, dass Erreichbarkeit keine Drucker- oder IPP-Kompatibilität bestätigt.
-- **Im Android-Testbuild enthalten:** Anzeige bereits gekoppelter Bluetooth-Geräte und ausdrücklicher Verbindungstest über Bluetooth Classic SPP/RFCOMM mit Standard-SPP-UUID; es werden keine Druckdaten gesendet.
-- **Build:** Den aktuellen Build-Status und das zugehörige Artefakt zeigt der [GitHub-Actions-Workflow](https://github.com/mouzzlii/Pakete-Scanner/actions/workflows/trakuna-2.0.yml). Ein erfolgreicher CI-Lauf bestätigt Kompilierung und Artefakterstellung, nicht die reale Gerätefunktion.
-- **Noch nicht implementiert:** IPP/IPPS-Aushandlung und Geräteattribute, mDNS/DNS-SD-Suche, LPR, RAW-TCP-Geräteprofile, BLE/GATT sowie Druckformatadapter.
-- **Hardwaretests:** nicht durchgeführt. Der erfolgreiche CI-Build bestätigt nur die Kompilierung und Artefakterstellung, nicht die Funktion mit einem realen Druckermodell.
+- **Letzter vollständig erfolgreicher App-Build:** Commit `482bb82f88a4a660eba5b15c81593e13c2b90e9a`, GitHub Actions-Lauf [#46171975057](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46171975057). Unit-Tests, Android Lint, `assembleDebug` und Artefakt-Upload waren erfolgreich.
+- **APK-Artefakt:** `TRAKUNA-2.0-Android`, Artefakt-ID `15274775269`; GitHub-Artefakt ist verfügbar.
+- **Im Android-Testbuild enthalten:** manuelle WLAN/LAN-TCP-Erreichbarkeitsprüfung mit Zeitlimit und Schutz vor öffentlichen Zieladressen; vom Nutzer gestartete DNS-SD/mDNS-Suche für `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp` und `_pdl-datastream._tcp`; Anzeige gekoppelter Bluetooth-Geräte und ausdrücklicher Bluetooth-Classic-SPP-Verbindungsversuch.
+- **IPP-Protokollkomponente:** Get-Printer-Attributes-Anfrage-Encoder, Parser für typisierte Antworten und ein lokaler IPP/IPPS-Probe sind implementiert und durch Unit-Tests abgedeckt. Der Probe stellt eine echte, vom Nutzer gestartete lokale Netzwerk-Anfrage, prüft HTTP-/IPP-Status und liest Geräteattribute; es wurde noch kein realer Drucker als Hardwareziel dokumentiert.
+- **PDF-Druckübergabe:** Ein vom Nutzer ausgewähltes vorhandenes PDF (max. 20 MB, Prüfung der PDF-Signatur) wird unverändert an das Android Print Framework übergeben. Die Übergabe schreibt in Blöcken und prüft Abbruchsignale. Teilseiten-Auswahl wird derzeit ausdrücklich abgelehnt, statt versehentlich das vollständige PDF zu drucken; „Alle Seiten“ ist erforderlich. Android-Druckdienst übernimmt Druckerauswahl und Protokoll.
+- **Build-Grenze:** CI bestätigt Kompilierung, Unit-Tests, statische Android-Lint-Prüfung und APK-Erstellung. Es bestätigt keine reale Kamera-, Browser-, Netzwerk-, WLAN-Multicast-, Bluetooth- oder Druckerhardware-Funktion.
+- **Noch nicht implementiert:** direkte IPP-Print-Job-, RAW-TCP-, LPR- und Bluetooth-Druckaufträge, BLE/GATT und eigene Druckformatadapter. TRAKUNA sendet über diese gehaltenen Verbindungen keine Druckdaten.
+- **Hardwaretests:** keine aktuellen physischen Druckertests dokumentiert.
 
 
 ## Zusätzliche Grenzen der aktuellen App
 
-- Die Schaltfläche heißt **„ANBIETER ERKENNEN & PORTAL ÖFFNEN“**. Bei einem erkannten Muster wird nur das offizielle Portal im externen Browser geöffnet; der Barcode wird nicht automatisch in das Portal eingefügt oder an einen TRAKUNA-Server übertragen.
-- Ein externer HID-/Tastatur-Scanner gibt Zeichen in das Eingabefeld ein. Die App erkennt bzw. öffnet den Anbieter erst nach ausdrücklichem Antippen der Schaltfläche.
-- Der 13-stellige `872…`-Beispielcode wird wegen der möglichen EAN-13-Mehrdeutigkeit nicht automatisch GLS zugeordnet; GLS muss in diesem Fall manuell gewählt werden.
+- Der Scan-/Tracking-Schritt wird über **„ANBIETER ERKENNEN & SENDUNG VERFOLGEN“** ausdrücklich ausgelöst. Bei erfolgreicher Erkennung öffnet die App die konfigurierte Business-Trackingseite. Für manuelle Auswahl stehen **„SENDUNGSNUMMER AN AUSGEWÄHLTEN ANBIETER ÜBERGEBEN“** und **„GESCHÄFTSKUNDEN-EINSTIEG ÖFFNEN“** zur Verfügung.
+- Beim Sendungsnummern-Übergabeschritt wird die normalisierte Nummer vor dem Browseraufruf in die Android-Zwischenablage kopiert. Für keinen Anbieter wird ein nicht verifizierter Trackingpfad verwendet. Insbesondere bleibt Hermes auf dem Geschäftskundenportal; die öffentliche Hermes-Sendungsverfolgung ist keine B2B-Ansicht. Falls das Portal die Nummer nicht selbst übernimmt, muss sie dort nach der Anmeldung manuell eingefügt werden.
+- Ein externer HID-/Tastatur-Scanner gibt Zeichen in das Eingabefeld ein. Der nächste Schritt wird ausdrücklich durch Antippen ausgelöst.
+- GLS-Kandidat: acht alphanumerische Zeichen mit mindestens einem Buchstaben und einer Ziffer (z. B. `P3L11002`). Das ist eine Heuristik und keine definitive Zuordnung; 13-stellige `872…`-EAN-13-Mehrdeutigkeiten werden nicht als GLS-Regel verwendet.
 - Ein erfolgreicher Build ist kein Laufzeit-, Kamera-, Browser-, Netzwerk- oder Bluetooth-Hardwaretest.
 
 Die Matrix bleibt die Abnahmegrundlage für die weiteren Integrationsstufen.
 
 
-### UI- und Thread-Sicherheit (27.11.2026)
+### UI- und Thread-Sicherheit (28.11.2026)
 
 - Drucker-Verbindungsoberfläche in `PrinterConnectionSection.kt` ausgelagert; die Activity übergibt Status und Aktionen über Callbacks.
 - Bluetooth-SPP-Verbindungsversuche laufen in einem dedizierten Hintergrund-Thread innerhalb einer abbrechbaren Coroutine. Bei Abbruch wird der Socket geschlossen; es werden keine Nutzdaten oder Druckdaten gesendet.
@@ -73,7 +74,7 @@ Die Matrix bleibt die Abnahmegrundlage für die weiteren Integrationsstufen.
 - Diese Codeänderungen sind erst nach erfolgreichem CI-Lauf als Build-validiert zu betrachten; ein realer Bluetooth-Druckertest bleibt erforderlich.
 
 
-### Sicherheitsnachbesserung (27.11.2026)
+### Sicherheitsnachbesserung (28.11.2026)
 
 - Der manuelle Drucker-TCP-Test blockiert öffentliche Zieladressen und Hostnamen, deren DNS-Antworten nicht ausschließlich lokal/privat sind.
 - Die nach Prüfung aufgelöste IP-Adresse wird direkt verbunden, um eine erneute DNS-Auflösung zwischen Prüfung und Verbindung zu vermeiden.

@@ -18,7 +18,7 @@ Priorität:
 3. **DNS-SD/mDNS** zur optionalen lokalen Erkennung kompatibler Druckdienste.
 4. **RAW TCP (z. B. Port 9100) und LPR/LPD** nur als optionale, explizit konfigurierte Legacy-Adapter. Keine automatische Übertragung unbekannter Daten.
 
-IP-Adresse/Hostname kann manuell eingetragen werden. Der erste TCP-Verbindungstest erlaubt ausschließlich lokale/private Zieladressen; öffentliche Ziele und Hostnamen mit öffentlichen DNS-Antworten werden blockiert. Die geprüfte aufgelöste IP-Adresse wird direkt verbunden, um eine zweite DNS-Auflösung zu vermeiden. Lokale Netzwerkerkennung erfolgt ausschließlich nach einer Nutzeraktion. Netzwerkverbindung und tatsächliche Druckerbereitschaft sind getrennte Zustände.
+IP-Adresse/Hostname kann manuell eingetragen werden. Der TCP-Verbindungstest erlaubt ausschließlich lokale/private Zieladressen; öffentliche Ziele und Hostnamen mit öffentlichen DNS-Antworten werden blockiert. Die geprüfte aufgelöste IP-Adresse wird direkt verbunden, um eine zweite DNS-Auflösung zu vermeiden. Zusätzlich ist eine vom Nutzer gestartete DNS-SD/mDNS-Suche für `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp` und `_pdl-datastream._tcp` implementiert. Sie läuft zeitlich begrenzt und ist keine Portsuche. Netzwerkverbindung und tatsächliche Druckerbereitschaft sind getrennte Zustände.
 
 ### 2. Bluetooth
 
@@ -63,7 +63,7 @@ Statusmodell:
 
 - Bluetooth ab Android 12: `BLUETOOTH_SCAN` für Suche und `BLUETOOTH_CONNECT` für Kommunikation mit gekoppelten Geräten; nur die tatsächlich benötigten Berechtigungen anfordern. `BLUETOOTH_ADVERTISE` ist für diese App nicht vorgesehen.
 - Ältere Android-Versionen benötigen die jeweils passenden Legacy-Berechtigungen; die Implementierung muss SDK-abhängig sein.
-- WLAN/LAN-Zugriff benötigt passende Netzwerkberechtigungen. Ab Android 17 / Target SDK 37 ist zusätzlich `ACCESS_LOCAL_NETWORK` als Laufzeitberechtigung relevant. Die aktuelle Test-App besitzt die INTERNET-Berechtigung ausschließlich für den vom Nutzer gestarteten TCP-Erreichbarkeitstest eines manuell eingegebenen Endpunkts; sie führt keine automatische Netzwerkerkennung oder Portsuche durch.
+- WLAN/LAN-Zugriff benötigt passende Netzwerkberechtigungen. Ab Android 17 / Target SDK 37 ist zusätzlich `ACCESS_LOCAL_NETWORK` als Laufzeitberechtigung relevant. Die aktuelle Test-App nutzt Netzwerkzugriff für den ausdrücklich gestarteten TCP-Verbindungstest und die ausdrücklich gestartete DNS-SD/mDNS-Druckerdienstsuche. Sie führt keinen breitflächigen Portscan aus.
 - Keine Hintergrundsuche und kein breitflächiger Portscan.
 - Keine Speicherung von WLAN-Schlüsseln, Druckerpasswörtern oder Zugangsdaten im Klartext.
 - Verbindungen werden sichtbar und auf Nutzerwunsch hergestellt; keine automatischen Druckaufträge beim Verbinden.
@@ -71,14 +71,14 @@ Statusmodell:
 ## Stufenplan
 
 1. **Spezifikation und Kompatibilitätsmatrix** – abgeschlossen mit diesem Dokument und dem Testplan.
-2. **Geräteverwaltung ohne Druckaufträge** – erste begrenzte Testimplementierung vorhanden: manuelle TCP-Erreichbarkeitsprüfung und Anzeige gekoppelter Bluetooth-Geräte mit SPP-Verbindungsversuch. Vollständige Geräteprofile, IPP-Status und Hardwarevalidierung stehen noch aus.
-3. **WLAN-Standardadapter** – IPP/IPPS und unterstützte Discovery.
+2. **Geräteverwaltung ohne Druckaufträge** – implementiert sind manuelle TCP-Erreichbarkeitsprüfung, zeitlich begrenzte DNS-SD/mDNS-Erkennung der vier oben genannten Diensttypen, Übernahme gefundener Endpunkte und Anzeige gekoppelter Bluetooth-Geräte mit SPP-Verbindungsversuch. Vollständige Geräteprofile, Live-IPP-Status und Hardwarevalidierung stehen noch aus.
+3. **WLAN-Standardadapter** – ein lokaler IPP/IPPS-Get-Printer-Attributes-Probe ist implementiert und fragt Druckername, Modell, Gerätestatus, Annahme von Druckaufträgen, unterstützte Dokumentformate und Medien ab. Der Probe sendet keine Druckaufträge. Die gerätespezifische Kompatibilitätsprüfung und echte Hardwarevalidierung stehen aus.
 4. **Bluetooth-Adapter** – zuerst SPP für nachweislich kompatible Geräte; BLE pro dokumentiertem Gerätemodell.
 5. **Formatadapter** – erst nach Gerätefähigkeitsprüfung.
-6. **Druckfunktion** – separates Freigabe-/Abnahmetor; nicht Teil der aktuellen Teststufe.
+6. **Druckfunktion** – direkte RAW-/IPP-/Bluetooth-Druckaufträge und Etikettenerzeugung bleiben ein separates Freigabe-/Abnahmetor. Als begrenzter Zwischenschritt ist inzwischen das vom Nutzer ausgewählte, bereits vorhandene PDF-Versandlabel an das Android Print Framework angebunden. Android übernimmt Druckerauswahl und Protokoll; TRAKUNA sendet keine eigenen Druckdaten an die gehaltenen RAW-/SPP-Verbindungen.
 
 ## Projektgrenze und aktueller Status
 
-Die vorhandene TRAKUNA-Test-App enthält bereits begrenzte Verbindungstests: manuelle TCP-Erreichbarkeitsprüfung eines eingegebenen WLAN-/LAN-Endpunkts sowie Anzeige gekoppelter Bluetooth-Geräte und einen ausdrücklichen Bluetooth-Classic-SPP-Verbindungsversuch. Diese Tests senden keine Druckdaten und liefern keine IPP-Geräteattribute. Sie beweisen weder Druckerkompatibilität noch Druckbereitschaft. IPP/IPPS, mDNS/DNS-SD, LPR, RAW-TCP-Geräteprofile, BLE/GATT und Druckformatadapter sind noch nicht implementiert. Hardwaretests stehen aus.
+Die vorhandene TRAKUNA-Test-App enthält folgende begrenzte Funktionen: manuelle TCP-Erreichbarkeitsprüfung eines WLAN-/LAN-Endpunkts; vom Nutzer gestartete DNS-SD/mDNS-Suche nach `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp` und `_pdl-datastream._tcp`; Anzeige und Übernahme gefundener Dienstinformationen; Anzeige bereits gekoppelter Bluetooth-Geräte und ausdrücklicher Bluetooth-Classic-SPP-Verbindungsversuch. Zusätzlich führt ein lokaler IPP/IPPS-Probe eine Get-Printer-Attributes-Anfrage aus und liest Druckername, Modell, Status, Annahme von Druckaufträgen, unterstützte Dokumentformate und Medien aus. Es werden keine Druckdaten gesendet. Diese Funktionen beweisen weder universelle Druckerkompatibilität noch Druckbereitschaft. LPR, BLE/GATT, Druckformatadapter, tatsächliche Druckaufträge und Hardwaretests stehen aus.
 
-Die laufende Teststufe bleibt Scanner und Weiterleitung zu externen Anbieterportalen. Es werden keine echten Paketetiketten erstellt oder gedruckt und keine Paketvorgänge ausgelöst. Die erste spätere Drucker-Ausbaustufe darf ausschließlich Geräteverwaltung und Verbindungstests enthalten, bis die Druckfunktion separat freigegeben wird.
+Die laufende Teststufe bleibt Scanner und Weiterleitung zu externen Anbieterportalen. TRAKUNA erstellt keine eigenen Versandetiketten und löst keine Paketvorgänge aus. Ein bereits vom Nutzer ausgewähltes PDF-Etikett kann über das Android Print Framework an einen dort eingerichteten Druckdienst übergeben werden; Druckerauswahl, Druckvorschau, Skalierung und tatsächlicher Druck liegen beim Android-Druckdienst. Direkte Druckaufträge aus TRAKUNA über RAW-TCP, IPP oder Bluetooth sind weiterhin nicht implementiert.
