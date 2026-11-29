@@ -60,10 +60,10 @@ class CarrierCodeMatcherTest {
         assertEquals("Hermes", CarrierCodeMatcher.suggest("H1234567890123456789"))
     }
 
-    @Test fun keepsObservedHermesAndPostOverlappingTwentyTwoDigitCodeUnassigned() {
+    @Test fun prioritizesObservedHermesTwentyTwoDigitBusinessLabelFamily() {
         val sample = "1041606105947440140304"
-        assertEquals(setOf("Hermes", "Österreichische Post"), CarrierCodeMatcher.candidates(sample))
-        assertNull(CarrierCodeMatcher.suggest(sample))
+        assertEquals(setOf("Hermes"), CarrierCodeMatcher.candidates(sample))
+        assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
     }
 
     @Test fun recognizesAustrianPostIdentCodeWhenChecksumIsValid() {
