@@ -1,0 +1,32 @@
+package at.trakuna.app
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ParcelCodeNormalizerTest {
+    @Test fun trimsWhitespaceAndSeparators() {
+        assertEquals("1Z9999999999999999", ParcelCodeNormalizer.normalize("1z 9999-9999 9999-9999"))
+    }
+
+    @Test fun removesScannerSymbologyPrefix() {
+        assertEquals("ABC123", ParcelCodeNormalizer.normalize("]C1ABC123"))
+    }
+
+    @Test fun duplicateIsDetectedAcrossTheWholeBatch() {
+        val entries = listOf(ParcelEntry("1", "ABC123", "GLS"))
+        assertTrue(ParcelBatchRules.alreadyCollected(entries, "ABC123"))
+        assertFalse(ParcelBatchRules.alreadyCollected(entries, "XYZ789"))
+    }
+
+    @Test fun parcelsAreGroupedBySelectedPartner() {
+        val entries = listOf(
+            ParcelEntry("1", "A1", "GLS"),
+            ParcelEntry("2", "B2", "Hermes"),
+            ParcelEntry("3", "C3", "GLS")
+        )
+        val grouped = ParcelBatchRules.groupByPartner(entries)
+        assertEquals(listOf("A1", "C3"), grouped["GLS"]?.map { it.code })
+        assertEquals(listOf("B2"), grouped["Hermes"]?.map { it.code })
+    }
+}
