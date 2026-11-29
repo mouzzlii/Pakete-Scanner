@@ -9,12 +9,12 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
-    @Test fun recognizesAlphabeticEightCharacterGlsTrackId() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
+    @Test fun doesNotAutoAssignAlphabeticOnlyEightCharacterCodeToGls() {
+        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
     }
 
-    @Test fun recognizesNumericEightCharacterGlsTrackId() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
+    @Test fun doesNotAutoAssignNumericOnlyEightCharacterCodeToGls() {
+        assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
     @Test fun extractsGlsTrackIdFromQrUrlPayload() {
@@ -45,17 +45,17 @@ class CarrierCodeMatcherTest {
         assertNull(result)
     }
 
-    @Test fun recognizesElevenDigitGlsParcelNumber() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("12345678901"))
+    @Test fun doesNotAutoAssignElevenDigitNumericCodeToGls() {
+        assertNull(CarrierCodeMatcher.suggest("12345678901"))
     }
 
-    @Test fun doesNotAutoAssignTwelveDigitsBecauseFedExAndGlsOverlap() {
-        assertEquals(setOf("GLS", "FedEx"), CarrierCodeMatcher.candidates("123456789012"))
-        assertNull(CarrierCodeMatcher.suggest("123456789012"))
+    @Test fun doesNotAutoAssignTwelveDigitNumericCodeToGls() {
+        assertEquals(setOf("FedEx"), CarrierCodeMatcher.candidates("123456789012"))
+        assertEquals("FedEx", CarrierCodeMatcher.suggest("123456789012"))
     }
 
-    @Test fun keepsObservedSevenDigitGlsFormatAsProvisional() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("8123456"))
+    @Test fun doesNotAutoAssignSevenDigitNumericCodeToGls() {
+        assertNull(CarrierCodeMatcher.suggest("8123456"))
     }
 
     @Test fun rejectsPreviouslyMisroutedThirteenDigitCodeAsGls() {
