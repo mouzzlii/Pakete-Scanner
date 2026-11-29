@@ -11,7 +11,11 @@ data class CarrierPayloadMatch(val carrier: String, val code: String)
 
 object CarrierCodeMatcher {
     fun candidates(raw: String): Set<String> {
-        val code = ParcelCodeNormalizer.normalize(raw)
+        // Scanner libraries may prepend AIM symbology identifiers (e.g. ]Q3 for QR).
+        // Strip the identifier before normalization so the same shipment format
+        // is recognized whether the scanner returns the raw value or AIM prefix.
+        val withoutSymbology = raw.trim().removePrefix("]Q3")
+        val code = ParcelCodeNormalizer.normalize(withoutSymbology)
         if (code.isBlank()) return emptySet()
 
         val matches = linkedSetOf<String>()
