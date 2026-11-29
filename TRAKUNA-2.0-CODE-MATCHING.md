@@ -21,7 +21,7 @@
 | Österreichische Post | https://plc.post.at/ |
 | Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
 | DPD | https://business.dpd.at/ |
-| GLS | https://gls-group.eu/AT/de/home |
+| GLS | https://gls-group.com/authenticate?allowed_locales=de-AT&locale=de-AT (YourGLS Login) |
 | UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
 | DHL | https://www.dhl.com/at-de/home/anmelden.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
