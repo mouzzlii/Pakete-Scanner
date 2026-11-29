@@ -79,6 +79,12 @@ class CarrierCodeMatcherTest {
         assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
     }
 
+    @Test fun recognizesObservedAustrianHermesTwentyTwoDigitTrackingNumber() {
+        val sample = "1041616123737650294004"
+        assertEquals(setOf("Hermes"), CarrierCodeMatcher.candidates(sample))
+        assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
+    }
+
     @Test fun recognizesAustrianPostIdentCodeWhenChecksumIsValid() {
         assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345678901234567897"))
     }

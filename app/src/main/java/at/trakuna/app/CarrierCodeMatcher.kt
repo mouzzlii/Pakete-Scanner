@@ -55,7 +55,7 @@ object CarrierCodeMatcher {
         }
 
         // Observed Hermes business-label family from the user's test sample.
-        if (Regex("^104160[0-9]{16}$").matches(code)) matches += "Hermes"
+        if (Regex("^10416[0-9]{17}$").matches(code)) matches += "Hermes"
         // Hermes H-prefixed 19-digit family.
         if (Regex("^H[0-9]{19}$").matches(code)) matches += "Hermes"
 
@@ -112,7 +112,7 @@ object CarrierCodeMatcher {
     private fun isAustrianPostIdentCode(code: String): Boolean {
         // The 104160-prefixed 22-digit family is an observed Hermes business-label
         // format. Do not let its checksum-shaped value also trigger Austrian Post.
-        if (code.startsWith("104160")) return false
+        if (code.startsWith("10416")) return false
         if (code.length != 22 || !code.startsWith("10") || !code.all(Char::isDigit)) return false
 
         val payload = code.dropLast(1)
