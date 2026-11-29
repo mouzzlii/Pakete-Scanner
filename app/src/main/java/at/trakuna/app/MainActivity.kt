@@ -409,6 +409,18 @@ class MainActivity : ComponentActivity() {
                     OutlinedButton(onClick = { addParcel(code) }, enabled = code.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                     HorizontalDivider(color = Gold)
+                    Button(onClick = {
+                        if (incomingLabel != null) printLabel()
+                        else printMessage = "Bitte zuerst das PDF-/Bildetikett im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
+                    }, modifier = Modifier.fillMaxWidth()) { Text("ETIKETT DRUCKEN") }
+                    OutlinedButton(onClick = {
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA – Paketliste")
+                            putExtra(Intent.EXTRA_TEXT, batch.joinToString("\n") { it.carrier + " | " + it.code + " | " + it.id })
+                        }
+                        startActivity(Intent.createChooser(share, "Paketliste exportieren"))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Gold)
                         Spacer(Modifier.weight(1f))
