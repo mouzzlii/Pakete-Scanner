@@ -53,8 +53,8 @@ private val Gold = Color(0xFFD6A53A)
 private val ElectricBlue = Color(0xFF397EAE)
 private val Copper = Color(0xFFAD704B)
 private val SteelGray = Color(0xFF66727A)
-private val Night = SteelGray
-private val Panel = Forest.copy(alpha = 0.88f)
+private val Night = Forest
+private val Panel = Forest
 private val TextMain = Gold
 private val TextMuted = SteelGray
 private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
     private var incomingLabel by mutableStateOf<File?>(null)
     private var incomingLabelName by mutableStateOf("")
     private var printMessage by mutableStateOf("")
+    private var returnedLabel by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -169,7 +170,8 @@ class MainActivity : ComponentActivity() {
                 .putString("incoming-label-name", incomingLabelName)
                 .apply()
             auditEvent("ETIKETT_IMPORTIERT", detail = incomingLabelName)
-            printMessage = "Partneretikett übernommen. Vor dem Drucken Vorschau und Etikettengröße prüfen."
+            printMessage = "Etikett empfangen. Druckbereit – bitte Etikettenvorschau und Format prüfen."
+            returnedLabel = true
         } catch (_: Exception) {
             source?.delete()
             printMessage = "Etikett abgewiesen. Nur gültige PDF-/Bilddateien bis 20 MB und Bilder bis 8 MP werden angenommen."
@@ -217,8 +219,7 @@ class MainActivity : ComponentActivity() {
         auditEvent("DRUCKAUFTRAG_GESTARTET", detail = incomingLabelName)
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         manager.print("TRAKUNA – Partneretikett", object : PrintDocumentAdapter() {
-            override fun onLayout(
-                oldAttributes: PrintAttributes?,
+            override fun onLayout(                oldAttributes: PrintAttributes?,
                 newAttributes: PrintAttributes,
                 cancellationSignal: CancellationSignal,
                 callback: LayoutResultCallback,
@@ -399,6 +400,13 @@ class MainActivity : ComponentActivity() {
                 it.carrier.contains(searchQuery.trim(), ignoreCase = true)
         }
 
+        LaunchedEffect(returnedLabel) {
+            if (returnedLabel) {
+                activePage = "DRUCKEN"
+                returnedLabel = false
+            }
+        }
+
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             if (raw.length > 160 || raw.any { it.isISOControl() }) {
                 status = "Barcode ist ungültig oder zu lang."
@@ -437,8 +445,7 @@ class MainActivity : ComponentActivity() {
                 saveBatch(updated)
                 audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Neue Nummer: $normalized; neuer Partner: $editCarrier")
                 batch = updated
-                confirmed = false
-                selectedHandoffReady = false
+                confirmed = false                selectedHandoffReady = false
                 editVisible = false
                 status = "Sendungsnummer und Paketpartner wurden aktualisiert."
             } catch (_: Exception) {
@@ -488,10 +495,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(
                         Modifier.fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(listOf(Forest, Gold.copy(alpha = 0.78f), Copper, ElectricBlue, SteelGray)),
-                                RoundedCornerShape(16.dp)
-                            )
+                            .background(Forest, RoundedCornerShape(16.dp))
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -503,11 +507,18 @@ class MainActivity : ComponentActivity() {
                             color = Gold
                         )
                     }
+                    val pages = buildList {
+                        add("START")
+                        add("SENDUNGEN")
+                        if (selectedParcels.isNotEmpty() || selectedHandoffReady) add("PORTAL")
+                        if (incomingLabel != null) add("DRUCKEN")
+                        add("MEHR")
+                    }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("START", "SENDUNGEN", "PORTAL", "DRUCKEN", "MEHR").forEach { page ->
-                            val tint = when (page) { "START" -> Gold; "SENDUNGEN" -> ElectricBlue; "PORTAL" -> Copper; "DRUCKEN" -> Gold; else -> SteelGray }
+                        pages.forEach { page ->
+                            val tint = if (activePage == page) Gold else SteelGray
                             Surface(onClick = { activePage = page }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
-                                color = if (activePage == page) tint.copy(alpha = 0.28f) else Forest,
+                                color = if (activePage == page) Gold.copy(alpha = 0.14f) else Forest,
                                 border = androidx.compose.foundation.BorderStroke(if (activePage == page) 2.dp else 1.dp, tint)) {
                                 Text(when(page) { "SENDUNGEN" -> "LISTE"; "PORTAL" -> "PORTAL"; "DRUCKEN" -> "DRUCK"; else -> page },
                                     Modifier.padding(vertical = 12.dp), color = tint, fontWeight = FontWeight.Bold,
@@ -548,10 +559,7 @@ class MainActivity : ComponentActivity() {
                         } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                     }, enabled = true,
                         modifier = Modifier.fillMaxWidth()
-                            .background(
-                                Brush.horizontalGradient(listOf(Forest, Forest.copy(alpha = 0.72f), ElectricBlue)),
-                                RoundedCornerShape(12.dp)
-                            ),
+                            .background(Forest, RoundedCornerShape(12.dp)),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Gold)
                     ) {
@@ -606,16 +614,12 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.weight(1f))
                         Text("${batch.size} Pakete", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val allVisibleSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
-                        Button(onClick = {
-                            selectedIds = if (allVisibleSelected) selectedIds - batch.map { it.id }.toSet()
-                            else selectedIds + batch.map { it.id }
-                            selectedHandoffReady = false
-                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (allVisibleSelected) Copper else ElectricBlue, contentColor = Gold)) {
-                            Text(if (allVisibleSelected) "AUSWAHL AUFHEBEN" else "ALLE AUSWÄHLEN", fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(onClick = { selectedIds = emptySet(); selectedHandoffReady = false }, modifier = Modifier.weight(1f)) { Text("AUSWAHL LEEREN", color = Copper) }
+                    val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
+                    OutlinedButton(onClick = {
+                        selectedIds = if (allSelected) emptySet() else batch.map { it.id }.toSet()
+                        selectedHandoffReady = false
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (allSelected) "AUSWAHL AUFHEBEN" else "ALLE AUSWÄHLEN")
                     }
                     if (batch.isEmpty()) {
                         Text("Noch keine Pakete gescannt.", style = MaterialTheme.typography.bodySmall)
@@ -640,28 +644,12 @@ class MainActivity : ComponentActivity() {
                                             Text(item.code, fontWeight = FontWeight.SemiBold)
                                             Text(item.carrier, style = MaterialTheme.typography.bodySmall, color = Gold)
                                         }
-                                        Column {
-                                            TextButton(onClick = {
-                                                editId = item.id
-                                                editCode = item.code
-                                                editCarrier = item.carrier
-                                                editVisible = true
-                                            }) { Text("Bearbeiten") }
-                                            Box {
-                                            TextButton(onClick = { itemMenu = true }) { Text("Partner ändern") }
-                                            DropdownMenu(expanded = itemMenu, onDismissRequest = { itemMenu = false }) {
-                                                providers.forEach { option ->
-                                                    DropdownMenuItem(text = { Text(option) }, onClick = {
-                                                        val previous = batch.firstOrNull { it.id == item.id }
-                                                        batch = batch.map { if (it.id == item.id) it.copy(carrier = option) else it }
-                                                        saveBatch(batch)
-                                                        previous?.let { audit("PARTNER_GEÄNDERT", it.copy(carrier = option), "Neuer Partner: " + option) }
-                                                        confirmed = false; selectedHandoffReady = false; itemMenu = false
-                                                    })
-                                                }
-                                            }
-                                            }
-                                        }
+                                        TextButton(onClick = {
+                                            editId = item.id
+                                            editCode = item.code
+                                            editCarrier = item.carrier
+                                            editVisible = true
+                                        }) { Text("Bearbeiten") }
                                         TextButton(onClick = {
                                             batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
                                             batch = batch.filterNot { it.id == item.id }; saveBatch(batch); confirmed = false; selectedIds = selectedIds - item.id; selectedHandoffReady = false
@@ -672,44 +660,23 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     }
-                    if (activePage == "PORTAL") {
-                        Text("GESCHÄFTSKUNDEN-ÜBERGABE", color = Copper, fontWeight = FontWeight.Bold)
-                        Text("Nur bestätigte Sendungen werden je Paketpartner an das passende Businessportal übergeben.", color = Gold)
-                        if (selectedParcels.isNotEmpty()) {
-                            Text("${selectedParcels.size} Paket(e) ausgewählt", color = ElectricBlue, fontWeight = FontWeight.SemiBold)
-                            if (!selectedHandoffReady) {
-                                OutlinedButton(onClick = { selectedConfirmVisible = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("AUSWAHL PRÜFEN & ÜBERGABE BESTÄTIGEN")
-                                }
-                            }
-                            if (selectedHandoffReady) ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
-                                OutlinedButton(onClick = {
-                                    val numbers = parcels.joinToString("\n") { it.code }
-                                    parcels.forEach { audit("PARTNERÜBERGABE", it, "Mehrfachauswahl: Nummer kopiert; Businessportal geöffnet") }
-                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
-                                    try {
-                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
-                                        status = "${parcels.size} ausgewählte Nummer(n) für $partner kopiert."
-                                    } catch (_: Exception) {
-                                        status = "Nummern kopiert; Geschäftskundenseite für $partner konnte nicht geöffnet werden."
-                                    }
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("$partner · ${parcels.size} ausgewählte Pakete übergeben")
-                                }
-                            }
-                            TextButton(onClick = { selectedIds = emptySet(); selectedHandoffReady = false }) { Text("AUSWAHL AUFHEBEN") }
+                    if (selectedParcels.isNotEmpty() && activePage == "SENDUNGEN") {
+                        Button(onClick = { selectedConfirmVisible = true }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
+                            Text("AUFTRAG AUSFÜHREN · ${selectedParcels.size}", fontWeight = FontWeight.Bold)
                         }
-                        if (!confirmed) {
-                            Button(onClick = { confirmed = true; status = "Sammelliste bestätigt. Übergabe an Partner jetzt je Partnergruppe starten." },
-                                modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
-                                Text("LISTE PRÜFEN & ÜBERGABE BESTÄTIGEN")
+                    }
+                    if (activePage == "PORTAL") {
+                        Text("AUFTRAG ANBIETER ÜBERGEBEN", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("Sendungen sind nach Anbieter gruppiert. Öffne das passende Geschäftskundenportal; nach dem Etikettendownload kannst du es über Teilen an TRAKUNA zurückgeben.", color = TextMain)
+                        if (selectedParcels.isEmpty()) {
+                            Text("Keine Pakete ausgewählt.")
+                            OutlinedButton(onClick = { activePage = "SENDUNGEN" }, modifier = Modifier.fillMaxWidth()) {
+                                Text("ZURÜCK ZUR LISTE")
                             }
                         } else {
-                            Text("BESTÄTIGT – PARTNERÜBERGABE", fontWeight = FontWeight.Bold, color = Gold)
-                            Text("Öffne je Partner die passende Geschäftskundenseite. Die Nummern werden kopiert und müssen dort eingefügt werden.",
-                                style = MaterialTheme.typography.bodySmall)
-                            grouped.forEach { (partner, parcels) ->
+                            Text("${selectedParcels.size} Paket(e) · ${selectedParcels.map { it.carrier }.distinct().size} Anbieter", color = Gold)
+                            ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
                                     val numbers = parcels.joinToString("\n") { it.code }
                                     parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; Businessportal geöffnet") }
@@ -719,17 +686,13 @@ class MainActivity : ComponentActivity() {
                                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
                                         status = "${parcels.size} Nummer(n) für $partner kopiert. Geschäftskundenseite geöffnet – Nummern dort einfügen."
                                     } catch (_: Exception) {
-                                        status = "${parcels.size} Nummer(n) für $partner kopiert; Geschäftskundenseite konnte nicht geöffnet werden."
+                                        status = "${parcels.size} Nummer(n) kopiert; Geschäftskundenseite konnte nicht geöffnet werden."
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
                                 }
                             }
-                            OutlinedButton(onClick = {
-                                batch.forEach { audit("LISTE_GELEERT", it) }
-                                batch = emptyList(); saveBatch(batch); confirmed = false
-                                status = "Sammelliste geleert. Verlauf bleibt gespeichert."
-                            }, modifier = Modifier.fillMaxWidth()) { Text("ABGESCHLOSSENE LISTE LEEREN") }
+                            TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
                         }
                     }
                     if (activePage == "DRUCKEN") {
@@ -754,10 +717,14 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = {
                                     selectedConfirmVisible = false
                                     selectedHandoffReady = true
-                                }) { Text("BESTÄTIGEN") }
+                                    activePage = "PORTAL"
+                                }) { Text("BESTÄTIGEN & WEITER") }
                             },
                             dismissButton = {
-                                TextButton(onClick = { selectedConfirmVisible = false }) { Text("ABBRECHEN") }
+                                Row {
+                                    TextButton(onClick = { selectedConfirmVisible = false; activePage = "SENDUNGEN" }) { Text("BEARBEITEN") }
+                                    TextButton(onClick = { selectedConfirmVisible = false }) { Text("ABBRECHEN") }
+                                }
                             }
                         )
                     }
@@ -886,7 +853,7 @@ class MainActivity : ComponentActivity() {
                             },
                             dismissButton = {
                                 Row {
-                                    TextButton(onClick = { printSelectionConfirmVisible = false }) { Text("BEARBEITEN") }
+                                    TextButton(onClick = { printSelectionConfirmVisible = false; activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
                                     TextButton(onClick = { printSelectionConfirmVisible = false }) { Text("ABBRECHEN") }
                                 }
                             }
@@ -897,8 +864,7 @@ class MainActivity : ComponentActivity() {
                             onDismissRequest = { printConfirmVisible = false },
                             title = { Text("DRUCKAUFTRAG PRÜFEN") },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Soll dieses Etikett jetzt an den Android-Druckdienst übergeben werden?")
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Soll dieses Etikett jetzt an den Android-Druckdienst übergeben werden?")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
                                     Text("Drucker, Papierformat und weitere Druckoptionen kannst du im nächsten Android-Dialog kontrollieren.")
                                 }
