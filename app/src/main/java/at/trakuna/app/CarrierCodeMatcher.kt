@@ -39,7 +39,12 @@ object CarrierCodeMatcher {
             matches += "FedEx"
         }
 
-        // A bare 14-digit value overlaps DPD, Hermes and FedEx; do not guess.
+        // DPD's 14-character tracking field can be read on its own when
+        // its A4+N10 structure contains letters. Numeric-only 14-digit values
+        // overlap Hermes and FedEx and must remain unassigned.
+        if (Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(code) && code.any { it.isLetter() }) {
+            matches += "DPD"
+        }
         if (Regex("^[0-9]{14}$").matches(code)) {
             matches += "DPD"
             matches += "Hermes"
