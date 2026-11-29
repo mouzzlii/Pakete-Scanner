@@ -408,6 +408,22 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        fun openProviderPortal(partner: String, parcels: List<ParcelEntry>): Boolean {
+            if (parcels.isEmpty() || partner !in providers) return false
+            val numbers = parcels.joinToString("\n") { it.code }
+            parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; Businessportal geöffnet") }
+            return try {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
+                status = "${parcels.size} Nummer(n) für $partner kopiert. Geschäftskundenportal geöffnet – Nummer(n) dort einfügen."
+                true
+            } catch (_: Exception) {
+                status = "${parcels.size} Nummer(n) kopiert; Geschäftskundenportal für $partner konnte nicht geöffnet werden."
+                false
+            }
+        }
+
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             // QR/DataMatrix labels can contain structured routing data and GS1
             // separators. Allow bounded payloads instead of rejecting valid long
@@ -483,11 +499,12 @@ class MainActivity : ComponentActivity() {
                 saveBatch(updated)
                 audit("PAKET_HINZUGEFÜGT", newParcel, "$reviewSource bestätigt")
                 batch = updated
+                selectedIds = selectedIds + newParcel.id
                 code = ""
                 carrier = ""
                 confirmed = false
                 reviewVisible = false
-                status = "Paket hinzugefügt · $finalCarrier. Nächstes Paket scannen."
+                status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
             } catch (_: Exception) {
                 status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
             }
@@ -614,6 +631,13 @@ class MainActivity : ComponentActivity() {
                     }
                     OutlinedButton(onClick = { reviewParcel(code, carrier, "Manuelleingabe") }, enabled = code.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
+                    if (selectedParcels.isNotEmpty()) {
+                        Button(
+                            onClick = { selectedConfirmVisible = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
+                        ) { Text("PAKETE ÜBERGEBEN · ${selectedParcels.size}", fontWeight = FontWeight.Bold) }
+                    }
                     }
                     if (activePage == "DRUCKEN") {
                     Button(onClick = {
@@ -712,15 +736,12 @@ class MainActivity : ComponentActivity() {
                             Text("${selectedParcels.size} Paket(e) · ${selectedParcels.map { it.carrier }.distinct().size} Anbieter", color = Gold)
                             ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
-                                    val numbers = parcels.joinToString("\n") { it.code }
-                                    parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; Businessportal geöffnet") }
-                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
-                                    try {
-                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
-                                        status = "${parcels.size} Nummer(n) für $partner kopiert. Geschäftskundenseite geöffnet – Nummern dort einfügen."
-                                    } catch (_: Exception) {
-                                        status = "${parcels.size} Nummer(n) kopiert; Geschäftskundenseite konnte nicht geöffnet werden."
+                                    if (openProviderPortal(partner, parcels)) {
+                                        selectedIds = selectedIds - parcels.map { it.id }.toSet()
+                                        if (selectedIds.isEmpty()) {
+                                            selectedHandoffReady = false
+                                            activePage = "SENDUNGEN"
+                                        }
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
@@ -750,8 +771,21 @@ class MainActivity : ComponentActivity() {
                             confirmButton = {
                                 TextButton(onClick = {
                                     selectedConfirmVisible = false
-                                    selectedHandoffReady = true
-                                    activePage = "PORTAL"
+                                    val grouped = ParcelBatchRules.groupByPartner(selectedParcels)
+                                    if (grouped.size == 1) {
+                                        val (partner, parcels) = grouped.entries.first()
+                                        if (openProviderPortal(partner, parcels)) {
+                                            selectedIds = selectedIds - parcels.map { it.id }.toSet()
+                                            selectedHandoffReady = false
+                                            activePage = "SENDUNGEN"
+                                        } else {
+                                            selectedHandoffReady = true
+                                            activePage = "PORTAL"
+                                        }
+                                    } else {
+                                        selectedHandoffReady = true
+                                        activePage = "PORTAL"
+                                    }
                                 }) { Text("BESTÄTIGEN & WEITER") }
                             },
                             dismissButton = {
