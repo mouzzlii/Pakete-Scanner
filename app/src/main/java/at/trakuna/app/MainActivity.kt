@@ -689,7 +689,7 @@ class MainActivity : ComponentActivity() {
                             onClick = { selectedConfirmVisible = true },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("PAKETE ÜBERGEBEN · ${selectedParcels.size}", fontWeight = FontWeight.Bold) }
+                        ) { Text("BUSINESSPORTAL ÖFFNEN · ${selectedParcels.size}", fontWeight = FontWeight.Bold) }
                     }
                     }
                     if (activePage == "DRUCKEN") {
@@ -774,12 +774,12 @@ class MainActivity : ComponentActivity() {
                     if (selectedParcels.isNotEmpty() && activePage == "SENDUNGEN") {
                         Button(onClick = { selectedConfirmVisible = true }, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
-                            Text("AUFTRAG AUSFÜHREN · ${selectedParcels.size}", fontWeight = FontWeight.Bold)
+                            Text("IM BUSINESSPORTAL FORTFAHREN · ${selectedParcels.size}", fontWeight = FontWeight.Bold)
                         }
                     }
                     if (activePage == "PORTAL") {
-                        Text("AUFTRAG ANBIETER ÜBERGEBEN", color = Gold, fontWeight = FontWeight.Bold)
-                        Text("Sendungen sind nach Anbieter gruppiert. Öffne das passende Geschäftskundenportal; nach dem Etikettendownload kannst du es über Teilen an TRAKUNA zurückgeben.", color = TextMain)
+                        Text("ANBIETERPORTAL", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("TRAKUNA kopiert die ausgewählten Nummern und öffnet das offizielle Geschäftskundenportal. Dort musst du die Sendungen selbst prüfen und verarbeiten. Ein Portalstart bestätigt keine Buchung oder Annahme.", color = TextMain)
                         if (selectedParcels.isEmpty()) {
                             Text("Keine Pakete ausgewählt.")
                             OutlinedButton(onClick = { activePage = "SENDUNGEN" }, modifier = Modifier.fillMaxWidth()) {
@@ -814,7 +814,7 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text("Die Übergabe erfolgt anschließend je Paketpartner einzeln.")
+                                    Text("Anschließend öffnest du je Anbieter das Geschäftskundenportal. Die Verarbeitung erfolgt dort manuell; TRAKUNA erhält keine automatische Bestätigung.")
                                 }
                             },
                             confirmButton = {
@@ -831,7 +831,7 @@ class MainActivity : ComponentActivity() {
                                         selectedHandoffReady = true
                                         activePage = "PORTAL"
                                     }
-                                }) { Text("BESTÄTIGEN & WEITER") }
+                                }) { Text("PORTALE ANZEIGEN") }
                             },
                             dismissButton = {
                                 Row {
