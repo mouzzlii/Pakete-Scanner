@@ -656,6 +656,7 @@ class MainActivity : ComponentActivity() {
                                         Barcode.FORMAT_QR_CODE -> "QR-Code"
                                         Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
                                         Barcode.FORMAT_PDF417 -> "PDF417"
+                                        Barcode.FORMAT_AZTEC -> "Aztec"
                                         else -> "Barcode"
                                     }
                                     if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
