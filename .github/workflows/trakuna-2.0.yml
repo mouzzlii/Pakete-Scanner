@@ -174,7 +174,7 @@ jobs:
           private val Panel = Color(0xFF0D1C12)
           private val TextMain = Color(0xFFF2F3EC)
           private val TextMuted = Color(0xFFB4C0B5)
-          private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS")
+          private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 
           data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
@@ -315,7 +315,10 @@ jobs:
                       "Hermes" -> "https://www.myhermes.at/geschaeftskunden/uebersicht/"
                       "DPD" -> "https://business.dpd.at/"
                       "GLS" -> "https://gls-group.com/AT/de/password-reset"
-                      else -> "https://www.campusship.ups.com/"
+                      "UPS" -> "https://www.campusship.ups.com/"
+                      "DHL" -> "https://www.dhl.com/at-de/home/anmelden.html"
+                      "FedEx" -> "https://www.fedex.com/de-at/shipping-tools/online-shipping.html"
+                      else -> error("Unbekannter Paketpartner")
                   }
 
                   MaterialTheme(colorScheme = darkColorScheme(
