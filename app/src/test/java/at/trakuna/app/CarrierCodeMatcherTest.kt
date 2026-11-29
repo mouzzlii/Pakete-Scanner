@@ -1,6 +1,8 @@
 package at.trakuna.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -9,12 +11,18 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
-    @Test fun recognizesAlphabeticEightCharacterGlsTrackId() {
+    @Test fun recognizesOfficialEightCharacterGlsTrackIdWithoutMixedCharacterAssumption() {
         assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
+        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
     }
 
-    @Test fun recognizesNumericEightCharacterGlsTrackId() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
+    @Test fun recognizesObservedElevenDigitGlsParcelNumber() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("31220879741"))
+    }
+
+    @Test fun leavesTwelveDigitGlsNumberAmbiguousWithFedExAndUps() {
+        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
+        assertNull(CarrierCodeMatcher.suggest("123456789012"))
     }
 
     @Test fun extractsGlsTrackIdFromQrUrlPayload() {
@@ -45,17 +53,12 @@ class CarrierCodeMatcherTest {
         assertNull(result)
     }
 
-    @Test fun recognizesElevenDigitGlsParcelNumber() {
+    @Test fun recognizesGlsElevenDigitParcelNumberFromOfficialFormat() {
         assertEquals("GLS", CarrierCodeMatcher.suggest("12345678901"))
     }
 
-    @Test fun doesNotAutoAssignTwelveDigitsBecauseFedExAndGlsOverlap() {
-        assertEquals(setOf("GLS", "FedEx"), CarrierCodeMatcher.candidates("123456789012"))
-        assertNull(CarrierCodeMatcher.suggest("123456789012"))
-    }
-
-    @Test fun keepsObservedSevenDigitGlsFormatAsProvisional() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("8123456"))
+    @Test fun doesNotAutoAssignSevenDigitNumericCodeToGls() {
+        assertNull(CarrierCodeMatcher.suggest("8123456"))
     }
 
     @Test fun rejectsPreviouslyMisroutedThirteenDigitCodeAsGls() {
@@ -100,18 +103,63 @@ class CarrierCodeMatcherTest {
     }
 
     @Test fun recognizesAustrianPostIdentCodeWhenChecksumIsValid() {
-        assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345678901234567897"))
+        assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345123456780110103"))
     }
 
     @Test fun rejectsAustrianPostIdentCodeWithInvalidChecksum() {
-        assertNull(CarrierCodeMatcher.suggest("1012345678901234567898"))
+        assertNull(CarrierCodeMatcher.suggest("1012345123456780110104"))
     }
 
-    @Test fun recognizesUpsStandardCode() {
+    @Test fun rejectsAustrianPostIdentCodeWithUndocumentedProductProcessCode() {
+        assertNull(CarrierCodeMatcher.suggest("1012345123456784510107"))
+    }
+
+    @Test fun stripsQrSymbologyIdentifierBeforeMatching() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("]Q3Z4EIOR5P"))
+    }
+
+    @Test fun recognizesUpsPublishedTrackingFormats() {
         assertEquals("UPS", CarrierCodeMatcher.suggest("1Z9999999999999999"))
+        assertEquals("UPS", CarrierCodeMatcher.suggest("T1234567890"))
+        assertEquals("UPS", CarrierCodeMatcher.suggest("123456789"))
+    }
+
+    @Test fun extractsHermesFourteenDigitIdOnlyWithHermesQrContext() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "https://myhermes.at/shop2shop/qr?sendungsnummer=12345678901234"
+        )
+        assertEquals(CarrierPayloadMatch("Hermes", "12345678901234"), result)
+    }
+
+    @Test fun extractsHermesIdFromLongShop2ShopQrPayload() {
+        val payload = "HERMES SHOP2SHOP " + "X".repeat(220) + " 1041606105947440140304"
+        assertEquals(
+            CarrierPayloadMatch("Hermes", "1041606105947440140304"),
+            CarrierCodeMatcher.resolvePayload(payload)
+        )
+    }
+
+    @Test fun doesNotGuessFourteenDigitCodeWithoutCarrierContext() {
+        assertNull(CarrierCodeMatcher.resolvePayload("12345678901234"))
     }
 
     @Test fun unknownCodesRequireManualPartnerSelection() {
         assertNull(CarrierCodeMatcher.suggest("123456789012345"))
     }
+
+    @Test fun refusesOpaqueShop2ShopQrTokenAsTrackingNumber() {
+        val opaquePayload = "shop2shop/drop?key=abc1234"
+        assertNull(CarrierCodeMatcher.resolvePayload(opaquePayload))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload(opaquePayload, "QR-Code"))
+    }
+
+    @Test fun acceptsVerifiedHermesIdentifierInsideShop2ShopQrPayload() {
+        val payload = "HERMES SHOP2SHOP 1041606105947440140304"
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload(payload, "QR-Code"))
+    }
+
+    @Test fun doesNotApplyQrCredentialGuardToOrdinaryLinearBarcode() {
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("UNKNOWN-CODE-123", "Barcode"))
+    }
+
 }
