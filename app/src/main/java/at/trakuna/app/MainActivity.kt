@@ -268,7 +268,12 @@ class MainActivity : ComponentActivity() {
         }, PrintAttributes.Builder().build())
     }
 
-    private fun cacheFile() = File(filesDir, "trakuna-parcels-v2.txt")
+    private fun cacheFile(): File {
+        val target = File(filesDir, "trakuna-parcels-v2.txt")
+        val legacy = File(cacheDir, "trakuna-parcels-v2.txt")
+        if (!target.exists() && legacy.exists()) runCatching { legacy.copyTo(target, overwrite = false) }
+        return target
+    }
     private fun auditEvent(action: String, id: String = "", code: String = "", carrier: String = "", detail: String = "") {
         val row = listOf(System.currentTimeMillis().toString(), action, id, code, carrier, detail)
             .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
