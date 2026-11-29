@@ -71,7 +71,7 @@ Die vorhandenen 2.0-Portalseiten und Code-Erkennungsregeln sind Fallback-/Hilfsf
 
 Jeder Vorgang folgt einer expliziten Zustandsmaschine. Typische Schritte:
 - Erfassung: `SCANNED` → `NEEDS_REVIEW` → `READY`
-- Neue Sendung: `DATA_REQUIRED` → `SUBMITTED` → `LABEL_RECEIVED` → `PRINTED` → `ACCEPTED`
+- Neue Sendung: `DATA_REQUIRED` → `SUBMITTED` → `LABEL_RECEIVED` → `PRINT_SUBMITTED` → `ACCEPTED`
 - Vorhandenes Etikett: `READY` → `ACCEPTED` → `AWAITING_CARRIER`
 - Abholung: `PICKUP_PENDING` → `AUTHORIZED` → `HANDED_TO_CUSTOMER`
 - Zusteller: `EXPECTED`/`SCANNED` → `RECEIVED` oder `HANDED_TO_CARRIER`
