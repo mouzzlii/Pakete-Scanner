@@ -1,4 +1,4 @@
-# TRAKUNA 2.0 – Mehrfachscanner und Partnerübergabe
+# TRAKUNA 2.0 – Mehrfachscanner, Erkennung und Partnerübergabe
 
 ## Verbindlicher Umfang
 - Mehrere Paketbarcodes nacheinander erfassen; manuelle Eingabe als Ergänzung.
@@ -6,37 +6,63 @@
 - Gemeinsame Liste mit Nummer und ausdrücklich ausgewähltem Partner anzeigen.
 - Pakete aus der Liste entfernen/korrigieren können.
 - Erst nach ausdrücklicher Bestätigung die Übergabe freischalten.
-- Übergabe gruppiert nach Partner: alle Nummern einer Gruppe gemeinsam kopieren und das zugehörige Geschäftskundenportal öffnen.
+- Übergabe gruppiert nach Partner: alle Nummern einer Gruppe gemeinsam kopieren und die passende österreichische Geschäftskundenseite öffnen.
+- Nummern müssen auf der geöffneten Partnerseite manuell eingefügt werden. Keine automatische Formularbefüllung oder Buchung.
 - Partneretiketten aus Partnerprogrammen (PDF/Bild) über Android Teilen (ACTION_SEND) annehmen und über Android Print Framework drucken.
+
+## Erkennungsregeln – konservativ
+Die Erkennung liefert nur dann eine automatische Vorauswahl, wenn genau ein Anbieterformat passt. Überlappende Nummern bleiben unzugeordnet und müssen manuell zugewiesen werden.
+
+| Anbieter | Format / Regel | Automatik |
+|---|---|---|
+| GLS | 8-stellige alphanumerische TrackID mit mindestens einem Buchstaben; 11- oder 12-stellige numerische ParcelNumber | Ja |
+| GLS | 7-stellige Zahl beginnend mit 8 | Ja, vorläufige Regel aus einem realen Nutzertest; nicht als vollständige offizielle GLS-Spezifikation behandeln |
+| GLS | 8-stellige reine Zahl | Nein, wegen früherer Fehlzuordnung |
+| DPD | 14-stellige Paketnummer | Keine automatische Auswahl, weil sie mit numerischen Hermes-Formaten kollidiert |
+| Hermes | beobachtetes 22-stelliges Muster 104160 + 16 Ziffern | Nur Kandidat; kann mit dem 22-stelligen IdentCode der Österreichischen Post kollidieren |
+| Österreichische Post | 22-stelliger IdentCode, Partnerkennung 10, Prüfziffer Modulo 10 mit Gewichtung 3/1 | Ja, wenn Prüfziffer stimmt und kein weiteres Format passt |
+| UPS | 1Z + 16 alphanumerische Zeichen | Ja |
+| DHL / FedEx | mehrere länder- und produktabhängige Formate | Keine automatische Auswahl, solange kein eindeutig verifiziertes Österreich-Geschäftskundenformat vorliegt |
+
+Wichtig:
+- Der 13-stellige Fehlertreffer 8721335813708 darf nicht als GLS erkannt werden.
+- 14-stellige rein numerische Werte bleiben wegen DPD/Hermes-Überschneidung unzugeordnet.
+- Der bekannte Hermes-Beispielcode 1041606105947440140304 erfüllt zugleich die österreichische Post-Prüfzifferregel. TRAKUNA darf diesen Code daher nicht automatisch einem Anbieter zuordnen.
+- Unbekannte oder mehrdeutige Nummern bleiben erhalten; keine erzwungene Zuordnung.
+- QR-Codes werden beim Paket-Scan ignoriert, damit Retouren-/Service-QR-Codes nicht den linearen Paketbarcode ersetzen.
+
+## Österreichische Geschäftskundenseiten
+| Partner | Ziel |
+|---|---|
+| Österreichische Post | https://plc.post.at/ |
+| Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
+| DPD | https://business.dpd.at/ |
+| GLS | https://gls-group.com/authenticate?allowed_locales=de-AT&locale=de-AT |
+| UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
+| DHL | https://www.dhl.com/at-de/home/login.html |
+| FedEx | https://www.fedex.com/de-at/shipping-tools/gsm.html |
+
+Hermes: Die verifizierte öffentliche Zielseite ist die offizielle Geschäftskunden-Übersicht. Der dortige Login im Kopfbereich ist der allgemeine myHermes-Login und darf nicht als bestätigter Geschäftskunden-Login ausgegeben werden.
+
+## Datenfluss und Sicherheit
+- Zwischenspeicherung lokal im App-Cache.
+- Paketpartner pro Paket manuell auswählen; Mustererkennung ist kein sicherer Identitätsnachweis.
+- Die Sammelliste wird nicht ohne Nutzerbestätigung übergeben.
+- Bei Übergabe werden die Nummern partnerweise in die Zwischenablage kopiert und die offizielle Geschäftskundenseite geöffnet. Der Nutzer fügt sie dort selbst ein.
+- Keine echten Sendungsnummern in Tests, Quellcode oder Logs.
+
+## TRAKUNA-Farb- und Logo-Kodex
+- Bestehende TRAKUNA-Farben unverändert verwenden: Waldgrün #0B3D24, Gold #D6A53A, elektrisches Blau #397EAE und Kupfer #AD704B.
+- Waldgrün und Gold bilden die primäre App-Fläche; Blau und Kupfer bleiben Akzente.
+- Dachmarke W-Signatur bleibt unverändert und darf nicht nachgezeichnet oder neu erfunden werden.
+- Das referenzierte Originalasset assets/w-signature-logo.png ist in diesem Repository derzeit nicht vorhanden. Das neue runde Android-Launcher-Symbol ist daher ein technisches TRAKUNA-Paketzeichen in der bestehenden Farbpalette und keine Neuzeichnung der W-Signatur. Für die endgültige Kombination mit dem Original-Dachlogo muss die Originaldatei bereitgestellt werden.
+- Android erhält adaptive und explizit runde Launcher-Ressourcen sowie eine Legacy-Kreisvariante.
 
 ## Explizit ausgeschlossen
 - Keine Sendungsverfolgung, keine Tracking-Ansicht und keine Tracking-Portale.
 - Kein Lager, kein „Im Lager“-Modus, keine Lagerverwaltung und keine Lager-Menüpunkte.
 - Das Lagersystem wird später separat entwickelt und bleibt aus TRAKUNA heraus.
 - Keine automatische Buchung, Statusänderung oder automatische Formularbefüllung in Partnerportalen.
-
-## Partnerziele
-| Partner | Geschäftskundenportal |
-|---|---|
-| Österreichische Post | https://plc.post.at/ |
-| Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
-| DPD | https://business.dpd.at/ |
-| GLS | https://gls-group.com/authenticate?allowed_locales=de-AT&locale=de-AT (YourGLS Login) |
-| UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
-| DHL | https://www.dhl.com/at-de/home/anmelden.html |
-| FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
-
-## Datenfluss und Sicherheit
-- Zwischenspeicherung lokal im App-Cache.
-- Paketpartner pro Paket manuell auswählen; Mustererkennung ist kein sicherer Identitätsnachweis.
-- Die Sammelliste wird nicht ohne Nutzerbestätigung übergeben.
-- Bei Übergabe werden die Nummern partnerweise in die Zwischenablage kopiert und das Portal geöffnet. Eine automatische Annahme durch das Portal ist davon unabhängig.
-- Keine echten Sendungsnummern in Tests, Quellcode oder Logs.
-
-## W-PHONE Designsystem
-- Originales W-Symbol und ursprüngliche W-PHONE-Primärfarbe unverändert lassen; keine Neugenerierung und keine neue Primärfarbe festlegen.
-- Metallisches Waldgrün, Gold, elektrisches Blitzblau und Kupfer sind ergänzende Material-/UI-Akzente; sie ersetzen nicht die originale Primärfarbe.
-- Gebürstete/polierte Metallwirkung und realistische Reflexionen statt Neon- oder flacher Effektfarben.
 
 ## Druckgrenzen
 - Partnerprogramm muss PDF/Bild via Android Teilen/Öffnen übergeben.
