@@ -147,6 +147,28 @@ jobs:
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.SEND" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:mimeType="application/pdf" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.SEND" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:mimeType="image/*" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:mimeType="application/pdf" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:mimeType="image/*" />
+                      </intent-filter>
                   </activity>
               </application>
           </manifest>
@@ -159,9 +181,21 @@ jobs:
           import android.content.ClipboardManager
           import android.content.Context
           import android.content.Intent
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.graphics.Canvas
+          import android.graphics.Paint
+          import android.graphics.pdf.PdfDocument
           import android.net.Uri
           import android.os.Bundle
-          import android.widget.Toast
+          import android.os.CancellationSignal
+          import android.os.ParcelFileDescriptor
+          import android.print.PageRange
+          import android.print.PrintAttributes
+          import android.print.PrintDocumentAdapter
+          import android.print.PrintDocumentInfo
+          import android.print.PrintManager
+          import android.provider.Settings
           import androidx.activity.ComponentActivity
           import androidx.activity.compose.setContent
           import androidx.compose.foundation.layout.*
@@ -176,6 +210,9 @@ jobs:
           import androidx.compose.ui.unit.dp
           import androidx.compose.ui.unit.sp
           import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+          import java.io.File
+          import java.io.FileInputStream
+          import java.io.FileOutputStream
           import java.util.Locale
           
           data class CarrierDetection(val carrier: String?, val isCertain: Boolean, val message: String)
@@ -220,9 +257,109 @@ jobs:
           }
           
           class MainActivity : ComponentActivity() {
+              private var incomingLabel by mutableStateOf<File?>(null)
+              private var incomingLabelName by mutableStateOf("")
+              private var externalMessage by mutableStateOf("")
+          
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
+                  receivePartnerPrintJob(intent)
                   setContent { TrakunaSearchScreen() }
+              }
+          
+              override fun onNewIntent(intent: Intent) {
+                  super.onNewIntent(intent)
+                  setIntent(intent)
+                  receivePartnerPrintJob(intent)
+              }
+          
+              private fun receivePartnerPrintJob(intent: Intent?) {
+                  if (intent == null) return
+                  val uri = when (intent.action) {
+                      Intent.ACTION_SEND -> {
+                          @Suppress("DEPRECATION")
+                          intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: intent.clipData?.getItemAt(0)?.uri
+                      }
+                      Intent.ACTION_VIEW -> intent.data
+                      else -> null
+                  } ?: return
+                  try {
+                      val mime = intent.type ?: contentResolver.getType(uri).orEmpty()
+                      val suffix = if (mime.equals("application/pdf", true)) ".pdf" else ".img"
+                      val file = File(cacheDir, "partner-label-${System.currentTimeMillis()}$suffix")
+                      contentResolver.openInputStream(uri)?.use { input ->
+                          FileOutputStream(file).use { output -> input.copyTo(output) }
+                      } ?: throw IllegalStateException("Datei nicht lesbar")
+                      if (file.length() <= 0L) throw IllegalStateException("Leere Druckdatei")
+                      incomingLabel = if (suffix == ".pdf") file else convertImageToPdf(file)
+                      incomingLabelName = file.name
+                      externalMessage = "Etikett vom Partnerprogramm übernommen. Drucker auswählen und Druck starten."
+                  } catch (_: Exception) {
+                      externalMessage = "Druckauftrag konnte nicht übernommen werden. Das Partnerprogramm muss PDF oder Bild teilen."
+                  }
+              }
+          
+              private fun convertImageToPdf(imageFile: File): File {
+                  val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath)
+                      ?: throw IllegalArgumentException("Bildformat nicht lesbar")
+                  val pageWidth = (bitmap.width * 72f / 203f).toInt().coerceAtLeast(1)
+                  val pageHeight = (bitmap.height * 72f / 203f).toInt().coerceAtLeast(1)
+                  val document = PdfDocument()
+                  val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+                  page.canvas.drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                  document.finishPage(page)
+                  val pdf = File(cacheDir, "partner-label-${System.currentTimeMillis()}.pdf")
+                  FileOutputStream(pdf).use { document.writeTo(it) }
+                  document.close()
+                  bitmap.recycle()
+                  return pdf
+              }
+          
+              private fun startLabelPrint() {
+                  val file = incomingLabel ?: return
+                  val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+                  manager.print(
+                      "TRAKUNA – Paketetikett",
+                      object : PrintDocumentAdapter() {
+                          override fun onLayout(
+                              oldAttributes: PrintAttributes?,
+                              newAttributes: PrintAttributes,
+                              cancellationSignal: CancellationSignal,
+                              callback: LayoutResultCallback,
+                              extras: android.os.Bundle?
+                          ) {
+                              if (cancellationSignal.isCanceled) {
+                                  callback.onLayoutCancelled()
+                                  return
+                              }
+                              val info = PrintDocumentInfo.Builder("Paketetikett.pdf")
+                                  .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                                  .setPageCount(1)
+                                  .build()
+                              callback.onLayoutFinished(info, true)
+                          }
+          
+                          override fun onWrite(
+                              pages: Array<out PageRange>,
+                              destination: ParcelFileDescriptor,
+                              cancellationSignal: CancellationSignal,
+                              callback: WriteResultCallback
+                          ) {
+                              try {
+                                  FileInputStream(file).use { input ->
+                                      FileOutputStream(destination.fileDescriptor).use { output ->
+                                          input.copyTo(output)
+                                      }
+                                  }
+                                  if (cancellationSignal.isCanceled) callback.onWriteCancelled()
+                                  else callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                              } catch (error: Exception) {
+                                  callback.onWriteFailed(error.message)
+                              }
+                          }
+                      },
+                      PrintAttributes.Builder().build()
+                  )
               }
           
               @Composable
@@ -274,7 +411,7 @@ jobs:
                       }
                       val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                       clipboard.setPrimaryClip(ClipData.newPlainText("Sendungsnummer", normalized))
-                      message = "Sendungsnummer kopiert. Das Partnerportal wird geöffnet; dort die Nummer ins Suchfeld einfügen."
+                      message = "Sendungsnummer kopiert. Partnerportal geöffnet; Nummer dort einfügen."
                       try {
                           startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                       } catch (_: Exception) {
@@ -286,32 +423,25 @@ jobs:
                       Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                           Column(
                               modifier = Modifier.fillMaxSize().padding(20.dp),
-                              verticalArrangement = Arrangement.spacedBy(16.dp),
+                              verticalArrangement = Arrangement.spacedBy(14.dp),
                               horizontalAlignment = Alignment.Start
                           ) {
                               Text("TRAKUNA", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                               Text("PAKET SUCHEN", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-          
                               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                   listOf("Sendungsverfolgung", "Im Lager").forEach { option ->
-                                      if (mode == option) {
-                                          Button(onClick = { mode = option }, modifier = Modifier.weight(1f)) {
-                                              Text(option)
-                                          }
-                                      } else {
-                                          OutlinedButton(onClick = { mode = option }, modifier = Modifier.weight(1f)) {
-                                              Text(option)
-                                          }
+                                      if (mode == option) Button(onClick = { mode = option }, modifier = Modifier.weight(1f)) {
+                                          Text(option)
+                                      } else OutlinedButton(onClick = { mode = option }, modifier = Modifier.weight(1f)) {
+                                          Text(option)
                                       }
                                   }
                               }
-          
                               Button(
                                   onClick = {
                                       message = ""
                                       try {
-                                          GmsBarcodeScanning.getClient(this@MainActivity)
-                                              .startScan()
+                                          GmsBarcodeScanning.getClient(this@MainActivity).startScan()
                                               .addOnSuccessListener { result ->
                                                   code = result.rawValue.orEmpty()
                                                   message = if (code.isBlank()) "Kein Barcode gelesen." else "Barcode erfasst. Paketdienst prüfen."
@@ -325,10 +455,7 @@ jobs:
                                   },
                                   modifier = Modifier.fillMaxWidth(),
                                   shape = RoundedCornerShape(12.dp)
-                              ) {
-                                  Text("BARCODE SCANNEN")
-                              }
-          
+                              ) { Text("BARCODE SCANNEN") }
                               OutlinedTextField(
                                   value = code,
                                   onValueChange = { code = it; message = "" },
@@ -337,11 +464,7 @@ jobs:
                                   singleLine = true,
                                   keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                               )
-          
-                              if (code.isNotBlank()) {
-                                  Text(detection.message, style = MaterialTheme.typography.bodySmall)
-                              }
-          
+                              if (code.isNotBlank()) Text(detection.message, style = MaterialTheme.typography.bodySmall)
                               ExposedDropdownMenuBox(
                                   expanded = providerMenu,
                                   onExpandedChange = { providerMenu = !providerMenu }
@@ -355,10 +478,7 @@ jobs:
                                       trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerMenu) },
                                       modifier = Modifier.menuAnchor().fillMaxWidth()
                                   )
-                                  ExposedDropdownMenu(
-                                      expanded = providerMenu,
-                                      onDismissRequest = { providerMenu = false }
-                                  ) {
+                                  ExposedDropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
                                       providers.forEach { provider ->
                                           DropdownMenuItem(
                                               text = { Text(provider) },
@@ -367,23 +487,38 @@ jobs:
                                       }
                                   }
                               }
-          
                               Button(
                                   onClick = { forwardToPartner() },
                                   enabled = code.isNotBlank() && carrier in providers,
                                   modifier = Modifier.fillMaxWidth(),
                                   shape = RoundedCornerShape(12.dp)
-                              ) {
-                                  Text("PAKET SUCHEN")
-                              }
+                              ) { Text("PAKET SUCHEN") }
           
-                              if (message.isNotBlank()) {
-                                  Text(message, style = MaterialTheme.typography.bodySmall)
+                              HorizontalDivider()
+                              Text("ETIKETT DRUCKEN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                              if (incomingLabel != null) {
+                                  Text("Druckauftrag übernommen: $incomingLabelName", style = MaterialTheme.typography.bodySmall)
+                                  Button(onClick = { startLabelPrint() }, modifier = Modifier.fillMaxWidth()) {
+                                      Text("DRUCKER AUSWÄHLEN & DRUCKEN")
+                                  }
+                              } else {
+                                  Text("Druckaufträge vom Partnerprogramm (PDF/Bild) erscheinen hier.", style = MaterialTheme.typography.bodySmall)
                               }
-          
+                              OutlinedButton(
+                                  onClick = {
+                                      try {
+                                          startActivity(Intent(Settings.ACTION_PRINT_SETTINGS))
+                                      } catch (_: Exception) {
+                                          externalMessage = "Druckdienste können in den Android-Einstellungen verwaltet werden."
+                                      }
+                                  },
+                                  modifier = Modifier.fillMaxWidth()
+                              ) { Text("DRUCKER / DRUCKDIENSTE EINRICHTEN") }
+                              if (externalMessage.isNotBlank()) Text(externalMessage, style = MaterialTheme.typography.bodySmall)
+                              if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
                               Spacer(modifier = Modifier.weight(1f))
                               Text(
-                                  "TRAKUNA scannt und leitet weiter. Sendungsstatus und Lagerfunktionen bleiben beim jeweiligen Paketdienst.",
+                                  "TRAKUNA scannt, leitet Suchanfragen weiter und druckt über Android-Druckdienste. Lager- und Versandprozesse bleiben beim Partner.",
                                   style = MaterialTheme.typography.bodySmall
                               )
                           }
