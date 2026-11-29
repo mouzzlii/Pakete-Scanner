@@ -27,8 +27,8 @@ Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt und kann in 
 ## Etikettendruck
 Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) an TRAKUNA übergeben. Das Öffnen aus einem Dateimanager per ACTION_VIEW ist derzeit nicht als Intent-Filter registriert. TRAKUNA übernimmt die Datei und reicht sie über Android Print Framework an den gewählten Druckdienst weiter. WLAN/Bluetooth hängt vom installierten Android-Druckdienst/Treiber und Druckermodell ab; universelle Kompatibilität mit jedem Drucker wird nicht zugesichert.
 
-## Gestaltung
-W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert. Metallisches Waldgrün, Gold, Blitzblau und Kupfer dienen als abgestimmte ergänzende Material- und UI-Akzente.
+## Gestaltung und Bedienoberfläche
+Die Oberfläche ist in die Ebenen Start, Sendungsliste, Geschäftskunden-Portal, Druck und Mehr aufgeteilt. Die Sendungsliste bietet eine Suche sowie „Alle auswählen“ für den gesamten gespeicherten Bestand; bei aktiver Suche wird nicht versehentlich nur die gefilterte Teilmenge ausgewählt. Die Oberfläche verwendet ausschließlich metallisches Waldgrün, Gold, elektrisches Blau, Kupfer und Stahlgrau mit gebürsteten/gradientartigen Materialakzenten. W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert.
 
 ## Datenschutz und Grenzen
 - Paketliste bleibt lokal im App-Cache; keine Serverübertragung durch TRAKUNA.
