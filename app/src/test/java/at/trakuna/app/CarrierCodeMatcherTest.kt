@@ -146,8 +146,9 @@ class CarrierCodeMatcherTest {
         assertEquals("06215303748826", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
     }
 
-    @Test fun recognizesStandaloneAlphanumericDpdTrackingField() {
-        assertEquals("DPD", CarrierCodeMatcher.suggest("A1632532948375"))
+    @Test fun doesNotAssignStandaloneAlphanumericFourteenCharacterCodeToDpd() {
+        assertNull(CarrierCodeMatcher.suggest("A1632532948375"))
+        assertNull(CarrierCodeMatcher.suggest("Z1234567890123"))
     }
 
     @Test fun doesNotGuessBetweenBareFourteenDigitDpdHermesAndFedExFormats() {
