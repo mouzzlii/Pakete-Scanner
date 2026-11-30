@@ -74,7 +74,7 @@ class CarrierCodeMatcherTest {
 
     @Test fun refusesQrPayloadWithMoreThanOneRecognizedTrackingToken() {
         val result = CarrierCodeMatcher.resolvePayload(
-            "https://example.test/track?gls=Z4EIOR5P&ups=1Z9999999999999999"
+            "https://example.test/track?dpd=A1632532948375&ups=1Z9999999999999999"
         )
         assertNull(result)
     }
