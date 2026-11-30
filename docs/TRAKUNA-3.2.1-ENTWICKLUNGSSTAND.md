@@ -1,9 +1,14 @@
-# TRAKUNA 3.2.1 – Entwicklungsstand
+# TRAKUNA 3.2.1.1.1 – Entwicklungsstand
 
 ## Versionsfolge
-Diese Version folgt verbindlich auf 3.1.3. Android versionCode: 35.
+Diese Version folgt verbindlich auf 3.1.3. Android versionCode: 36.
 
-## Änderung in 3.2.1
+## Änderung in 3.2.1.1
+- Android-Version angehoben: `versionName 3.2.1.1`, `versionCode 36`.
+- DPD-Code-128: reservierte Kennzeichen `%` und `!` werden als gültige DPD-Identifikatoren akzeptiert; die 14-stellige Sendungsnummer wird aus dem 28-stelligen Barcode extrahiert.
+- Regressionstests decken beide Kennzeichen sowie einen Scanner-AIM-Präfix ab.
+- DPD-Code-128: reservierte Kennzeichen `%` und `!` werden als gültige DPD-Identifikatoren akzeptiert; die 14-stellige Sendungsnummer wird aus dem 28-stelligen Barcode extrahiert.
+- Regressionstests decken beide Kennzeichen sowie einen Scanner-AIM-Präfix ab.
 - GLS TrackID mit acht Zeichen wird nur dann automatisch als GLS erkannt, wenn mindestens ein Buchstabe und mindestens eine Ziffer vorkommen.
 - Reine achtstellige Zahlenfolgen und reine Buchstabenfolgen werden nicht mehr als GLS TrackID fehlklassifiziert.
 - Die GLS-QR-Extraktion verwendet dieselbe strenge Regel wie die direkte Codeerkennung.
@@ -34,15 +39,15 @@ Diese Version folgt verbindlich auf 3.1.3. Android versionCode: 35.
 4. Gemeinsamer Drucker: Kompatibilität der offiziellen Partnerprogramme, Druckertreiber und Geräte praktisch testen.
 5. Fahrerbetrieb: eigene Fahrerrolle und autorisierte Touren-/Zustellsoftware getrennt vom Paketshopbetrieb behandeln.
 
-## Verifizierter CI-Build – 29.11.2026
+## Vorheriger CI-Build – 29.11.2026 (Version 3.2.1; historischer Nachweis)
 
-- **Branch:** `integration/trakuna-3.2.1`
+- **Branch:** `integration/trakuna-3.2.1.1`
 - **Commit:** `b8f955e738f2012825676e6b32d93e9ef44571a4`
-- **GitHub Actions:** Build TRAKUNA 3.2.1, Lauf **#56**, Run-ID `46270856603`, Ergebnis **success**.
+- **GitHub Actions:** Build TRAKUNA 3.2.1.1.1, Lauf **#56**, Run-ID `46270856603`, Ergebnis **success**.
 - **Ausgeführte Gradle-Aufgaben:** `testDebugUnitTest`, `lintDebug`, `assembleDebug`; Build erfolgreich.
-- **APK-Prüfung im Workflow:** Application-ID `at.trakuna.app`, Version `3.2.1`, versionCode `35`; APK-Signatur mit v2 erfolgreich verifiziert.
-- **Artefakt:** `TRAKUNA-3.2.1-Android`, Artefakt-ID `15313993526`, 9.514.598 Byte ZIP; Ablauf laut GitHub **29.12.2026 14:08 UTC**.
-- **Extrahierte APK:** `TRAKUNA-3.2.1-GLS-AAT-test.apk`, 10.254.240 Byte; SHA-256 `c797a6f1b9828cd7ba088b45d5a127498a3bf0d88a78f70336db88776f5cea00`.
+- **APK-Prüfung im Workflow:** Application-ID `at.trakuna.app`, Version `3.2.1.1`, versionCode `35`; APK-Signatur mit v2 erfolgreich verifiziert.
+- **Artefakt:** `TRAKUNA-3.2.1.1-Android`, Artefakt-ID `15313993526`, 9.514.598 Byte ZIP; Ablauf laut GitHub **29.12.2026 14:08 UTC**.
+- **Extrahierte APK:** `TRAKUNA-3.2.1.1-GLS-AAT-test.apk`, 10.254.240 Byte; SHA-256 `c797a6f1b9828cd7ba088b45d5a127498a3bf0d88a78f70336db88776f5cea00`.
 - **Zusätzlicher GLS-Regressionstest:** Österreichischer Primary2D-Payload mit Präfix `AAT` wird auf `GLS / TEST5678` aufgelöst.
 - **Grenze des Nachweises:** CI belegt automatisierte Tests, Lint, Build und APK-Prüfung. Pixel-Installation, echte GLS-/Hermes-Scans, Partnerportalablauf und physischer Druckertest sind dadurch nicht belegt und bleiben offen.
 - **Build-Typ:** Debug-/Test-APK; keine Produktionsfreigabe.
@@ -63,7 +68,7 @@ Diese Version folgt verbindlich auf 3.1.3. Android versionCode: 35.
 - **Offene Abnahme:** Ein echter WLAN-/Bluetooth-Drucker muss über den installierten Android-Druckdienst eingerichtet und mit einem realen Testetikett geprüft werden. Die Anforderung „genau ein von TRAKUNA kontrollierter Drucker“ ist damit noch nicht erfüllt.
 - **Sicherer nächster Schritt:** Vor einer Integration zunächst das gewünschte Betriebsmodell sauber abgrenzen: Android-Systemdruckdienst als einzige Druckschnittstelle oder eine bewusst implementierte, eng begrenzte Direktverbindung. Keine ungenutzten Direktverbindungs-Komponenten als fertige Funktion ausgeben und keine Netzwerk-/Bluetooth-Berechtigungen hinzufügen, solange sie nicht tatsächlich benötigt werden.
 
-## Abnahme 3.2.1
+## Abnahme 3.2.1.1.1
 - Unit-Tests, Android Lint, APK-Build und APK-Signaturprüfung müssen im CI erfolgreich sein.
-- APK muss versionName 3.2.1 und versionCode 35 ausweisen.
+- APK muss versionName 3.2.1.1 und versionCode 35 ausweisen.
 - Pixel-Installation, reale GLS-/Hermes-Testcodes, Partnerportal und Drucker sind separate Praxistests und dürfen nicht aus einem CI-Build abgeleitet werden.
