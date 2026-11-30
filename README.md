@@ -1,6 +1,6 @@
-# TRAKUNA 3.2.1.4 – TEST ONLY
+# TRAKUNA 3.2.1.5 – TEST ONLY
 
-V.3 (3.2.1.1) bleibt als unveränderter Ausgangspunkt erhalten. V.4 ist ausschließlich eine Testversion. Entwicklungsstand und CI-Nachweis: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
+V.3 (3.2.1.1) bleibt als unveränderter Ausgangspunkt erhalten. V.4 ist ausschließlich eine Testversion (Build 3.2.1.5). Entwicklungsstand und CI-Nachweis: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
 
 TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe.
 
@@ -10,9 +10,9 @@ TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe
 3. **Portale auswählen:** Eine gemeinsame Bestätigung zeigt die ausgewählten Sendungen nach Anbieter gruppiert.
 4. **Portalablauf simulieren:** In V.4 zeigt TRAKUNA nur, welches offizielle Geschäftskundenportal für die Auswahl vorgesehen wäre. Es werden weder Sendungsnummern kopiert noch Portale oder Partner-Apps geöffnet; es werden keine Daten übertragen und keine Buchungen ausgeführt.
 5. **Etikett zurückgeben:** Nach dem Download im Anbieterportal das PDF/Bild über Android „Teilen → TRAKUNA“ zurückgeben. TRAKUNA wechselt nach erfolgreicher Übernahme direkt zur Druckebene.
-6. **Druck simulieren:** V.4 prüft nur lokal vorhandene Dateimerkmale. Es wird kein Druckauftrag an Android Print Framework, WLAN- oder Bluetooth-Drucker gesendet. Druckerverbindung, Etikettenzuordnung und physische Ausgabe bleiben ohne belastbare Nachweise UNKNOWN.
+6. **Druck simulieren:** V.4 liest zusätzlich die tatsächliche PDF-Seitenzahl lokal mit Android PdfRenderer aus. Da Anbieter unterschiedliche Etikettenlayouts (eine Seite je Paket oder mehrere Etiketten je Blatt) verwenden können, wird kein Seiten-pro-Paket-Verhältnis unterstellt. Ohne bestätigtes Anbieterlayout und auslesbare Sendungszuordnung bleibt der Etikettenabgleich UNKNOWN. Es wird kein Druckauftrag an Android Print Framework, WLAN- oder Bluetooth-Drucker gesendet. Druckerverbindung, Etikettenzuordnung und physische Ausgabe bleiben ohne belastbare Nachweise UNKNOWN.
 
-V.4 ist **vollständig test-only**: Auswahl, Gruppierung, Portalablauf und Druckablauf werden simuliert. Keine Live-Portale, keine Provider-API-Aufrufe und keine Druckaufträge. Die Drucksimulation meldet PASS/FAIL/UNKNOWN; ohne nachgewiesene Druckerverbindung, Etiketten-Paketdienstzuordnung und Seitenprüfung darf sie keinen erfolgreichen realen Druck behaupten.
+V.4 ist **vollständig test-only**: Auswahl, Gruppierung, Portalablauf und Druckablauf werden simuliert. Keine Live-Portale, keine Provider-API-Aufrufe und keine Druckaufträge. Die Drucksimulation meldet PASS/FAIL/UNKNOWN; die gelesene PDF-Seitenzahl allein belegt weder das Anbieterlayout noch die Paket-/Etikettenzuordnung. Ohne nachgewiesene Druckerverbindung und bestätigtes Etikettenlayout darf sie keinen erfolgreichen realen Druck behaupten.
 
 Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Bereich**. Das eigenständige Lagersystem ist ein späteres separates Projekt und gehört nicht zur aktuellen App.
 
