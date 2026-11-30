@@ -94,8 +94,15 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.suggest("8123456"))
     }
 
-    @Test fun rejectsPreviouslyMisroutedThirteenDigitCodeAsGls() {
-        assertNull(CarrierCodeMatcher.suggest("8721335813708"))
+    @Test fun recognizesGlsThirteenDigitNumberOnlyFromConfirmedCode128Scan() {
+        val observedGlsNumber = "8721335813708"
+        assertNull(CarrierCodeMatcher.suggest(observedGlsNumber))
+        assertEquals(
+            CarrierPayloadMatch("GLS", observedGlsNumber),
+            CarrierCodeMatcher.resolvePayload(observedGlsNumber, "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload(observedGlsNumber, "Barcode:EAN_13"))
+        assertNull(CarrierCodeMatcher.resolvePayload(observedGlsNumber, ""))
     }
 
     @Test fun extractsDpdTrackingNumberFromOfficialTwentyEightCharacterBarcode() {

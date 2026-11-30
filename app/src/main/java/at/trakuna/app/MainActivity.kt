@@ -551,7 +551,7 @@ class MainActivity : ComponentActivity() {
                 status = "Barcode-/QR-Payload ist ungültig oder größer als 4 KB."
                 return
             }
-            val payloadMatch = CarrierCodeMatcher.resolvePayload(raw)
+            val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
             if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
                 status = "2D-Code erkannt, aber kein eindeutig verifizierter Sendungs-Identifier. Ein Shop2Shop-Abgabecode ist nicht automatisch eine Trackingnummer. Bitte direkt im offiziellen Partnerprogramm verarbeiten."
                 return
