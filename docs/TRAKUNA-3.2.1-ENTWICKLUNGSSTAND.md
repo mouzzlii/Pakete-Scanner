@@ -94,3 +94,13 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Ein PASS aus vollständigen Testdaten bedeutet ausschließlich bestandene Simulation. Er ist keine Bestätigung eines echten Drucks. Im aktuellen V.4-Stand muss die reale Druckweiterleitung und das physische Druckergebnis offen bleiben.
 - Regressionstests decken PASS mit vollständig gelieferten Testdaten, UNKNOWN bei fehlendem Drucker-/Etikettennachweis sowie FAIL bei falschem Paketdienst, falscher Seitenzahl und ungültiger PDF-Signatur ab.
 - Version: `versionName 3.2.1.4`, `versionCode 39`. APK-Artefakt muss eindeutig als TEST ONLY benannt sein.
+
+
+## TRAKUNA V4 – 3.2.1.5 TEST ONLY: PDF-Seitenzählung
+
+- Build `3.2.1.5`, `versionCode 40`, bleibt ausschließlich TEST ONLY.
+- `PdfRenderer` liest die tatsächliche Seitenzahl des importierten PDFs lokal aus. Es wird kein Druckdienst gestartet und kein Druckauftrag ausgelöst.
+- Eine Seitenzahl ist nicht gleichbedeutend mit einer Etikettenanzahl: Anbieter können mehrere Etiketten auf einem Blatt oder mehrere Seiten pro Sendung verwenden. Ohne bestätigtes Anbieterlayout wird deshalb keine erwartete Seitenzahl aus der Paketanzahl abgeleitet.
+- Die Simulation zeigt eine ausgelesene Seitenzahl an, lässt den Abgleich von Anbieter, Sendung und Etikett sowie das Druckergebnis aber UNKNOWN, bis belastbare Zuordnungsdaten vorliegen.
+- Regressionstests decken eine lesbare Seitenzahl ohne bekanntes Anbieterlayout sowie eine nicht auslesbare PDF-Seitenzahl ab.
+- Der lokale PDF-Parser ist über Android `PdfRenderer` integriert; CI-Build/Unit-Tests prüfen die Statuslogik. Ein physischer Druckertest ist ausdrücklich nicht Teil dieses Builds.
