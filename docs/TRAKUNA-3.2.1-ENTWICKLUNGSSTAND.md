@@ -82,3 +82,15 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Bewertung: Barcode-/Anbietererkennung und Extraktion waren erfolgreich. Die aktuelle Existenz bzw. Trackbarkeit der Sendung bei DPD ist davon unabhängig und konnte nicht bestätigt werden.
 - Dieser Befund ist kein Beleg für einen Fehler der DPD-Erkennung in TRAKUNA. Die Sendungsnummer kann veraltet/aus dem DPD-System entfernt sein; eine Ursache ist ohne DPD-Auskunft nicht feststellbar.
 - Keine automatische Änderung der DPD-Erkennungslogik und keine neue App-Version allein aufgrund dieses Ergebnisses.
+
+
+## TRAKUNA V4 – 3.2.1.4 TEST ONLY (abgeleitet vom eingefrorenen V.3)
+
+- Ausgangspunkt ist ausschließlich der eingefrorene Commit `ea58b6a318539ed6c0c114792378783bd8620237` (V.3 / 3.2.1.1). Diese Version und `main` werden nicht verändert.
+- V.4 ist ein separater Feature-Branch und eine Testversion. Keine Produktionsfreigabe und kein Merge in `main`.
+- Der Portalablauf ist hart simuliert: kein Kopieren von Sendungsdaten in die Zwischenablage, kein Start einer Carrier-App und kein Öffnen eines Live-Geschäftskundenportals.
+- Der Druckablauf ist hart simuliert: `PrintManager.print()` wird nicht aufgerufen; es werden keine Netzwerk- oder Bluetooth-Druckaufträge ausgelöst.
+- `PrintSimulation` prüft Dateivorhandensein, Dateigröße und PDF-Signatur. Paketdienst-/Sendungszuordnung, genau ein ausgewählter Drucker, aktiver Android-Druckdienst, Geräteverbindung und Seitenanzahl werden als UNKNOWN behandelt, solange diese Nachweise fehlen.
+- Ein PASS aus vollständigen Testdaten bedeutet ausschließlich bestandene Simulation. Er ist keine Bestätigung eines echten Drucks. Im aktuellen V.4-Stand muss die reale Druckweiterleitung und das physische Druckergebnis offen bleiben.
+- Regressionstests decken PASS mit vollständig gelieferten Testdaten, UNKNOWN bei fehlendem Drucker-/Etikettennachweis sowie FAIL bei falschem Paketdienst, falscher Seitenzahl und ungültiger PDF-Signatur ab.
+- Version: `versionName 3.2.1.4`, `versionCode 39`. APK-Artefakt muss eindeutig als TEST ONLY benannt sein.
