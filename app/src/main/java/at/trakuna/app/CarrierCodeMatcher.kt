@@ -120,7 +120,20 @@ object CarrierCodeMatcher {
         // explicit Hermes/Shop2Shop context; otherwise 14 digits overlap with
         // DPD and FedEx and must not be guessed.
         val hermesQrId = hermesIdFromQr(raw)
-        if (hermesQrId != null) return CarrierPayloadMatch("Hermes", hermesQrId)
+        if (hermesQrId != null) {
+            // Hermes context must not hide a second carrier token in the same
+            // QR payload. Refuse mixed/ambiguous payloads instead of choosing
+            // the Hermes-looking substring by priority.
+            val otherCarrierMatch = Regex("[A-Z0-9]{7,28}")
+                .findAll(raw.uppercase(java.util.Locale.ROOT))
+                .map { it.value }
+                .distinct()
+                .any { token ->
+                    token != hermesQrId && suggest(token) != null
+                }
+            if (otherCarrierMatch) return null
+            return CarrierPayloadMatch("Hermes", hermesQrId)
+        }
 
         val directCarrier = suggest(raw)
         if (directCarrier != null) {
@@ -182,10 +195,11 @@ object CarrierCodeMatcher {
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
         if (code.length != 28) return null
-        // DPD's specification says the identifier comes from its routing
-        // database. '%' is the only identifier verified against the user's
-        // actual DPD scan; never guess other tags.
-        if (code.first() != '%') return null
+        // The DPD specification defines the first character as an
+        // alphanumeric identification tag supplied by its routing database.
+        // Validate its documented field type and the complete remaining
+        // structure; do not hard-code '%' as a universal DPD identifier.
+        if (!(code.first().isLetterOrDigit() || code.first() == '%')) return null
         if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
         // DPD defines the tracking field as 4 alphanumeric + 10 numeric characters.
