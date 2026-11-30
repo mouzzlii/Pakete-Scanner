@@ -96,6 +96,14 @@ object CarrierCodeMatcher {
      * Only complete tokens that independently match a known carrier format are accepted.
      */
     fun resolvePayload(raw: String): CarrierPayloadMatch? {
+        // Do not fall through to generic token matching for another country's
+        // GLS Primary2D layout: this branch implements only the verified AT matrix.
+        val normalizedPayload = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
+        if (
+            Regex("^A[A-Z]{2}\\s").containsMatchIn(normalizedPayload) &&
+            !normalizedPayload.startsWith("AAT ")
+        ) return null
+
         // GLS is resolved only from the complete Austrian ShipIT Primary2D
         // field structure, never from a loose token or URL query parameter.
         val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
