@@ -22,7 +22,10 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Sendungsliste nach Paketpartner gruppiert; Einträge innerhalb der Gruppe nach Sendungsnummer sortiert.
 - Suchfeld normalisiert Leerzeichen und Bindestriche und durchsucht Sendungsnummern sowie Paketpartner; Trefferanzahl und kein-Treffer-Zustand werden angezeigt.
 - Einzelaktionen „Bearbeiten“ und „Entfernen“ liegen in einem kompakten Zeilenmenü, damit die Liste weniger überladen wirkt.
-- Ein Lager-/Bestandsmodul ist noch nicht implementiert. Die fachliche Abgrenzung (Paketlager mit Regal-/Fachplätzen oder Warenbestand) muss vor Datenmodell und Integration geklärt werden. Externe Lagersysteme werden nicht als verbunden dargestellt.
+- Optionales lokales Paketlager ergänzt: Lagerplatz (Regal/Fach) sowie Status EINGELAGERT, ABHOLBEREIT und ABGEHOLT. Das Modul ist standardmäßig deaktiviert und kann unter Einstellungen aktiviert werden.
+- Lagerdaten werden getrennt in `filesDir/trakuna-warehouse-v1.tsv` gespeichert; Trackingnummern werden nicht zusätzlich in der Lagerdatei dupliziert. Das Lager bleibt mit internen Sendungs-IDs verknüpft.
+- Die Lagerliste nutzt dieselbe sichere Sendungsnummernsuche und kann zusätzlich nach Lagerplatz suchen. Beim Entfernen einer Sendung wird ihr Lagerdatensatz mit entfernt.
+- Ein externer Lagereditor/WMS ist nicht angebunden. Einbindung vorhandener Systeme bleibt eine spätere Option; keine kostenpflichtige oder nicht verifizierte Schnittstelle wird vorausgesetzt.
 
 ## Recherche – österreichische Geschäftskundenformate (30.11.2026)
 
