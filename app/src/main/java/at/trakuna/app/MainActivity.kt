@@ -403,8 +403,8 @@ class MainActivity : ComponentActivity() {
     private fun warehouseFile() = File(filesDir, "trakuna-warehouse-v1.tsv")
 
     private fun loadWarehouse(): Map<String, WarehouseEntry> = try {
-        warehouseFile().takeIf { it.isFile }?.readLines(Charsets.UTF_8)
-            ?.mapNotNull { line ->
+        AtomicFile(warehouseFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.mapNotNull { line ->
                 val parts = line.split('\t', limit = 4)
                 if (parts.size != 4 || parts[0].isBlank() || parts[2] !in WarehouseRules.statuses) {
                     null
@@ -413,7 +413,8 @@ class MainActivity : ComponentActivity() {
                     val updatedAt = parts[3].toLongOrNull() ?: return@mapNotNull null
                     WarehouseEntry(parts[0], location, parts[2], updatedAt)
                 }
-            }?.associateBy { it.parcelId } ?: emptyMap()
+            }.associateBy { it.parcelId }
+        }
     } catch (_: Exception) {
         emptyMap()
     }
