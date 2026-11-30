@@ -10,6 +10,7 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.os.ParcelFileDescriptor
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
@@ -477,14 +478,24 @@ class MainActivity : ComponentActivity() {
         }
 
         fun openProviderPortal(partner: String, parcels: List<ParcelEntry>): Boolean {
-            // V4 TEST ONLY: never copy parcel data or launch a live portal/app.
             if (parcels.isEmpty() || partner !in providers) {
-                status = "Simulation abgebrochen: Paketdienst oder Sendung ist ungültig."
+                status = "Portalübergabe abgebrochen: Paketdienst oder Sendung ist ungültig."
                 return false
             }
-            parcels.forEach { audit("PORTAL_SIMULATION", it, "TESTMODUS – kein Portal geöffnet, keine Buchung übermittelt") }
-            status = "TESTSIMULATION: Das Geschäftskundenportal von $partner wäre für ${parcels.size} Sendung(en) geöffnet worden. Keine Daten wurden übertragen; keine Buchung wurde ausgeführt."
-            return true
+            val portalUrl = ProviderPortalUrls.urlFor(partner)
+            if (portalUrl == null) {
+                status = "Kein verifiziertes Geschäftskundenportal für $partner hinterlegt."
+                return false
+            }
+            return try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                parcels.forEach { audit("PARTNERPORTAL_GEÖFFNET", it, "Offizielles Geschäftskundenportal: $partner") }
+                status = "$partner-Geschäftskundenportal geöffnet. Versandauftrag dort manuell erstellen, Herstelleretikett herunterladen und über Teilen → TRAKUNA zurückgeben."
+                true
+            } catch (_: Exception) {
+                status = "Das Geschäftskundenportal von $partner konnte nicht geöffnet werden."
+                false
+            }
         }
 
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
@@ -770,7 +781,7 @@ class MainActivity : ComponentActivity() {
                     if (activePage == "LABEL") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
                         Text("＋  VERSANDLABEL ERSTELLEN", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("TEST ONLY: Wähle einen Paketdienst, um den Portalablauf nur zu simulieren. Es wird kein echtes Geschäftskundenportal geöffnet und kein Versandauftrag erstellt.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                        Text("Wähle den Hersteller. TRAKUNA öffnet das offizielle Geschäftskundenportal. Dort den Versandauftrag erstellen und das fertige Etikett anschließend hierher zurückgeben.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         ExposedDropdownMenuBox(expanded = labelMenu, onExpandedChange = { labelMenu = !labelMenu }) {
                             OutlinedTextField(
                                 value = labelCarrier.ifBlank { "Versandpartner auswählen" },
@@ -787,16 +798,16 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         Button(onClick = {
-                            status = "TESTSIMULATION: Das $labelCarrier-Geschäftskundenportal würde geöffnet. Es wurde kein Portal gestartet und kein Versandauftrag übermittelt."
+                            if (labelCarrier in providers) openProviderPortal(labelCarrier, listOf(ParcelEntry("label-${System.currentTimeMillis()}", "PORTAL", labelCarrier)))
                         }, enabled = labelCarrier in providers, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
-                            Text("PORTALABLAUF SIMULIEREN", fontWeight = FontWeight.Bold)
+                            Text("GESCHÄFTSKUNDENPORTAL ÖFFNEN", fontWeight = FontWeight.Bold)
                         }
                         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("ETIKETT ZURÜCK IN TRAKUNA", color = Gold, fontWeight = FontWeight.SemiBold)
-                                Text("Ein vorhandenes PDF oder Bild kann lokal über Android „Teilen → TRAKUNA“ für die Simulation importiert werden. Es wird nicht an einen Druckdienst übergeben.", color = TextMain, style = MaterialTheme.typography.bodySmall)
-                                Text("Keine Live-Portalaktion, keine API-Aufrufe, keine Buchung und kein Druckauftrag in dieser Testversion.", color = Copper, style = MaterialTheme.typography.bodySmall)
+                                Text("Das vom Herstellerportal heruntergeladene PDF über Android „Teilen → TRAKUNA“ zurückgeben. Die Beta prüft das PDF und öffnet anschließend den Android-Druckdialog.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                                Text("Die Versandbuchung bleibt vollständig im Herstellerportal. TRAKUNA übernimmt nur das fertige Etikett und den Druck.", color = Copper, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -809,7 +820,7 @@ class MainActivity : ComponentActivity() {
                     }, modifier = Modifier.fillMaxWidth()
                         .background(Gold, RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
-                    ) { Text("DRUCKDRUCKDIALOG ÖFFNEN", fontWeight = FontWeight.Bold) }
+                    ) { Text("ETIKETT DRUCKEN", fontWeight = FontWeight.Bold) }
                     }
                     if (activePage == "MEHR") {
                     Text("EINSTELLUNGEN", color = Gold, fontWeight = FontWeight.Bold)
@@ -829,10 +840,10 @@ class MainActivity : ComponentActivity() {
                             )
                             OutlinedButton(
                                 onClick = {
-                                    status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet."
+                                    runCatching { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) }.onFailure { status = "Android-Druckeinstellungen konnten nicht geöffnet werden." }
                                 },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("DRUCKERTEST NICHT VERFÜGBAR") }
+                            ) { Text("ANDROID-DRUCKDIENSTE ÖFFNEN") }
                         }
                     }
                     Card(
@@ -1097,7 +1108,7 @@ class MainActivity : ComponentActivity() {
                     if (activePage == "PORTAL") {
                         TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
                         Text("ANBIETERPORTAL", color = Gold, fontWeight = FontWeight.Bold)
-                        Text("TEST ONLY: Der Portalablauf wird nur simuliert. Keine Sendungsnummer wird kopiert, kein Geschäftskundenportal geöffnet und keine Buchung ausgeführt.", color = TextMain)
+                        Text("Das Geschäftskundenportal wird extern geöffnet. Versandaufträge werden dort manuell erstellt; TRAKUNA führt keine Buchung im Namen des Herstellers aus.", color = TextMain)
                         if (selectedParcels.isEmpty()) {
                             Text("Keine Pakete ausgewählt.")
                             OutlinedButton(onClick = { activePage = "SENDUNGEN" }, modifier = Modifier.fillMaxWidth()) {
@@ -1119,7 +1130,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (activePage == "DRUCKEN") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
-                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE (IN TESTVERSION DEAKTIVIERT)", color = ElectricBlue) }
+                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE ÖFFNEN", color = ElectricBlue) }
                         if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
                     }
                     if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
@@ -1296,7 +1307,7 @@ class MainActivity : ComponentActivity() {
                                         audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
                                     }
                                     printLabel(selectedParcels)
-                                }) { Text("SIMULATION STARTEN") }
+                                }) { Text("DRUCKDIALOG ÖFFNEN") }
                             },
                             dismissButton = {
                                 Row {
@@ -1309,7 +1320,7 @@ class MainActivity : ComponentActivity() {
                     if (printConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { printConfirmVisible = false },
-                            title = { Text("DRUCKSIMULATION PRÜFEN") },
+                            title = { Text("DRUCKAUFTRAG PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Das Herstelleretikett wird geprüft und anschließend an den Android-Druckdialog übergeben.")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
