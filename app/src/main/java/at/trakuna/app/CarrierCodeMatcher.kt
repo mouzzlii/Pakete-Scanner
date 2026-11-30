@@ -30,12 +30,10 @@ object CarrierCodeMatcher {
             Regex("^[0-9]{12}$").matches(code)
         ) matches += "UPS"
 
-        // Official GLS identifiers:
-        // - TrackID: exactly 8 alphanumeric characters (GLS ShipIT field definition).
-        // - ParcelNumber: 11 or 12 digits. Twelve digits overlap with other
-        //   carriers and therefore remain ambiguous unless QR/context resolves it.
-        if (Regex("^[A-Z0-9]{8}$").matches(code)) matches += "GLS"
-        if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
+        // GLS is deliberately not inferred from an isolated TrackID or numeric
+        // ParcelNumber: ShipIT defines these as separate fields and the numeric
+        // lengths overlap other carriers. Only a validated Austrian Primary2D
+        // payload below provides enough context for automatic GLS assignment.
 
         // DPD's primary Code 128 barcode is 28 characters:
         // identifier(1) + destination postal code(7) + tracking number(14)
@@ -98,11 +96,12 @@ object CarrierCodeMatcher {
      * Only complete tokens that independently match a known carrier format are accepted.
      */
     fun resolvePayload(raw: String): CarrierPayloadMatch? {
-        // GLS ShipIT QR payloads use the Primary2D structure. The official
-        // samples place the 8-character TrackID immediately before the AA
-        // marker (optionally followed by one service flag character).
-        val glsQrTrackId = glsTrackIdFromQr(raw)
-        if (glsQrTrackId != null) return CarrierPayloadMatch("GLS", glsQrTrackId)
+        // GLS is resolved only from the complete Austrian ShipIT Primary2D
+        // field structure, never from a loose token or URL query parameter.
+        val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
+        if (glsPrimary2dTrackId != null) {
+            return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
+        }
 
         // Some Hermes QR payloads wrap the shipment ID in a URL or structured
         // text. Use a 14-digit Hermes ID only when the payload itself carries
@@ -137,17 +136,27 @@ object CarrierCodeMatcher {
             .singleOrNull()
     }
 
-    private fun glsTrackIdFromQr(raw: String): String? {
-        val payload = raw.trim().uppercase(java.util.Locale.ROOT).removePrefix("]Q3").trim()
-        // GLS uses country-specific Primary2D prefixes. Official ShipIT examples
-        // include ADE (Germany) and AAT (Austria); accepting the A + ISO-country
-        // prefix avoids rejecting valid Austrian labels before TrackID extraction.
-        if (!Regex("^A[A-Z]{2}\\s").containsMatchIn(payload)) return null
-        return Regex("([A-Z0-9]{8})AA(?:[A-Z])?(?=\\s|$)")
-            .find(payload)
-            ?.groupValues
-            ?.get(1)
-            ?.takeIf { Regex("^[A-Z0-9]{8}$").matches(it) }
+    /**
+     * Parses the seven-field Austrian GLS ShipIT Primary2D sample layout.
+     *
+     * The country marker must be AAT and the TrackID must occupy its own
+     * complete field immediately before the AA marker. Numeric ParcelNumber
+     * and Primary1D values are intentionally not interpreted as TrackIDs.
+     */
+    private fun glsTrackIdFromAustrianPrimary2d(raw: String): String? {
+        val payload = raw.trim().removePrefix("]Q3").trim()
+        val fields = payload.split(Regex("\\s+"))
+        if (fields.size != 7) return null
+        if (fields[0] != "AAT") return null
+        if (!Regex("^[0-9]{3}AT$").matches(fields[1])) return null
+        if (!Regex("^[A-Z0-9]+$").matches(fields[2])) return null
+
+        val trackIdMatch = Regex("^([A-Z0-9]{8})AA[A-Z]?$").matchEntire(fields[3])
+            ?: return null
+        if (!fields[4].all(Char::isDigit)) return null
+        if (!fields[5].all(Char::isDigit)) return null
+        if (!fields[6].all(Char::isDigit)) return null
+        return trackIdMatch.groupValues[1]
     }
 
     /**
