@@ -6,9 +6,11 @@ on:
     branches:
       - integration/trakuna-3.2.1
       - feature/trakuna-list-search-warehouse-foundation-3.2.1.3
+      - 'fix/trakuna-alpha-*'
   pull_request:
     branches:
       - trakuna-2.0-hardening
+      - feature/trakuna-list-search-warehouse-foundation-3.2.1.3
 
 concurrency:
   group: trakuna-31-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
