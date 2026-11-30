@@ -60,6 +60,13 @@ class CarrierCodeMatcherTest {
         assertEquals(CarrierPayloadMatch("GLS", "TEST5678"), result)
     }
 
+    @Test fun acceptsTabSeparatedAustrianPrimary2dPayload() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "AAT\\t520AT\\t3201234567890040rrd554\\tTEST5678AA\\t0\\t04018970\\t02320001001"
+        )
+        assertEquals(CarrierPayloadMatch("GLS", "TEST5678"), result)
+    }
+
     @Test fun rejectsIncompleteOrMalformedAustrianPrimary2dPayloads() {
         assertNull(CarrierCodeMatcher.resolvePayload(
             "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970"
