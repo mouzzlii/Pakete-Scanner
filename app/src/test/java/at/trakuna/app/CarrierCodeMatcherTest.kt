@@ -72,6 +72,13 @@ class CarrierCodeMatcherTest {
         ))
     }
 
+    @Test fun malformedAustrianShipItPayloadCannotFallThroughToAnotherCarrierToken() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "AAT 520AT 3201234567890040rrd554 TEST5678AA 1Z9999999999999999 04018970 02320001001"
+        )
+        assertNull(result)
+    }
+
     @Test fun refusesQrPayloadWithMoreThanOneRecognizedTrackingToken() {
         val result = CarrierCodeMatcher.resolvePayload(
             "https://example.test/track?dpd=A1632532948375&ups=1Z9999999999999999"
