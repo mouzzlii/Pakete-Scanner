@@ -103,6 +103,18 @@ object ParcelCodeNormalizer {
     }
 }
 
+object ParcelSearchRules {
+    fun matches(parcel: ParcelEntry, rawQuery: String, warehouseLocation: String = ""): Boolean {
+        if (rawQuery.isBlank()) return true
+        val normalized = ParcelCodeNormalizer.normalize(rawQuery)
+        if (normalized.isBlank()) return false
+        return ParcelCodeNormalizer.normalize(parcel.code).contains(normalized, ignoreCase = true) ||
+            parcel.carrier.contains(rawQuery.trim(), ignoreCase = true) ||
+            warehouseLocation.contains(rawQuery.trim(), ignoreCase = true)
+    }
+}
+
+
 object ParcelBatchRules {
     fun alreadyCollected(entries: List<ParcelEntry>, normalizedCode: String): Boolean =
         entries.any { it.code.equals(normalizedCode, ignoreCase = true) }
@@ -488,15 +500,7 @@ class MainActivity : ComponentActivity() {
         var editCarrier by remember { mutableStateOf("") }
         var editMenu by remember { mutableStateOf(false) }
         val selectedParcels = batch.filter { it.id in selectedIds }
-        val normalizedSearch = ParcelCodeNormalizer.normalize(searchQuery)
-        val visibleBatch = batch.filter {
-            searchQuery.isBlank() || (
-                normalizedSearch.isNotBlank() && (
-                    ParcelCodeNormalizer.normalize(it.code).contains(normalizedSearch, ignoreCase = true) ||
-                        it.carrier.contains(searchQuery.trim(), ignoreCase = true)
-                )
-            )
-        }
+        val visibleBatch = batch.filter { ParcelSearchRules.matches(it, searchQuery) }
         val groupedVisibleBatch = visibleBatch
             .groupBy { it.carrier }
             .toSortedMap(compareBy { partner -> providers.indexOf(partner).let { if (it < 0) Int.MAX_VALUE else it } })
@@ -948,14 +952,7 @@ class MainActivity : ComponentActivity() {
                             singleLine = true
                         )
                         val warehouseVisible = batch.filter { parcel ->
-                            val entry = warehouseEntries[parcel.id]
-                            searchQuery.isBlank() || (
-                                normalizedSearch.isNotBlank() && (
-                                    ParcelCodeNormalizer.normalize(parcel.code).contains(normalizedSearch, ignoreCase = true) ||
-                                        (entry?.location ?: "").contains(searchQuery.trim(), ignoreCase = true) ||
-                                        parcel.carrier.contains(searchQuery.trim(), ignoreCase = true)
-                                )
-                            )
+                            ParcelSearchRules.matches(parcel, searchQuery, warehouseEntries[parcel.id]?.location.orEmpty())
                         }
                         Text("${warehouseVisible.size} / ${batch.size} Sendungen", color = SteelGray)
                         if (batch.isEmpty()) {
