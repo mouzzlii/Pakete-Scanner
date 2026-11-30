@@ -938,15 +938,15 @@ class MainActivity : ComponentActivity() {
                     if (printSelectionConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { printSelectionConfirmVisible = false },
-                            title = { Text("MEHRERE DRUCKAUFTRÄGE PRÜFEN") },
+                            title = { Text("MEHRERE ETIKETTEN SIMULIEREN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("${selectedParcels.size} Paket(e) wurden zum Drucken ausgewählt:")
+                                    Text("${selectedParcels.size} Paket(e) wurden für die Drucksimulation ausgewählt:")
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
                                     Text("Importiertes Dokument: $incomingLabelName")
-                                    Text("Bitte nur ein kombiniertes PDF mit genau den ausgewählten Etiketten in passender Reihenfolge verwenden. TRAKUNA kann die Zuordnung der PDF-Seiten zu den Sendungsnummern nicht automatisch prüfen.")
+                                    Text("TESTMODUS: Bitte ein kombiniertes PDF mit den ausgewählten Etiketten verwenden. V.4 prüft nur vorhandene Dateidaten; Seiten- und Sendungszuordnung bleiben ohne auslesbare Nachweise UNKNOWN.")
                                 }
                             },
                             confirmButton = {
@@ -956,7 +956,7 @@ class MainActivity : ComponentActivity() {
                                         audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
                                     }
                                     printLabel(selectedParcels)
-                                }) { Text("BESTÄTIGEN & DRUCKEN") }
+                                }) { Text("DRUCKSIMULATION STARTEN") }
                             },
                             dismissButton = {
                                 Row {
@@ -969,7 +969,7 @@ class MainActivity : ComponentActivity() {
                     if (printConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { printConfirmVisible = false },
-                            title = { Text("DRUCKAUFTRAG PRÜFEN") },
+                            title = { Text("DRUCKSIMULATION PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("TESTMODUS: Es wird nur geprüft, ob Druckweiterleitung und Etikettenzuordnung plausibel wären. Es wird nichts an einen Drucker gesendet.")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
