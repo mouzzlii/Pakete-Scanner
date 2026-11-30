@@ -157,5 +157,6 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Entfernt: automatische GLS-Kandidatenbildung aus isolierten 8-Zeichen-Codes und 11-/12-stelligen Zahlen sowie Extraktion aus beliebigen GLS-URL-Queryparametern.
 - Neu: vollständige Prüfung des österreichischen `Primary2D`-Feldaufbaus mit `AAT`-Ländermarker, `NNNAT`-Folgefeld, separatem Datenfeld, achtstelliger TrackID direkt vor `AA` und den drei abschließenden numerischen Feldern.
 - Die ShipIT-Felder `TrackID`, `ParcelNumber`, `Primary1D` und `Primary2D` bleiben fachlich getrennt. Ein 1D-Scan kann ohne GLS-Labelkontext mit anderen Anbietern überlappen und wird daher nicht als GLS geraten.
-- Der bekannte offizielle österreichische Beispielpayload mit `TEST5678AA` bleibt als positive Regression enthalten. Unvollständige, fehlerhafte und nicht österreichische Beispielpayloads werden abgewiesen.
-- Status zum Zeitpunkt dieser Dokumentation: Code und Tests auf dem Branch geändert; CI/Gradle-Ausführung und APK-Build stehen noch aus. Keine Änderung an `main`, keine Zusammenführung.
+- Der bekannte offizielle österreichische Beispielpayload mit `TEST5678AA` bleibt als positive Regression enthalten. Unvollständige, fehlerhafte und nicht österreichische Beispielpayloads werden abgewiesen. Leerzeichen und Tabulatoren als Feldtrenner werden unterstützt.
+- Fehlerhafte österreichische oder nicht unterstützte ausländische ShipIT-2D-Payloads werden vor der generischen Carrier-Token-Erkennung abgewiesen, damit eingebettete Fremdnummern keine falsche Partnerzuordnung auslösen.
+- Build- und Testnachweise werden im zugehörigen Draft-PR dokumentiert. Keine Änderung an `main`, keine Zusammenführung.
