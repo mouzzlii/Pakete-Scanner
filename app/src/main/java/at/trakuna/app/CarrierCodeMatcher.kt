@@ -156,7 +156,12 @@ object CarrierCodeMatcher {
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
         if (code.length != 28) return null
-        if (!code.substring(0, 8).all { it.isLetterOrDigit() }) return null
+        // DPD reserves '%' and '!' as identification tags for its own
+        // Code 128 labels. Customer-created barcodes must not start with them.
+        // Accept these documented reserved tags as well as alphanumeric IDs.
+        val identifier = code.first()
+        if (!(identifier.isLetterOrDigit() || identifier == '%' || identifier == '!')) return null
+        if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
         // DPD defines the tracking field as 4 alphanumeric + 10 numeric characters.
         if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(trackingNumber)) return null
