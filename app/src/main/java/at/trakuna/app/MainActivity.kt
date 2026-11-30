@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -259,39 +261,36 @@ class MainActivity : ComponentActivity() {
         }.getOrNull()
     }
     private fun printLabel(parcels: List<ParcelEntry>) {
-        // V4 safety barrier: side-effect-free only; never invoke PrintManager.print().
         val file = incomingLabel
+        if (file == null || !file.isFile || file.length() <= 0L) {
+            printMessage = "Kein gültiges Herstelleretikett vorhanden."
+            return
+        }
         val signature = ByteArray(5)
         val validPdf = runCatching {
-            file != null && file.isFile && FileInputStream(file).use { it.read(signature) == 5 } &&
+            FileInputStream(file).use { it.read(signature) == 5 } &&
                 signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
         }.getOrDefault(false)
-        val actualPdfPageCount = readPdfPageCount(file)
-        val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull()
-        val report = PrintSimulation.evaluate(
-            PrintSimulationInput(
-                labelFilePresent = file?.isFile == true,
-                labelFileNonEmpty = file?.isFile == true && file.length() > 0L,
-                validPdfSignature = validPdf,
-                selectedParcelCount = parcels.size,
-                selectedCarrier = selectedCarrier,
-                labelCarrier = null,
-                exactlyOnePrinterSelected = false,
-                printerServiceConfigured = false,
-                printerConnectionVerified = false,
-                labelPageCount = actualPdfPageCount,
-                // Partner labels may use one page per parcel or multiple labels per sheet.
-                // Do not assume one page equals one parcel without a verified provider format.
-                expectedPageCount = null
-            )
-        )
-        val summary = when (report.overallStatus) {
-            SimulationStatus.PASS -> "SIMULATION BESTANDEN"
-            SimulationStatus.FAIL -> "SIMULATION FEHLGESCHLAGEN"
-            SimulationStatus.UNKNOWN -> "ERGEBNIS NICHT VOLLSTÄNDIG PRÜFBAR"
+        val pageCount = readPdfPageCount(file)
+        if (!validPdf || pageCount == null) {
+            printMessage = "Etikett ist kein lesbares PDF. Druckauftrag wurde nicht gestartet."
+            auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "PDF-Prüfung fehlgeschlagen")
+            return
         }
-        printMessage = "TRAKUNA V4 · DRUCKTEST · $summary\n" + report.details.joinToString("\n")
-        auditEvent("DRUCKSIMULATION", detail = summary)
+        val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull() ?: "Herstelleretikett"
+        try {
+            val printManager = getSystemService(PRINT_SERVICE) as PrintManager
+            printManager.print(
+                "TRAKUNA Beta · $selectedCarrier · $pageCount Seite(n)",
+                PartnerLabelPrintAdapter(file),
+                PrintAttributes.Builder().build()
+            )
+            printMessage = "Druckdialog geöffnet. Das Original-PDF des Herstellerportals wird ohne Neuformatierung übergeben. Hermes-Etiketten behalten ihr kleineres Originalformat; DPD/GLS werden ebenfalls nicht auf ein gemeinsames Format gestreckt."
+            auditEvent("DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN", detail = "$selectedCarrier · $pageCount PDF-Seite(n)")
+        } catch (_: Exception) {
+            printMessage = "Android-Druckdienst konnte nicht geöffnet werden. Prüfe den installierten Druckdienst."
+            auditEvent("DRUCKAUFTRAG_FEHLGESCHLAGEN", detail = "Android Print Framework nicht verfügbar")
+        }
     }
 
     private fun cacheFile(): File {
@@ -810,7 +809,7 @@ class MainActivity : ComponentActivity() {
                     }, modifier = Modifier.fillMaxWidth()
                         .background(Gold, RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
-                    ) { Text("DRUCKSIMULATION STARTEN", fontWeight = FontWeight.Bold) }
+                    ) { Text("DRUCKDRUCKDIALOG ÖFFNEN", fontWeight = FontWeight.Bold) }
                     }
                     if (activePage == "MEHR") {
                     Text("EINSTELLUNGEN", color = Gold, fontWeight = FontWeight.Bold)
@@ -1312,9 +1311,9 @@ class MainActivity : ComponentActivity() {
                             onDismissRequest = { printConfirmVisible = false },
                             title = { Text("DRUCKSIMULATION PRÜFEN") },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Die Etikettdatei wird lokal geprüft. Es wird kein Druckauftrag gestartet.")
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Das Herstelleretikett wird geprüft und anschließend an den Android-Druckdialog übergeben.")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
-                                    Text("Es wird kein Android-Druckdialog geöffnet und kein Druckauftrag gestartet.")
+                                    Text("Das Original-PDF wird ohne Umwandlung oder feste Seitengröße an den Druckdienst übergeben.")
                                 }
                             },
                             confirmButton = {
@@ -1327,7 +1326,7 @@ class MainActivity : ComponentActivity() {
                                 Row {
                                     TextButton(onClick = {
                                         printConfirmVisible = false
-                                        status = "TEST ONLY: Druckeinstellungen sind deaktiviert."
+                                        status = "Druckeinstellungen können im Android-Druckdialog gewählt werden."
                                     }) { Text("BEARBEITEN") }
                                     TextButton(onClick = { printConfirmVisible = false }) { Text("ABBRECHEN") }
                                 }
