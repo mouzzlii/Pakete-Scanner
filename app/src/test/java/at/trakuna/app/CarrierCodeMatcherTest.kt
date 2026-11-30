@@ -177,6 +177,11 @@ class CarrierCodeMatcherTest {
         assertEquals("UPS", CarrierCodeMatcher.suggest("123456789"))
     }
 
+    @Test fun recognizesDhlExpressTenDigitBusinessWaybill() {
+        assertEquals(setOf("DHL"), CarrierCodeMatcher.candidates("1234567890"))
+        assertEquals("DHL", CarrierCodeMatcher.suggest("1234567890"))
+    }
+
     @Test fun extractsHermesFourteenDigitIdOnlyWithHermesQrContext() {
         val result = CarrierCodeMatcher.resolvePayload(
             "https://myhermes.at/shop2shop/qr?sendungsnummer=12345678901234"
