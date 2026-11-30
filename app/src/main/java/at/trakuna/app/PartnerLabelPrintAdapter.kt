@@ -20,7 +20,7 @@ import java.io.FileOutputStream
 class PartnerLabelPrintAdapter(private val source: File) : PrintDocumentAdapter() {
     private fun pageCount(): Int {
         val descriptor = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
-        descriptor.use { fd -> PdfRenderer(fd).use { renderer -> renderer.pageCount } }
+        return descriptor.use { fd -> PdfRenderer(fd).use { renderer -> renderer.pageCount } }
     }
 
     override fun onLayout(
@@ -59,18 +59,19 @@ class PartnerLabelPrintAdapter(private val source: File) : PrintDocumentAdapter(
         }
         try {
             FileInputStream(source).use { input ->
-                val output = FileOutputStream(destination.fileDescriptor)
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    if (cancellationSignal?.isCanceled == true) {
-                        callback?.onWriteCancelled()
-                        return
+                FileOutputStream(destination.fileDescriptor).use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        if (cancellationSignal?.isCanceled == true) {
+                            callback?.onWriteCancelled()
+                            return
+                        }
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
                     }
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
+                    output.flush()
                 }
-                output.flush()
             }
             callback?.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (_: Exception) {
