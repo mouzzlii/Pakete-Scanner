@@ -88,9 +88,16 @@ class CarrierCodeMatcherTest {
 
     @Test fun refusesQrPayloadWithMoreThanOneRecognizedTrackingToken() {
         val result = CarrierCodeMatcher.resolvePayload(
-            "https://example.test/track?dpd=A1632532948375&ups=1Z9999999999999999"
+            "https://example.test/track?ups=1Z9999999999999999&hermes=H1234567890123456789"
         )
         assertNull(result)
+    }
+
+    @Test fun doesNotGuessCarrierForUserSuppliedFourteenDigitCode() {
+        val code = "06425410147007"
+        assertEquals(setOf("FedEx", "DPD", "Hermes"), CarrierCodeMatcher.candidates(code))
+        assertNull(CarrierCodeMatcher.suggest(code))
+        assertNull(CarrierCodeMatcher.resolvePayload(code))
     }
 
     @Test fun doesNotAssignElevenDigitNumericValueToGlsWithoutPrimary2dContext() {
