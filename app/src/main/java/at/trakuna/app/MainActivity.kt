@@ -1016,9 +1016,16 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextMuted
                                     )
+                                    if (reviewCode.matches(Regex("^[0-9]{12}$")) && "GLS" in candidateCarriers) {
+                                        Text(
+                                            "GLS-Geschäftskunden verwenden eine 11- oder 12-stellige ParcelNumber. Diese Nummer passt zum GLS-Format; weil 12 Ziffern auch bei anderen Anbietern vorkommen, bitte GLS anhand des Paketlabels bestätigen.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Gold
+                                        )
+                                    }
                                     if (reviewCarrier.isBlank() && orderedCandidates.size > 1) {
                                         Text(
-                                            "Mehrdeutiges Nummernformat. Mögliche Anbieter: ${orderedCandidates.joinToString(", ")}. Bitte anhand des Paketlabels auswählen; TRAKUNA leitet nicht automatisch weiter.",
+                                            "Mehrdeutiges Nummernformat. Mögliche Anbieter: ${orderedCandidates.joinToString(", ")}. GLS wird als passender Geschäftskunden-Kandidat zuerst angezeigt. Bitte anhand des Paketlabels bestätigen.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Copper
                                         )
