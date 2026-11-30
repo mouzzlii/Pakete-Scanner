@@ -8,8 +8,8 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Android-Version angehoben: `versionName 3.2.1.2`, `versionCode 37`.
 - Startoberfläche neu geordnet: zwei getrennte Hauptabläufe „Kundenannahme“ und „Versandlabel erstellen“ statt aller Arbeitsaktionen auf einer Seite.
 - Kundenannahme als eigener Ablauf: QR-Code, DataMatrix, PDF417, Aztec und lineare Paketlabel-Barcodes werden über Google Code Scanner gelesen; manuelle Eingabe bleibt verfügbar.
-- 12-stellige GLS-ParcelNumbers werden als GLS-kompatibler Geschäftskunden-Kandidat sichtbar gemacht. Da dieselbe Ziffernlänge bei UPS/FedEx vorkommen kann, erfolgt keine ungesicherte automatische Zuordnung. GLS steht bei der Bestätigung an erster Stelle.
-- GLS ShipIT TrackID: Die offizielle Felddefinition lautet acht alphanumerische Zeichen. Der Matcher wurde von einer zusätzlichen, nicht dokumentierten Mischzeichen-Bedingung auf das dokumentierte Feldformat korrigiert.
+- Historische GLS-Erkennung anhand isolierter 8-stelliger TrackIDs bzw. 11-/12-stelliger ParcelNumbers; diese Heuristik wurde im separaten GLS-Matrix-Neubauzweig zur Vermeidung unbelegter Zuordnungen entfernt.
+- GLS wird für automatische Erkennung nur aus einem vollständigen, validierten österreichischen ShipIT-Primary2D-Payload aufgelöst. Isolierte TrackID-/ParcelNumber-Werte bleiben ohne vollständigen Labelkontext unzugeordnet.
 - Versandlabel-Ablauf: Anbieter auswählen und offizielles österreichisches Geschäftskundenportal öffnen. Nach dem Download kann das Label weiterhin über „Teilen → TRAKUNA“ importiert und gedruckt werden.
 - Direkte Versandbuchung und Label-Erstellung über Carrier-APIs sind weiterhin nicht implementiert; TRAKUNA kennzeichnet die Portalübergabe ausdrücklich als manuellen Zwischenschritt.
 - Keine Kundendaten werden für eine nicht verfügbare API zwischengespeichert oder an nicht freigegebene Endpunkte übertragen.
@@ -29,11 +29,12 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 
 ## Recherche – österreichische Geschäftskundenformate (30.11.2026)
 
-### GLS Österreich / ShipIT
-- `TrackID`: acht alphanumerische Zeichen.
-- `ParcelNumber`: 11 oder 12 Ziffern (in den aktuellen REST-Feldern als 12-stellige numerische ParcelNumber dokumentiert; die österreichischen ShipIT-Beispiele zeigen 12 Ziffern).
-- Die österreichischen Erstellungsbeispiele geben beide Kennungen getrennt zurück: `TrackID`, `ParcelNumber`, `Barcodes.Primary2D` und je nach Auftrag `Barcodes.Primary1D`.
-- Der `Primary2D`-Payload enthält die GLS-TrackID unmittelbar vor dem `AA`-Marker; der offizielle österreichische Beispielpayload beginnt mit `AAT`. Daher muss ein kompletter GLS-2D-Payload bevorzugt ausgewertet werden. Ein allein gescannter 12-stelliger 1D-Wert bleibt ohne Labelkontext mehrdeutig.
+### GLS Österreich / ShipIT – verbindliche Erkennungsbasis im Neubauzweig
+- ShipIT führt `TrackID`, `ParcelNumber`, `Barcodes.Primary2D` und `Barcodes.Primary1D` als getrennte Felder. Diese Werte dürfen nicht gleichgesetzt oder aus ihrer Länge gegenseitig abgeleitet werden.
+- Die offizielle Feldbeschreibung nennt für `TrackID` acht alphanumerische Zeichen; `ParcelNumber` ist ein separates numerisches Feld (die Dokumentation nennt 11/12 Stellen je nach Beschreibung/Beispiel). Das sind Felddefinitionen, aber allein keine ausreichenden Belege zur automatischen Erkennung eines isoliert gescannten Codes.
+- Der offizielle österreichische ShipIT-Beispielpayload für `Primary2D` beginnt mit `AAT`; die TrackID steht als eigenes Feld unmittelbar vor dem `AA`-Marker (Beispiel: `TEST5678AA`). Die neue Erkennung akzeptiert ausschließlich die vollständige siebenfeldrige österreichische Beispielstruktur und extrahiert daraus die achtstellige TrackID.
+- Ein isolierter 8-Zeichen-Token, eine 11-/12-stellige Zahl oder ein GLS-Tracking-URL-Parameter wird nicht automatisch als GLS eingestuft. Bei fehlendem vollständigem Labelkontext bleibt die Partnerzuordnung manuell.
+- Die automatische Erkennung deckt bewusst den belegten österreichischen Primary2D-Aufbau ab; andere Länder-/Labelvarianten sind nicht freigegeben und werden nicht aus deutschen Beispielen abgeleitet.
 - Offizielle Unterlagen: https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_shipment_processing.html ; https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_web_service_requests_samples.html ; https://gls-group.eu/AT/en/sending-parcel/shiping-information/dispatch-system/
 
 ### DPD
@@ -77,11 +78,8 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Android-Version angehoben: `versionName 3.2.1.1`, `versionCode 36`.
 - DPD-Code-128: reservierte Kennzeichen `%` und `!` werden als gültige DPD-Identifikatoren akzeptiert; die 14-stellige Sendungsnummer wird aus dem 28-stelligen Barcode extrahiert.
 - Regressionstests decken beide Kennzeichen sowie einen Scanner-AIM-Präfix ab.
-- GLS TrackID mit acht alphanumerischen Zeichen wird gemäß ShipIT-Felddefinition erkannt.
-- Achtstellige alphanumerische GLS-TrackIDs können auch vollständig numerisch oder alphabetisch sein; die automatische Zuordnung gilt nur für exakt passende 8-Zeichen-Codes.
-- Die GLS-QR-Extraktion verwendet dieselbe strenge Regel wie die direkte Codeerkennung.
-- Bestehende GLS-Sendungsnummern mit elf Ziffern bleiben als separates Format erhalten.
-- Regressionstests decken gemischte TrackIDs, reine Zahlen-/Buchstabenfolgen, QR-Payloads und den bekannten Testcode Z4EIOR5P ab.
+- Historische Implementierung: GLS-TrackIDs mit acht alphanumerischen Zeichen und elfstellige Nummern wurden isoliert erkannt. Diese Regeln sind durch den GLS-ShipIT-Matrix-Neubau überholt und dürfen nicht als aktuelles Verhalten verstanden werden.
+- Historische Regressionstests für den Einzelcode Z4EIOR5P und generische QR-/URL-Extraktion wurden durch Tests des vollständigen österreichischen Primary2D-Payloads ersetzt.
 
 ## Unverändert und weiterhin verbindlich
 - Mehrdeutige Sendungsnummern werden nicht automatisch einem Anbieter zugeordnet.
@@ -152,3 +150,12 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Bewertung: Barcode-/Anbietererkennung und Extraktion waren erfolgreich. Die aktuelle Existenz bzw. Trackbarkeit der Sendung bei DPD ist davon unabhängig und konnte nicht bestätigt werden.
 - Dieser Befund ist kein Beleg für einen Fehler der DPD-Erkennung in TRAKUNA. Die Sendungsnummer kann veraltet/aus dem DPD-System entfernt sein; eine Ursache ist ohne DPD-Auskunft nicht feststellbar.
 - Keine automatische Änderung der DPD-Erkennungslogik und keine neue App-Version allein aufgrund dieses Ergebnisses.
+
+
+## GLS ShipIT Österreich – Matrix-Neubau (Branch-Prüfung 30.11.2026)
+- Separater Branch: `fix/gls-shipit-austria-matrix-rebuild-2026-11-30`.
+- Entfernt: automatische GLS-Kandidatenbildung aus isolierten 8-Zeichen-Codes und 11-/12-stelligen Zahlen sowie Extraktion aus beliebigen GLS-URL-Queryparametern.
+- Neu: vollständige Prüfung des österreichischen `Primary2D`-Feldaufbaus mit `AAT`-Ländermarker, `NNNAT`-Folgefeld, separatem Datenfeld, achtstelliger TrackID direkt vor `AA` und den drei abschließenden numerischen Feldern.
+- Die ShipIT-Felder `TrackID`, `ParcelNumber`, `Primary1D` und `Primary2D` bleiben fachlich getrennt. Ein 1D-Scan kann ohne GLS-Labelkontext mit anderen Anbietern überlappen und wird daher nicht als GLS geraten.
+- Der bekannte offizielle österreichische Beispielpayload mit `TEST5678AA` bleibt als positive Regression enthalten. Unvollständige, fehlerhafte und nicht österreichische Beispielpayloads werden abgewiesen.
+- Status zum Zeitpunkt dieser Dokumentation: Code und Tests auf dem Branch geändert; CI/Gradle-Ausführung und APK-Build stehen noch aus. Keine Änderung an `main`, keine Zusammenführung.
