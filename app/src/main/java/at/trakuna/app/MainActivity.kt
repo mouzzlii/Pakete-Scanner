@@ -407,7 +407,7 @@ class MainActivity : ComponentActivity() {
         var batch by remember { mutableStateOf(loadBatch()) }
         var code by remember { mutableStateOf("") }
         var carrier by remember { mutableStateOf("") }
-        var labelCarrier by remember { mutableStateOf("GLS") }
+        var labelCarrier by remember { mutableStateOf("") }
         var labelMenu by remember { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
         var confirmed by remember { mutableStateOf(false) }
@@ -756,7 +756,7 @@ class MainActivity : ComponentActivity() {
                         Text("Wähle den Versandpartner. TRAKUNA öffnet dessen österreichisches Geschäftskundenportal. Absender, Empfänger, Paketdaten und Versandprodukt werden dort erfasst; das gültige Etikett wird vom Anbieter erstellt.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         ExposedDropdownMenuBox(expanded = labelMenu, onExpandedChange = { labelMenu = !labelMenu }) {
                             OutlinedTextField(
-                                value = labelCarrier,
+                                value = labelCarrier.ifBlank { "Versandpartner auswählen" },
                                 onValueChange = {},
                                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                                 readOnly = true,
@@ -776,7 +776,7 @@ class MainActivity : ComponentActivity() {
                             } catch (_: Exception) {
                                 status = "Das $labelCarrier-Geschäftskundenportal konnte nicht geöffnet werden."
                             }
-                        }, modifier = Modifier.fillMaxWidth(),
+                        }, enabled = labelCarrier in providers, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
                             Text("GESCHÄFTSKUNDENPORTAL ÖFFNEN", fontWeight = FontWeight.Bold)
                         }
