@@ -101,7 +101,7 @@ object CarrierCodeMatcher {
         // reject malformed/foreign variants without generic fallback matching.
         val normalizedPayload = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
         if (Regex("^A[A-Z]{2}\\s").containsMatchIn(normalizedPayload)) {
-            if (!normalizedPayload.startsWith("AAT ")) return null
+            if (!Regex("^AAT\\s").containsMatchIn(normalizedPayload)) return null
             val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
                 ?: return null
             return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
