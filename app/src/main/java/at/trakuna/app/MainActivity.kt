@@ -8,15 +8,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
-import android.print.PageRange
-import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
-import android.print.PrintManager
 import android.provider.Settings
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
@@ -230,6 +226,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Reads the actual PDF page count without invoking Android Print Framework.
+     * A readable page count is not proof of carrier identity or parcel association.
+     */
+    private fun readPdfPageCount(file: File?): Int? {
+        if (file == null || !file.isFile || file.length() <= 0L) return null
+        return runCatching {
+            val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            descriptor.use { parcelFileDescriptor ->
+                PdfRenderer(parcelFileDescriptor).use { renderer ->
+                    renderer.pageCount.takeIf { it > 0 }
+                }
+            }
+        }.getOrNull()
+    }
     private fun printLabel(parcels: List<ParcelEntry> = emptyList()) {
         // V4 safety barrier: side-effect-free only; never invoke PrintManager.print().
         val file = incomingLabel
@@ -238,6 +249,7 @@ class MainActivity : ComponentActivity() {
             file != null && file.isFile && FileInputStream(file).use { it.read(signature) == 5 } &&
                 signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
         }.getOrDefault(false)
+        val actualPdfPageCount = readPdfPageCount(file)
         val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull()
         val report = PrintSimulation.evaluate(
             PrintSimulationInput(
@@ -250,8 +262,10 @@ class MainActivity : ComponentActivity() {
                 exactlyOnePrinterSelected = false,
                 printerServiceConfigured = false,
                 printerConnectionVerified = false,
-                labelPageCount = null,
-                expectedPageCount = if (parcels.isEmpty()) null else parcels.size
+                labelPageCount = actualPdfPageCount,
+                // Partner labels may use one page per parcel or multiple labels per sheet.
+                // Do not assume one page equals one parcel without a verified provider format.
+                expectedPageCount = null
             )
         )
         val summary = when (report.overallStatus) {
