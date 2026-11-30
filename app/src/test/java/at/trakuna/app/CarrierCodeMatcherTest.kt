@@ -123,6 +123,13 @@ class CarrierCodeMatcherTest {
         assertEquals("DPD", CarrierCodeMatcher.suggest("]C0" + percentBarcode))
     }
 
+    @Test fun extractsTheUsersObservedDpdBarcodeExactly() {
+        val barcode = "%000403006215303748826327040"
+        assertEquals(28, barcode.length)
+        assertEquals("DPD", CarrierCodeMatcher.suggest(barcode))
+        assertEquals("06215303748826", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
+    }
+
     @Test fun recognizesStandaloneAlphanumericDpdTrackingField() {
         assertEquals("DPD", CarrierCodeMatcher.suggest("A1632532948375"))
     }
