@@ -1,4 +1,4 @@
-name: Build TRAKUNA 3.2.1
+name: Build TRAKUNA 3.2.1.1
 
 on:
   workflow_dispatch:
@@ -53,14 +53,14 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           test "$(apkanalyzer manifest application-id "$APK")" = "at.trakuna.app"
-          test "$(apkanalyzer manifest version-name "$APK")" = "3.2.1"
-          test "$(apkanalyzer manifest version-code "$APK")" = "35"
+          test "$(apkanalyzer manifest version-name "$APK")" = "3.2.1.1"
+          test "$(apkanalyzer manifest version-code "$APK")" = "36"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-3.2.1-Android
+          name: TRAKUNA-3.2.1.1-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
