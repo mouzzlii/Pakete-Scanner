@@ -31,9 +31,9 @@ object CarrierCodeMatcher {
         ) matches += "UPS"
 
         // GLS is deliberately not inferred from an isolated TrackID or numeric
-        // ParcelNumber: ShipIT defines these as separate fields and the numeric
-        // lengths overlap other carriers. Only a validated Austrian Primary2D
-        // payload below provides enough context for automatic GLS assignment.
+        // ParcelNumber in free text. ShipIT defines these as separate fields.
+        // The 1D ParcelNumber is accepted only in resolvePayload() when the
+        // scanner explicitly reports Code 128; Primary2D has its own parser.
 
         // DPD is not inferred from content length alone. Its complete Code 128
         // structure is evaluated only in resolvePayload(), where the scanner's
