@@ -35,10 +35,9 @@ object CarrierCodeMatcher {
         // lengths overlap other carriers. Only a validated Austrian Primary2D
         // payload below provides enough context for automatic GLS assignment.
 
-        // DPD's primary Code 128 barcode is 28 characters:
-        // identifier(1) + destination postal code(7) + tracking number(14)
-        // + service code(3) + destination country code(3).
-        if (dpdTrackingNumberFromBarcode(code) != null) matches += "DPD"
+        // DPD is not inferred from content length alone. Its complete Code 128
+        // structure is evaluated only in resolvePayload(), where the scanner's
+        // symbology is also known.
 
         // DHL Express business waybills are typically 10 numeric digits
         // (DHL documents a maximum length of 11 for the AWB field).
@@ -95,7 +94,7 @@ object CarrierCodeMatcher {
      * URLs and structured text often wrap the actual tracking ID in other data.
      * Only complete tokens that independently match a known carrier format are accepted.
      */
-    fun resolvePayload(raw: String): CarrierPayloadMatch? {
+    fun resolvePayload(raw: String, source: String = ""): CarrierPayloadMatch? {
         // A ShipIT country-prefixed 2D payload is a structured label, not a
         // bag of carrier-like tokens. Accept the verified Austrian matrix only;
         // reject malformed/foreign variants without generic fallback matching.
@@ -105,6 +104,19 @@ object CarrierCodeMatcher {
             val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
                 ?: return null
             return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
+        }
+
+        // DPD Code 128 must be confirmed by scanner symbology as well as
+        // its complete 28-character structure. The only locally verified
+        // routing identifier is '%' from the user's real DPD label sample.
+        // Unknown routing identifiers are deliberately left unassigned.
+        if (source == "Barcode:CODE_128") {
+            val dpdTrackingNumber = dpdTrackingNumberFromBarcode(
+                ParcelCodeNormalizer.normalize(raw)
+            )
+            if (dpdTrackingNumber != null) {
+                return CarrierPayloadMatch("DPD", dpdTrackingNumber)
+            }
         }
 
         // Some Hermes QR payloads wrap the shipment ID in a URL or structured
@@ -174,11 +186,10 @@ object CarrierCodeMatcher {
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
         if (code.length != 28) return null
-        // DPD reserves '%' and '!' as identification tags for its own
-        // Code 128 labels. Customer-created barcodes must not start with them.
-        // Accept these documented reserved tags as well as alphanumeric IDs.
-        val identifier = code.first()
-        if (!(identifier.isLetterOrDigit() || identifier == '%' || identifier == '!')) return null
+        // DPD's specification says the identifier comes from its routing
+        // database. '%' is the only identifier verified against the user's
+        // actual DPD scan; never guess other tags.
+        if (code.first() != '%') return null
         if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
         // DPD defines the tracking field as 4 alphanumeric + 10 numeric characters.
