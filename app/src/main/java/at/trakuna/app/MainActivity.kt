@@ -608,13 +608,9 @@ class MainActivity : ComponentActivity() {
                             color = TextMain
                         )
                     }
-                    val pages = buildList {
-                        add("START")
-                        add("SENDUNGEN")
-                        if (selectedHandoffReady) add("PORTAL")
-                        if (incomingLabel != null) add("DRUCKEN")
-                        add("MEHR")
-                    }
+                    // Keep the persistent navigation to three primary destinations.
+                    // Portal and print are contextual workflow screens, not permanent tabs.
+                    val pages = listOf("START", "SENDUNGEN", "MEHR")
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         pages.forEach { page ->
                             val tint = if (activePage == page) Gold else SteelGray
@@ -663,7 +659,12 @@ class MainActivity : ComponentActivity() {
                                 Text("›", color = ElectricBlue, fontSize = 28.sp)
                             }
                         }
-                        Text("Die Sendungsliste und Einstellungen findest du oben in der Navigation.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                        if (incomingLabel != null) {
+                            OutlinedButton(onClick = { activePage = "DRUCKEN" }, modifier = Modifier.fillMaxWidth()) {
+                                Text("▤  IMPORTIERTES ETIKETT DRUCKEN")
+                            }
+                        }
+                        Text("Sendungsliste und Einstellungen findest du in der Navigation.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     if (activePage == "ANNAHME") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
@@ -901,6 +902,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "PORTAL") {
+                        TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
                         Text("ANBIETERPORTAL", color = Gold, fontWeight = FontWeight.Bold)
                         Text("TRAKUNA kopiert die ausgewählten Nummern und öffnet das offizielle Geschäftskundenportal. Dort musst du die Sendungen selbst prüfen und verarbeiten. Ein Portalstart bestätigt keine Buchung oder Annahme.", color = TextMain)
                         if (selectedParcels.isEmpty()) {
@@ -923,6 +925,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "DRUCKEN") {
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
                         OutlinedButton(onClick = { try { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) } catch (_: Exception) { printMessage = "Druckdienste in Android-Einstellungen verwalten." } }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE EINRICHTEN", color = ElectricBlue) }
                         if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
                     }
