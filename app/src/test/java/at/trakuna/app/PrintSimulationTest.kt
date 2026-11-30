@@ -48,6 +48,18 @@ class PrintSimulationTest {
         assertEquals(SimulationStatus.FAIL, report.overallStatus)
     }
 
+    @Test fun readablePageCountWithoutKnownProviderLayoutRemainsUnknown() {
+        val report = PrintSimulation.evaluate(validInput().copy(expectedPageCount = null))
+        assertEquals(SimulationStatus.UNKNOWN, report.labelStatus)
+        assertEquals(SimulationStatus.UNKNOWN, report.overallStatus)
+        assert(report.details.any { it.contains("Seiten erkannt: 1") })
+    }
+
+    @Test fun unreadablePdfPageCountRemainsUnknown() {
+        val report = PrintSimulation.evaluate(validInput().copy(labelPageCount = null))
+        assertEquals(SimulationStatus.UNKNOWN, report.labelStatus)
+        assertEquals(SimulationStatus.UNKNOWN, report.overallStatus)
+    }
     @Test fun invalidPdfFailsBeforeAnyPrintHandoff() {
         val report = PrintSimulation.evaluate(validInput().copy(validPdfSignature = false))
         assertEquals(SimulationStatus.FAIL, report.fileStatus)
