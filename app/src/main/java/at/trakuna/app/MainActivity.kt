@@ -54,7 +54,6 @@ private val TextMain = Color(0xFFE8EDF0)
 private val TextMuted = Color(0xFFA8B4BA)
 private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
-private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
@@ -765,7 +764,7 @@ class MainActivity : ComponentActivity() {
                         if (incomingLabel != null) {
                             if (selectedParcels.isNotEmpty()) printSelectionConfirmVisible = true
                             else printConfirmVisible = true
-                        } else printMessage = "Bitte zuerst das PDF-/Bildetikett im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
+                        } else printMessage = "Bitte zuerst das Original-PDF im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
                     }, modifier = Modifier.fillMaxWidth()
                         .background(Gold, RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
@@ -1245,8 +1244,8 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text("Importiertes Testdokument: $incomingLabelName")
-                                    Text("Die Simulation prüft nur Dateisignatur und verfügbare PDF-Seitenzahl. Anbieterzuordnung, Druckerverbindung und reale Ausgabe bleiben UNKNOWN, solange sie nicht belegt sind.")
+                                    Text("Herstelleretikett: $incomingLabelName")
+                                    Text("Das Original-PDF wird geprüft und anschließend an den Android-Druckdialog übergeben. Die tatsächliche Druckausgabe hängt vom installierten Druckdienst und Drucker ab.")
                                 }
                             },
                             confirmButton = {
