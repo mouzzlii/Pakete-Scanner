@@ -107,8 +107,18 @@ object CarrierCodeMatcher {
         // routing identifier is '%' from the user's real DPD label sample.
         // Unknown routing identifiers are deliberately left unassigned.
         if (source == "Barcode:CODE_128") {
+            val code128Value = ParcelCodeNormalizer.normalize(raw)
+
+            // GLS ShipIT Primary1D is the printed ParcelNumber. On the
+            // photographed Austrian label it is 11 digits (38217720195).
+            // Restrict recognition to a scanner-confirmed Code 128 value;
+            // the same digits in free text remain unassigned.
+            if (Regex("^[0-9]{11,12}$").matches(code128Value)) {
+                return CarrierPayloadMatch("GLS", code128Value)
+            }
+
             val dpdTrackingNumber = dpdTrackingNumberFromBarcode(
-                ParcelCodeNormalizer.normalize(raw)
+                code128Value
             )
             if (dpdTrackingNumber != null) {
                 return CarrierPayloadMatch("DPD", dpdTrackingNumber)
