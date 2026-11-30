@@ -830,11 +830,7 @@ class MainActivity : ComponentActivity() {
                             )
                             OutlinedButton(
                                 onClick = {
-                                    try {
-                                        status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet."
-                                    } catch (_: Exception) {
-                                        status = "Android-Druckeinstellungen konnten nicht geöffnet werden."
-                                    }
+                                    status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet."
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("DRUCKERTEST NICHT VERFÜGBAR") }
@@ -1124,7 +1120,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (activePage == "DRUCKEN") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
-                        OutlinedButton(onClick = { try { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." } catch (_: Exception) { printMessage = "Druckdienste in Android-Einstellungen verwalten." } }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE (IN TESTVERSION DEAKTIVIERT)", color = ElectricBlue) }
+                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE (IN TESTVERSION DEAKTIVIERT)", color = ElectricBlue) }
                         if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
                     }
                     if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
@@ -1325,21 +1321,20 @@ class MainActivity : ComponentActivity() {
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Die Etikettdatei wird lokal geprüft. Es wird kein Druckauftrag gestartet.")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
-                                    Text("Drucker, Papierformat und weitere Druckoptionen kannst du im nächsten Android-Dialog kontrollieren.")
+                                    Text("Es wird kein Android-Druckdialog geöffnet und kein Druckauftrag gestartet.")
                                 }
                             },
                             confirmButton = {
                                 TextButton(onClick = {
                                     printConfirmVisible = false
                                     printLabel(selectedParcels)
-                                }) { Text("BESTÄTIGEN & DRUCKEN") }
+                                }) { Text("SIMULATION STARTEN") }
                             },
                             dismissButton = {
                                 Row {
                                     TextButton(onClick = {
                                         printConfirmVisible = false
-                                        try { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }
-                                        catch (_: Exception) { printMessage = "Druckeinstellungen konnten nicht geöffnet werden." }
+                                        status = "TEST ONLY: Druckeinstellungen sind deaktiviert."
                                     }) { Text("BEARBEITEN") }
                                     TextButton(onClick = { printConfirmVisible = false }) { Text("ABBRECHEN") }
                                 }
