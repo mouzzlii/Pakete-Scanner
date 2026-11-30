@@ -9,7 +9,6 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import android.provider.Settings
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -1149,7 +1148,7 @@ class MainActivity : ComponentActivity() {
                                     if (grouped.size == 1) {
                                         val (partner, parcels) = grouped.entries.first()
                                         openProviderPortal(partner, parcels)
-                                        // Clipboard/portal launch is only a handoff aid, never a completion signal.
+                                        // TEST ONLY: the selected parcel group is used only as simulation input.
                                         selectedHandoffReady = true
                                         activePage = "PORTAL"
                                     } else {
