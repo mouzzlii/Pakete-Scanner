@@ -144,7 +144,7 @@ object CarrierCodeMatcher {
      * and Primary1D values are intentionally not interpreted as TrackIDs.
      */
     private fun glsTrackIdFromAustrianPrimary2d(raw: String): String? {
-        val payload = raw.trim().removePrefix("]Q3").trim()
+        val payload = raw.trim().removePrefix("]Q3").trim().uppercase(java.util.Locale.ROOT)
         val fields = payload.split(Regex("\\s+"))
         if (fields.size != 7) return null
         if (fields[0] != "AAT") return null
