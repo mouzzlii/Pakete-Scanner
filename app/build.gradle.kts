@@ -10,15 +10,15 @@ android {
         applicationId = "at.trakuna.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 37
-        versionName = "3.2.1.2"
+        versionCode = 38
+        versionName = "3.2.1.3"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
