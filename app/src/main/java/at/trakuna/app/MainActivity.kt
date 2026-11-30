@@ -1130,7 +1130,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (activePage == "DRUCKEN") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
-                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE ÖFFNEN", color = ElectricBlue) }
+                        OutlinedButton(onClick = { runCatching { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) }.onFailure { status = "Android-Druckeinstellungen konnten nicht geöffnet werden." } }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE ÖFFNEN", color = ElectricBlue) }
                         if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
                     }
                     if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
@@ -1331,7 +1331,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = {
                                     printConfirmVisible = false
                                     printLabel(selectedParcels)
-                                }) { Text("SIMULATION STARTEN") }
+                                }) { Text("DRUCKDIALOG ÖFFNEN") }
                             },
                             dismissButton = {
                                 Row {
