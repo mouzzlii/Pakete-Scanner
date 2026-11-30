@@ -159,8 +159,7 @@ class MainActivity : ComponentActivity() {
         try {
             val mime = (intent.type ?: contentResolver.getType(uri).orEmpty()).substringBefore(';').trim().lowercase(Locale.ROOT)
             val isPdf = mime == "application/pdf"
-            val isImage = mime.startsWith("image/")
-            require(isPdf || isImage) { "Nur PDF- oder Bildetiketten werden angenommen." }
+            require(isPdf) { "Bitte das Original-PDF direkt im Herstellerportal herunterladen. Bildkonvertierung ist deaktiviert, damit das Etikettenformat unverändert bleibt." }
 
             val sourceFile = File(filesDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
             source = sourceFile
@@ -180,27 +179,17 @@ class MainActivity : ComponentActivity() {
             } ?: throw IllegalStateException("Datei nicht lesbar")
             require(sourceFile.length() > 0L) { "Leere Datei" }
 
-            val prepared = if (isPdf) {
-                val signature = ByteArray(5)
-                val count = FileInputStream(sourceFile).use { it.read(signature) }
-                require(count == 5 && signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
-                    "PDF-Signatur ungültig."
-                }
-                sourceFile
-            } else {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
-                val pixels = bounds.outWidth.toLong() * bounds.outHeight.toLong()
-                require(bounds.outWidth > 0 && bounds.outHeight > 0 && pixels in 1..MAX_PARTNER_IMAGE_PIXELS) {
-                    "Bildgröße nicht unterstützt (max. 8 Megapixel)."
-                }
-                imageToPdf(sourceFile).also { sourceFile.delete() }
+            val signature = ByteArray(5)
+            val count = FileInputStream(sourceFile).use { it.read(signature) }
+            require(count == 5 && signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
+                "PDF-Signatur ungültig."
             }
+            val prepared = sourceFile
 
             val previous = incomingLabel
             incomingLabel = prepared
             if (previous != null && previous != prepared) previous.delete()
-            incomingLabelName = if (isPdf) "Partneretikett (PDF)" else "Partneretikett (Bild → PDF)"
+            incomingLabelName = "Herstelleretikett (Original-PDF)"
             getSharedPreferences("trakuna-print", MODE_PRIVATE).edit()
                 .putString("incoming-label-path", prepared.absolutePath)
                 .putString("incoming-label-name", incomingLabelName)
@@ -210,7 +199,7 @@ class MainActivity : ComponentActivity() {
             returnedLabel = true
         } catch (_: Exception) {
             source?.delete()
-            printMessage = "Etikett abgewiesen. Nur gültige PDF-/Bilddateien bis 20 MB und Bilder bis 8 MP werden angenommen."
+            printMessage = "Etikett abgewiesen. Bitte ein gültiges Hersteller-Original-PDF bis 20 MB übergeben."
         }
     }
 
