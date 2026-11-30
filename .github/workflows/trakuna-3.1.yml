@@ -1,11 +1,11 @@
-name: Build TRAKUNA 3.2.1.2
+name: Build TRAKUNA 3.2.1.3
 
 on:
   workflow_dispatch:
   push:
     branches:
       - integration/trakuna-3.2.1
-      - feature/trakuna-customer-intake-label-3.2.1.2
+      - feature/trakuna-customer-intake-label-3.2.1.3
   pull_request:
     branches:
       - trakuna-2.0-hardening
@@ -54,14 +54,14 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           test "$(apkanalyzer manifest application-id "$APK")" = "at.trakuna.app"
-          test "$(apkanalyzer manifest version-name "$APK")" = "3.2.1.2"
-          test "$(apkanalyzer manifest version-code "$APK")" = "37"
+          test "$(apkanalyzer manifest version-name "$APK")" = "3.2.1.3"
+          test "$(apkanalyzer manifest version-code "$APK")" = "38"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-3.2.1.2-Android
+          name: TRAKUNA-3.2.1.3-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
