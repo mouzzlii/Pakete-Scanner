@@ -430,10 +430,15 @@ class MainActivity : ComponentActivity() {
         var editCarrier by remember { mutableStateOf("") }
         var editMenu by remember { mutableStateOf(false) }
         val selectedParcels = batch.filter { it.id in selectedIds }
+        val normalizedSearch = ParcelCodeNormalizer.normalize(searchQuery)
         val visibleBatch = batch.filter {
-            searchQuery.isBlank() || it.code.contains(searchQuery.trim(), ignoreCase = true) ||
+            searchQuery.isBlank() || it.code.contains(normalizedSearch, ignoreCase = true) ||
                 it.carrier.contains(searchQuery.trim(), ignoreCase = true)
         }
+        val groupedVisibleBatch = visibleBatch
+            .groupBy { it.carrier }
+            .toSortedMap(compareBy { partner -> providers.indexOf(partner).let { if (it < 0) Int.MAX_VALUE else it } })
+            .mapValues { (_, parcels) -> parcels.sortedBy { it.code } }
 
         LaunchedEffect(returnedLabel) {
             if (returnedLabel) {
@@ -597,7 +602,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("TRAKUNA 3.2.1.2", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("TRAKUNA ${BuildConfig.VERSION_NAME}", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
                                 Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
                             }
                         }
@@ -848,7 +853,7 @@ class MainActivity : ComponentActivity() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Gold)
                         Spacer(Modifier.weight(1f))
-                        Text("${batch.size} Pakete", color = SteelGray, fontWeight = FontWeight.SemiBold)
+                        Text("${visibleBatch.size} / ${batch.size} Pakete", color = SteelGray, fontWeight = FontWeight.SemiBold)
                     }
                     val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
                     OutlinedButton(onClick = {
@@ -859,36 +864,49 @@ class MainActivity : ComponentActivity() {
                     }
                     if (batch.isEmpty()) {
                         Text("Noch keine Pakete gescannt.", style = MaterialTheme.typography.bodySmall)
+                    } else if (visibleBatch.isEmpty()) {
+                        Text("Keine Sendung zu „${searchQuery.trim()}“ gefunden.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     } else {
-                        LazyColumn(Modifier.height(260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(visibleBatch, key = { it.id }) { item ->
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Panel),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, SteelGray.copy(alpha = 0.7f))
-                                ) {
-                                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(
-                                            checked = item.id in selectedIds,
-                                            onCheckedChange = { checked ->
-                                                selectedIds = if (checked) selectedIds + item.id else selectedIds - item.id
-                                                selectedHandoffReady = false
+                        LazyColumn(Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            groupedVisibleBatch.forEach { (partner, parcels) ->
+                                item(key = "partner-$partner") {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(partner.uppercase(Locale.ROOT), fontWeight = FontWeight.Bold, color = Gold)
+                                        Spacer(Modifier.weight(1f))
+                                        Text("${parcels.size}", color = SteelGray, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                                items(parcels, key = { it.id }) { item ->
+                                    Card(
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = CardDefaults.cardColors(containerColor = Panel),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, SteelGray.copy(alpha = 0.7f))
+                                    ) {
+                                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = item.id in selectedIds,
+                                                onCheckedChange = { checked ->
+                                                    selectedIds = if (checked) selectedIds + item.id else selectedIds - item.id
+                                                    selectedHandoffReady = false
+                                                }
+                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                Text(item.code, fontWeight = FontWeight.SemiBold)
                                             }
-                                        )
-                                        Column(Modifier.weight(1f)) {
-                                            Text(item.code, fontWeight = FontWeight.SemiBold)
-                                            Text(item.carrier, style = MaterialTheme.typography.bodySmall, color = SteelGray)
+                                            TextButton(onClick = {
+                                                editId = item.id
+                                                editCode = item.code
+                                                editCarrier = item.carrier
+                                                editVisible = true
+                                            }) { Text("Bearbeiten") }
+                                            TextButton(onClick = {
+                                                batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
+                                                batch = batch.filterNot { it.id == item.id }; saveBatch(batch); confirmed = false; selectedIds = selectedIds - item.id; selectedHandoffReady = false
+                                            }) { Text("Entfernen") }
                                         }
-                                        TextButton(onClick = {
-                                            editId = item.id
-                                            editCode = item.code
-                                            editCarrier = item.carrier
-                                            editVisible = true
-                                        }) { Text("Bearbeiten") }
-                                        TextButton(onClick = {
-                                            batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
-                                            batch = batch.filterNot { it.id == item.id }; saveBatch(batch); confirmed = false; selectedIds = selectedIds - item.id; selectedHandoffReady = false
-                                        }) { Text("Entfernen") }
                                     }
                                 }
                             }
