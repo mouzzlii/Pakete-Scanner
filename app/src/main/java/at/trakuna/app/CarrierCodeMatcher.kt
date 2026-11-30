@@ -31,11 +31,10 @@ object CarrierCodeMatcher {
         ) matches += "UPS"
 
         // Official GLS identifiers:
-        // - TrackID: exactly 8 characters with at least one letter and one
-        //   digit. Purely numeric/alpha lookalikes are not accepted as TrackIDs.
+        // - TrackID: exactly 8 alphanumeric characters (GLS ShipIT field definition).
         // - ParcelNumber: 11 or 12 digits. Twelve digits overlap with other
         //   carriers and therefore remain ambiguous unless QR/context resolves it.
-        if (Regex("^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{8}$").matches(code)) matches += "GLS"
+        if (Regex("^[A-Z0-9]{8}$").matches(code)) matches += "GLS"
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
 
         // DPD's primary Code 128 barcode is 28 characters:
@@ -43,9 +42,15 @@ object CarrierCodeMatcher {
         // + service code(3) + destination country code(3).
         if (dpdTrackingNumberFromBarcode(code) != null) matches += "DPD"
 
-        // FedEx Express uses 12-digit tracking numbers (also present inside
-        // longer barcode payloads) and 14-digit tracking identifiers.
-        // These lengths overlap with GLS (12) and DPD/Hermes (14).
+        // DHL Express business waybills are typically 10 numeric digits
+        // (DHL documents a maximum length of 11 for the AWB field).
+        // DHL eCommerce/Parcel formats vary by product and country and are
+        // deliberately not guessed from a generic numeric length.
+        if (Regex("^[0-9]{10}$").matches(code)) matches += "DHL"
+
+        // FedEx Express uses 12-digit tracking numbers; current label formats
+        // can carry a 14-digit tracking number/Form ID. The 12-digit value
+        // overlaps with GLS ParcelNumber and UPS tracking formats.
         if (Regex("^[0-9]{12}$").matches(code) || Regex("^[0-9]{14}$").matches(code)) {
             matches += "FedEx"
         }
@@ -142,7 +147,7 @@ object CarrierCodeMatcher {
             .find(payload)
             ?.groupValues
             ?.get(1)
-            ?.takeIf { it.any(Char::isLetter) && it.any(Char::isDigit) }
+            ?.takeIf { Regex("^[A-Z0-9]{8}$").matches(it) }
     }
 
     /**

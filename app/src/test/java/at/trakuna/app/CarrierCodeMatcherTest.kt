@@ -27,18 +27,26 @@ class CarrierCodeMatcherTest {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
     }
 
-    @Test fun requiresMixedAlphaNumericEightCharacterGlsTrackId() {
+    @Test fun acceptsEightCharacterAlphanumericGlsTrackIdField() {
         assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
         assertEquals("GLS", CarrierCodeMatcher.suggest("T3ST1234"))
-        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
-        assertNull(CarrierCodeMatcher.suggest("81234567"))
+        assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
+        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
+        assertNull(CarrierCodeMatcher.suggest("8123456"))
     }
 
     @Test fun recognizesObservedElevenDigitGlsParcelNumber() {
         assertEquals("GLS", CarrierCodeMatcher.suggest("31220879741"))
     }
 
-    @Test fun leavesTwelveDigitGlsNumberAmbiguousWithFedExAndUps() {
+    @Test fun recognizesUserReportedTwelveDigitGlsParcelNumberAsGlsCandidate() {
+        // GLS ShipIT documents an 11- or 12-digit ParcelNumber. The exact
+        // 12-digit value remains ambiguous without the full label context.
+        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("926026658768"))
+        assertNull(CarrierCodeMatcher.suggest("926026658768"))
+    }
+
+    @Test fun leavesOtherTwelveDigitNumbersAmbiguousWithFedExAndUps() {
         assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
         assertNull(CarrierCodeMatcher.suggest("123456789012"))
     }
@@ -115,6 +123,13 @@ class CarrierCodeMatcherTest {
         assertEquals("DPD", CarrierCodeMatcher.suggest("]C0" + percentBarcode))
     }
 
+    @Test fun extractsTheUsersObservedDpdBarcodeExactly() {
+        val barcode = "%000403006215303748826327040"
+        assertEquals(28, barcode.length)
+        assertEquals("DPD", CarrierCodeMatcher.suggest(barcode))
+        assertEquals("06215303748826", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
+    }
+
     @Test fun recognizesStandaloneAlphanumericDpdTrackingField() {
         assertEquals("DPD", CarrierCodeMatcher.suggest("A1632532948375"))
     }
@@ -160,6 +175,11 @@ class CarrierCodeMatcherTest {
         assertEquals("UPS", CarrierCodeMatcher.suggest("1Z9999999999999999"))
         assertEquals("UPS", CarrierCodeMatcher.suggest("T1234567890"))
         assertEquals("UPS", CarrierCodeMatcher.suggest("123456789"))
+    }
+
+    @Test fun recognizesDhlExpressTenDigitBusinessWaybill() {
+        assertEquals(setOf("DHL"), CarrierCodeMatcher.candidates("1234567890"))
+        assertEquals("DHL", CarrierCodeMatcher.suggest("1234567890"))
     }
 
     @Test fun extractsHermesFourteenDigitIdOnlyWithHermesQrContext() {

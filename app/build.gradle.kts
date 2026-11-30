@@ -10,8 +10,8 @@ android {
         applicationId = "at.trakuna.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 36
-        versionName = "3.2.1.1"
+        versionCode = 37
+        versionName = "3.2.1.2"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -1,14 +1,71 @@
-# TRAKUNA 3.2.1.1 – Entwicklungsstand
+# TRAKUNA 3.2.1.2 – Entwicklungsstand
 
 ## Versionsfolge
 Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
+
+## Änderungen in 3.2.1.2
+
+- Android-Version angehoben: `versionName 3.2.1.2`, `versionCode 37`.
+- Startoberfläche neu geordnet: zwei getrennte Hauptabläufe „Kundenannahme“ und „Versandlabel erstellen“ statt aller Arbeitsaktionen auf einer Seite.
+- Kundenannahme als eigener Ablauf: QR-Code, DataMatrix, PDF417, Aztec und lineare Paketlabel-Barcodes werden über Google Code Scanner gelesen; manuelle Eingabe bleibt verfügbar.
+- 12-stellige GLS-ParcelNumbers werden als GLS-kompatibler Geschäftskunden-Kandidat sichtbar gemacht. Da dieselbe Ziffernlänge bei UPS/FedEx vorkommen kann, erfolgt keine ungesicherte automatische Zuordnung. GLS steht bei der Bestätigung an erster Stelle.
+- GLS ShipIT TrackID: Die offizielle Felddefinition lautet acht alphanumerische Zeichen. Der Matcher wurde von einer zusätzlichen, nicht dokumentierten Mischzeichen-Bedingung auf das dokumentierte Feldformat korrigiert.
+- Versandlabel-Ablauf: Anbieter auswählen und offizielles österreichisches Geschäftskundenportal öffnen. Nach dem Download kann das Label weiterhin über „Teilen → TRAKUNA“ importiert und gedruckt werden.
+- Direkte Versandbuchung und Label-Erstellung über Carrier-APIs sind weiterhin nicht implementiert; TRAKUNA kennzeichnet die Portalübergabe ausdrücklich als manuellen Zwischenschritt.
+- Keine Kundendaten werden für eine nicht verfügbare API zwischengespeichert oder an nicht freigegebene Endpunkte übertragen.
+
+## Recherche – österreichische Geschäftskundenformate (30.11.2026)
+
+### GLS Österreich / ShipIT
+- `TrackID`: acht alphanumerische Zeichen.
+- `ParcelNumber`: 11 oder 12 Ziffern (in den aktuellen REST-Feldern als 12-stellige numerische ParcelNumber dokumentiert; die österreichischen ShipIT-Beispiele zeigen 12 Ziffern).
+- Die österreichischen Erstellungsbeispiele geben beide Kennungen getrennt zurück: `TrackID`, `ParcelNumber`, `Barcodes.Primary2D` und je nach Auftrag `Barcodes.Primary1D`.
+- Der `Primary2D`-Payload enthält die GLS-TrackID unmittelbar vor dem `AA`-Marker; der offizielle österreichische Beispielpayload beginnt mit `AAT`. Daher muss ein kompletter GLS-2D-Payload bevorzugt ausgewertet werden. Ein allein gescannter 12-stelliger 1D-Wert bleibt ohne Labelkontext mehrdeutig.
+- Offizielle Unterlagen: https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_shipment_processing.html ; https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_web_service_requests_samples.html ; https://gls-group.eu/AT/en/sending-parcel/shiping-information/dispatch-system/
+
+### DPD
+- DPD Parcel Label Specification 2.4.1 beschreibt den primären Code-128-Barcode mit 28 Zeichen: Identifikationskennzeichen (1), Ziel-PLZ (7), Trackingnummer (14), Servicecode (3), Zielländercode (3). Die 14-stellige Trackingnummer ist im vollständigen Barcode an Position 9–22 enthalten.
+- Das Format ist eine DPD-Gruppenspezifikation; die konkrete technische Freischaltung und die Schnittstelle für DPD Österreich müssen weiterhin mit DPD Österreich bestätigt werden. DPD Österreich weist Geschäftskunden auf einen eigenen Businesskontakt hin; deutsche Webservice-Angaben werden nicht ungeprüft auf Österreich übertragen.
+- Offizielle Unterlagen: https://esolutions.dpd.com/dokumente/DPD_Paketschein_Spezifikation_2.4.1_DE.pdf ; https://www.dpd.com/at/de/support/kontakt/
+
+### UPS
+- Die offizielle UPS-Trackinghilfe nennt die üblichen Formate `1Z` + 16 Zeichen, 12 Ziffern, `T` + 10 Ziffern und 9 Ziffern. UPS weist zusätzlich darauf hin, dass weitere Referenznummern zwischen 7 und 20 Zeichen existieren können; solche Referenzen sind nicht automatisch Paketnummern.
+- 12-stellige UPS-Nummern überschneiden sich mit GLS-ParcelNumber und FedEx-Express-Tracking. Ohne vollständigen Labelkontext keine automatische Zuordnung.
+- Offizielle Unterlagen: https://www.ups.com/us/en/support/tracking-support ; https://developer.ups.com/api/reference/tracking/appendix
+
+### DHL
+- DHL Express: Der offizielle MyDHL-API-Leitfaden nennt eine maximale AWB-Länge von 11 Zeichen; die übliche DHL-Express-Waybillnummer umfasst 10 Ziffern.
+- DHL eCommerce, DHL Parcel und weitere DHL-Geschäftsbereiche nutzen abweichende, teils alphanumerische und länderspezifische Formate. Diese werden nicht pauschal als DHL Express erkannt.
+- Für TRAKUNA wird vorerst nur das klar dokumentierte 10-stellige DHL-Express-Waybill-Format automatisch als DHL-Kandidat erkannt.
+- Offizielle Unterlagen: https://developer.dhl.com/sites/default/files/2026-02/DHL%20EXPRESS%20-%20MyDHL%20API%20-%20SOAP%20Developer%20Guide%20-%20v2.40_0.pdf ; https://www.dhl.com/at-en/home/tracking.html
+
+### FedEx
+- Die österreichische FedEx-Ship-API-Dokumentation beschreibt 12-stellige FedEx-Express-Sendungsnummern; im ASTRA-Barcode liegen sie an den Positionen 17–28 eines 32-stelligen Barcodes. Beim neuen FDX-1D-Barcode liegen 14 Stellen an den Positionen 21–34; die 12-stellige Expressnummer bleibt die fachliche Sendungsnummer.
+- FedEx-Labelvalidierung kann eine 14-stellige Trackingnummer/Form-ID verlangen. 12-stellige Nummern überschneiden sich mit GLS und UPS; 14-stellige Nummern mit DPD/Hermes. Vollständiger Barcode-/Labelkontext hat Vorrang.
+- Offizielle Unterlagen: https://developer.fedex.com/api/de-at/catalog/ship/docs.html ; https://developer.fedex.com/api/de-at/catalog/track/docs.html
+
+### Österreichische Post
+- Der Geschäftskunden-IdentCode ist kein beliebiger 22-stelliger Code: Position 1–2 Ursprung/Land bzw. Partner-ID (für Post Österreich `10`), 3–7 vertragliche Kundennummer, 8–15 fortlaufende Sendungsnummer, 16–17 Produkt-/Prozesscode, 18–21 Ziel-PLZ bzw. Zielland, 22 Prüfziffer.
+- Das Geschäftskundenhandbuch dokumentiert Code 128 Subset C mit 22 Ziffern und eine zusätzliche interne Prüfziffer sowie die Prüfsumme nach Modulo 10 / Gewichtung 3:1. Die bestehende Prüfziffer-/Produktcode-Prüfung muss deshalb mit realen, freigegebenen Post-Testlabels validiert werden.
+- Offizielle Unterlagen: https://www.post.at/g/c/paket-kundensoftware-geschaeftlich ; https://assets.post.at/-/media/Dokumente/En/Geschaeftlich/Versenden/Paket/Labelling_and_Pre_Advice_Manual_V6-1_ENG.pdf
+
+### Hermes Österreich
+- Die Hermes-Österreich-Geschäftskundenseite bestätigt Geschäftskundenportal, Webservice und individuelle Vollintegration bzw. Datenaustausch über Versandsoftwarepartner.
+- Eine öffentlich zugängliche technische Feld-/Barcode-Spezifikation für die österreichische Business-Sendungsnummer konnte nicht verifiziert werden. Die beobachteten lokalen Muster (u. a. `104160...`) bleiben deshalb ausdrücklich empirische Testmuster, keine allgemein bestätigte Hermes-AT-Spezifikation.
+- Offizielle Unterlagen: https://www.myhermes.at/geschaeftskunden/uebersicht/ ; https://www.myhermes.at/metanavigation/agb/agb-geschaeftskunden/
+
+## Abgrenzung: Kundenannahme vs. Versandlabelerstellung
+- **Kundenannahme:** Ein Kunde bringt ein bereits etikettiertes Paket. TRAKUNA scannt das vorhandene Label, extrahiert die verfügbaren Kennungen und sichert eine eindeutige Anbieterzuordnung bzw. fragt bei Mehrdeutigkeit nach.
+- **Versandlabelerstellung:** Ein Kunde möchte ein neues Paket versenden. Dafür sind Absender, Empfänger, Paketdaten, Produkt und ggf. Zusatzleistungen nötig. TRAKUNA öffnet aktuell das ausgewählte Geschäftskundenportal; die Eingabe, Buchung und Labelerstellung finden dort statt. Das zurückgelieferte PDF/Bild kann in TRAKUNA importiert und gedruckt werden.
+- Ein Kunden-Retouren-/Abgabe-QR, ein Berechtigungs-/Shopcode und ein bereits gebuchtes Versandlabel sind unterschiedliche Codearten. Opaque QR-Payloads dürfen nicht als Trackingnummer gespeichert oder an ein Carrier-Portal weitergereicht werden.
+- **Nicht umgesetzt:** direkte API-Buchung, API-Labelabruf, vorausgefüllte Empfängerformulare, universelle Druckersteuerung oder bestätigte Paketannahme durch den Transporteur.
 
 ## Änderung in 3.2.1.1
 - Android-Version angehoben: `versionName 3.2.1.1`, `versionCode 36`.
 - DPD-Code-128: reservierte Kennzeichen `%` und `!` werden als gültige DPD-Identifikatoren akzeptiert; die 14-stellige Sendungsnummer wird aus dem 28-stelligen Barcode extrahiert.
 - Regressionstests decken beide Kennzeichen sowie einen Scanner-AIM-Präfix ab.
-- GLS TrackID mit acht Zeichen wird nur dann automatisch als GLS erkannt, wenn mindestens ein Buchstabe und mindestens eine Ziffer vorkommen.
-- Reine achtstellige Zahlenfolgen und reine Buchstabenfolgen werden nicht mehr als GLS TrackID fehlklassifiziert.
+- GLS TrackID mit acht alphanumerischen Zeichen wird gemäß ShipIT-Felddefinition erkannt.
+- Achtstellige alphanumerische GLS-TrackIDs können auch vollständig numerisch oder alphabetisch sein; die automatische Zuordnung gilt nur für exakt passende 8-Zeichen-Codes.
 - Die GLS-QR-Extraktion verwendet dieselbe strenge Regel wie die direkte Codeerkennung.
 - Bestehende GLS-Sendungsnummern mit elf Ziffern bleiben als separates Format erhalten.
 - Regressionstests decken gemischte TrackIDs, reine Zahlen-/Buchstabenfolgen, QR-Payloads und den bekannten Testcode Z4EIOR5P ab.
