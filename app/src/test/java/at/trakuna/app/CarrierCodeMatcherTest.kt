@@ -23,53 +23,34 @@ class CarrierCodeMatcherTest {
         assertFalse(sanitized.joinToString("\n").contains("8721335813708"))
     }
 
-    @Test fun recognizesObservedAlphanumericGlsCode() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
+    @Test fun doesNotAssignAnIsolatedEightCharacterTokenToGls() {
+        assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
+        assertNull(CarrierCodeMatcher.suggest("T3ST1234"))
+        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
+        assertNull(CarrierCodeMatcher.suggest("81234567"))
     }
 
-    @Test fun acceptsEightCharacterAlphanumericGlsTrackIdField() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
-        assertEquals("GLS", CarrierCodeMatcher.suggest("T3ST1234"))
-        assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
-        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
-        assertNull(CarrierCodeMatcher.suggest("8123456"))
-    }
-
-    @Test fun recognizesObservedElevenDigitGlsParcelNumber() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("31220879741"))
-    }
-
-    @Test fun recognizesUserReportedTwelveDigitGlsParcelNumberAsGlsCandidate() {
-        // GLS ShipIT documents an 11- or 12-digit ParcelNumber. The exact
-        // 12-digit value remains ambiguous without the full label context.
-        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("926026658768"))
+    @Test fun doesNotAssignIsolatedGlsParcelNumberLengthsToGls() {
+        assertNull(CarrierCodeMatcher.suggest("31220879741"))
+        assertEquals(setOf("FedEx", "UPS"), CarrierCodeMatcher.candidates("926026658768"))
         assertNull(CarrierCodeMatcher.suggest("926026658768"))
-    }
-
-    @Test fun leavesOtherTwelveDigitNumbersAmbiguousWithFedExAndUps() {
-        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
+        assertEquals(setOf("FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
         assertNull(CarrierCodeMatcher.suggest("123456789012"))
     }
 
-    @Test fun extractsGlsTrackIdFromQrUrlPayload() {
-        val result = CarrierCodeMatcher.resolvePayload(
+    @Test fun doesNotExtractGlsFromTrackingUrlQueryParameterAlone() {
+        assertNull(CarrierCodeMatcher.resolvePayload(
             "https://gls-group.com/AT/de/sendungsverfolgung?match=Z4EIOR5P"
-        )
-        assertEquals(CarrierPayloadMatch("GLS", "Z4EIOR5P"), result)
+        ))
     }
 
-    @Test fun extractsMixedGlsTrackIdFromPrimary2dQrFixture() {
-        val result = CarrierCodeMatcher.resolvePayload(
+    @Test fun doesNotTreatNonAustrianPrimary2dLayoutsAsAustrianGlsMatrix() {
+        assertNull(CarrierCodeMatcher.resolvePayload(
             "ADE 777DE 77727602208452769995N0EY2IDFFZNAAe 3esa081565760 02400001001564887 "
-        )
-        assertEquals(CarrierPayloadMatch("GLS", "Y2IDFFZN"), result)
-    }
-
-    @Test fun extractsMixedGlsTrackIdFromQrFixtureWithSeparator() {
-        val result = CarrierCodeMatcher.resolvePayload(
+        ))
+        assertNull(CarrierCodeMatcher.resolvePayload(
             "ADE 777DE 7771234567890 1234567890 T3ST1234AA 3esa123465760 02320001001 "
-        )
-        assertEquals(CarrierPayloadMatch("GLS", "T3ST1234"), result)
+        ))
     }
 
     @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
@@ -79,6 +60,18 @@ class CarrierCodeMatcherTest {
         assertEquals(CarrierPayloadMatch("GLS", "TEST5678"), result)
     }
 
+    @Test fun rejectsIncompleteOrMalformedAustrianPrimary2dPayloads() {
+        assertNull(CarrierCodeMatcher.resolvePayload(
+            "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970"
+        ))
+        assertNull(CarrierCodeMatcher.resolvePayload(
+            "AAT 520AT 3201234567890040rrd554 TEST5678 0 04018970 02320001001"
+        ))
+        assertNull(CarrierCodeMatcher.resolvePayload(
+            "AAT 520AT 3201234567890040rrd554 206200100109AA 0 04018970 02320001001"
+        ))
+    }
+
     @Test fun refusesQrPayloadWithMoreThanOneRecognizedTrackingToken() {
         val result = CarrierCodeMatcher.resolvePayload(
             "https://example.test/track?gls=Z4EIOR5P&ups=1Z9999999999999999"
@@ -86,8 +79,8 @@ class CarrierCodeMatcherTest {
         assertNull(result)
     }
 
-    @Test fun recognizesGlsElevenDigitParcelNumberFromOfficialFormat() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("12345678901"))
+    @Test fun doesNotAssignElevenDigitNumericValueToGlsWithoutPrimary2dContext() {
+        assertNull(CarrierCodeMatcher.suggest("12345678901"))
     }
 
     @Test fun doesNotAutoAssignSevenDigitNumericCodeToGls() {
@@ -167,8 +160,8 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.suggest("1012345123456784510107"))
     }
 
-    @Test fun stripsQrSymbologyIdentifierBeforeMatching() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("]Q3Z4EIOR5P"))
+    @Test fun doesNotAssignAimPrefixedStandaloneTrackIdToGls() {
+        assertNull(CarrierCodeMatcher.suggest("]Q3Z4EIOR5P"))
     }
 
     @Test fun recognizesUpsPublishedTrackingFormats() {
@@ -222,7 +215,7 @@ class CarrierCodeMatcherTest {
 
     @Test fun rejectsOpaqueAztecPayloadLikeOtherTwoDimensionalCodes() {
         assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("opaque-token-12345", "Aztec"))
-        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "Aztec"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "Aztec"))
     }
 
 }
