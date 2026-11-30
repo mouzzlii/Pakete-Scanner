@@ -230,79 +230,37 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun printLabel() {
-        val file = incomingLabel ?: return
-        auditEvent("DRUCKAUFTRAG_GESTARTET", detail = incomingLabelName)
-        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        manager.print("TRAKUNA – Partneretikett", object : PrintDocumentAdapter() {
-            override fun onLayout(                oldAttributes: PrintAttributes?,
-                newAttributes: PrintAttributes,
-                cancellationSignal: CancellationSignal,
-                callback: LayoutResultCallback,
-                extras: Bundle?
-            ) {
-                if (cancellationSignal.isCanceled) {
-                    callback.onLayoutCancelled()
-                    return
-                }
-                val info = PrintDocumentInfo.Builder("Paketetikett.pdf")
-                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                    .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
-                    .build()
-                callback.onLayoutFinished(info, true)
-            }
-
-            override fun onWrite(
-                pages: Array<out PageRange>,
-                destination: ParcelFileDescriptor,
-                cancellationSignal: CancellationSignal,
-                callback: WriteResultCallback
-            ) {
-                if (cancellationSignal.isCanceled) {
-                    runCatching { destination.close() }
-                    callback.onWriteCancelled()
-                    return
-                }
-                if (pages.isEmpty()) {
-                    runCatching { destination.close() }
-                    callback.onWriteFinished(emptyArray())
-                    return
-                }
-                if (pages.size != 1 || pages[0] != PageRange.ALL_PAGES) {
-                    runCatching { destination.close() }
-                    callback.onWriteFailed("Teilseiten-Druck wird nicht unterstützt. Bitte „Alle Seiten“ auswählen.")
-                    return
-                }
-                try {
-                    FileInputStream(file).use { input ->
-                        ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
-                            val buffer = ByteArray(8192)
-                            while (true) {
-                                if (cancellationSignal.isCanceled) {
-                                    callback.onWriteCancelled()
-                                    return
-                                }
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                output.write(buffer, 0, count)
-                            }
-                            output.flush()
-                        }
-                    }
-                    if (cancellationSignal.isCanceled) callback.onWriteCancelled()
-                    else {
-                        auditEvent("DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN", detail = incomingLabelName)
-                        callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-                    }
-                } catch (_: Exception) {
-                    if (cancellationSignal.isCanceled) callback.onWriteCancelled()
-                    else {
-                        auditEvent("DRUCKAUFTRAG_FEHLGESCHLAGEN", detail = incomingLabelName)
-                        callback.onWriteFailed("Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
-                    }
-                }
-            }
-        }, PrintAttributes.Builder().build())
+    private fun printLabel(parcels: List<ParcelEntry> = emptyList()) {
+        // V4 safety barrier: side-effect-free only; never invoke PrintManager.print().
+        val file = incomingLabel
+        val signature = ByteArray(5)
+        val validPdf = runCatching {
+            file?.isFile == true && FileInputStream(file).use { it.read(signature) == 5 } &&
+                signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
+        }.getOrDefault(false)
+        val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull()
+        val report = PrintSimulation.evaluate(
+            PrintSimulationInput(
+                labelFilePresent = file?.isFile == true,
+                labelFileNonEmpty = file?.isFile == true && file.length() > 0L,
+                validPdfSignature = validPdf,
+                selectedParcelCount = parcels.size,
+                selectedCarrier = selectedCarrier,
+                labelCarrier = null,
+                exactlyOnePrinterSelected = false,
+                printerServiceConfigured = false,
+                printerConnectionVerified = false,
+                labelPageCount = null,
+                expectedPageCount = if (parcels.isEmpty()) null else parcels.size
+            )
+        )
+        val summary = when (report.overallStatus) {
+            SimulationStatus.PASS -> "SIMULATION BESTANDEN"
+            SimulationStatus.FAIL -> "SIMULATION FEHLGESCHLAGEN"
+            SimulationStatus.UNKNOWN -> "ERGEBNIS NICHT VOLLSTÄNDIG PRÜFBAR"
+        }
+        printMessage = "TRAKUNA V4 · DRUCKTEST · $summary\\n" + report.details.joinToString("\\n")
+        auditEvent("DRUCKSIMULATION", detail = summary)
     }
 
     private fun cacheFile(): File {
@@ -441,33 +399,14 @@ class MainActivity : ComponentActivity() {
         }
 
         fun openProviderPortal(partner: String, parcels: List<ParcelEntry>): Boolean {
-            if (parcels.isEmpty() || partner !in providers) return false
-            val numbers = parcels.joinToString("\n") { it.code }
-            return try {
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
-
-                val partnerPackage = PartnerPortalDirectory.partnerAppPackageFor(partner)
-                val partnerIntent = partnerPackage?.let { packageManager.getLaunchIntentForPackage(it) }
-                val openedPartnerApp = partnerIntent?.let { runCatching { startActivity(it) }.isSuccess } == true
-
-                if (openedPartnerApp) {
-                    parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; offizielle Partner-App geöffnet") }
-                    status = parcels.size.toString() + " Nummer(n) kopiert. Offizielle " + partner + "-Partner-App geöffnet. Die Abwicklung dort abschließen."
-                } else {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(partner))))
-                    parcels.forEach { audit("PARTNERÜBERGABE", it, "Nummer kopiert; offizielles Geschäftskundenportal geöffnet") }
-                    status = if (partnerPackage != null) {
-                        partner + "-Partner-App nicht gefunden. Offizielles Geschäftskundenportal geöffnet; Nummer(n) dort einfügen."
-                    } else {
-                        "Offizielles Geschäftskundenportal für " + partner + " geöffnet; Nummer(n) dort einfügen."
-                    }
-                }
-                true
-            } catch (_: Exception) {
-                status = "Nummer(n) kopiert; offizielles Partnerprogramm für " + partner + " konnte nicht geöffnet werden."
-                false
+            // V4 hard test-only barrier: never copy parcel data or launch a live portal/app.
+            if (parcels.isEmpty() || partner !in providers) {
+                status = "Simulation abgebrochen: Paketdienst oder Sendung ist ungültig."
+                return false
             }
+            parcels.forEach { audit("PORTAL_SIMULATION", it, "TESTMODUS – kein Portal geöffnet, keine Buchung übermittelt") }
+            status = "TESTSIMULATION: Das Geschäftskundenportal von $partner wäre für ${parcels.size} Sendung(en) geöffnet worden. Keine Daten wurden übertragen; keine Buchung wurde ausgeführt."
+            return true
         }
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             // QR/DataMatrix labels can contain structured routing data and GS1
@@ -702,7 +641,7 @@ class MainActivity : ComponentActivity() {
                             onClick = { selectedConfirmVisible = true },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("BUSINESSPORTAL ÖFFNEN · ${selectedParcels.size}", fontWeight = FontWeight.Bold) }
+                        ) { Text("PORTALTEST SIMULIEREN · ${selectedParcels.size}", fontWeight = FontWeight.Bold) }
                     }
                     }
                     if (activePage == "DRUCKEN") {
@@ -714,7 +653,7 @@ class MainActivity : ComponentActivity() {
                     }, modifier = Modifier.fillMaxWidth()
                         .background(Gold, RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
-                    ) { Text("ETIKETT DRUCKEN", fontWeight = FontWeight.Bold) }
+                    ) { Text("DRUCKSIMULATION STARTEN", fontWeight = FontWeight.Bold) }
                     }
                     if (activePage == "MEHR") {
                     Text("EINSTELLUNGEN", color = Gold, fontWeight = FontWeight.Bold)
@@ -854,7 +793,7 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text("Anschließend öffnest du je Anbieter das Geschäftskundenportal. Die Verarbeitung erfolgt dort manuell; TRAKUNA erhält keine automatische Bestätigung.")
+                                    Text("TESTMODUS: Der Portalablauf wird nur simuliert. Kein Geschäftskundenportal wird geöffnet und keine Buchung oder Sendungsdaten werden übertragen.")
                                 }
                             },
                             confirmButton = {
@@ -871,7 +810,7 @@ class MainActivity : ComponentActivity() {
                                         selectedHandoffReady = true
                                         activePage = "PORTAL"
                                     }
-                                }) { Text("PORTALE ANZEIGEN") }
+                                }) { Text("PORTALABLAUF SIMULIEREN") }
                             },
                             dismissButton = {
                                 Row {
@@ -1015,7 +954,7 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
                                     }
-                                    printLabel()
+                                    printLabel(selectedParcels)
                                 }) { Text("BESTÄTIGEN & DRUCKEN") }
                             },
                             dismissButton = {
@@ -1031,9 +970,9 @@ class MainActivity : ComponentActivity() {
                             onDismissRequest = { printConfirmVisible = false },
                             title = { Text("DRUCKAUFTRAG PRÜFEN") },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Soll dieses Etikett jetzt an den Android-Druckdienst übergeben werden?")
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("TESTMODUS: Es wird nur geprüft, ob Druckweiterleitung und Etikettenzuordnung plausibel wären. Es wird nichts an einen Drucker gesendet.")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
-                                    Text("Drucker, Papierformat und weitere Druckoptionen kannst du im nächsten Android-Dialog kontrollieren.")
+                                    Text("Druckerverbindung, Etikettenzuordnung und Druckqualität werden nur anhand vorhandener Testdaten bewertet. Nicht belegbare Ergebnisse bleiben ausdrücklich offen.")
                                 }
                             },
                             confirmButton = {
