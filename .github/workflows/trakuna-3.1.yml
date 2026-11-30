@@ -1,13 +1,14 @@
-name: Build TRAKUNA 3.2.1.1
+name: Build TRAKUNA 3.2.1.4 TEST ONLY
 
 on:
   workflow_dispatch:
   push:
     branches:
       - integration/trakuna-3.2.1
+      - feature/trakuna-test-only-3.2.1.4
   pull_request:
     branches:
-      - trakuna-2.0-hardening
+      - integration/trakuna-3.2.1
 
 concurrency:
   group: trakuna-31-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
@@ -53,14 +54,14 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           test "$(apkanalyzer manifest application-id "$APK")" = "at.trakuna.app"
-          test "$(apkanalyzer manifest version-name "$APK")" = "3.2.1.1"
-          test "$(apkanalyzer manifest version-code "$APK")" = "36"
+          test "$(apkanalyzer manifest version-name "$APK")" = "3.2.1.4"
+          test "$(apkanalyzer manifest version-code "$APK")" = "39"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-3.2.1.1-Android
+          name: TRAKUNA-3.2.1.4-TEST-ONLY-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
