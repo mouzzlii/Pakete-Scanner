@@ -1,4 +1,4 @@
-# TRAKUNA 3.2.1.2 – Entwicklungsstand
+# TRAKUNA – Entwicklungsstand (Basis 3.2.1.2, Folgeversion 3.2.1.3)
 
 ## Versionsfolge
 Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
@@ -13,6 +13,16 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Versandlabel-Ablauf: Anbieter auswählen und offizielles österreichisches Geschäftskundenportal öffnen. Nach dem Download kann das Label weiterhin über „Teilen → TRAKUNA“ importiert und gedruckt werden.
 - Direkte Versandbuchung und Label-Erstellung über Carrier-APIs sind weiterhin nicht implementiert; TRAKUNA kennzeichnet die Portalübergabe ausdrücklich als manuellen Zwischenschritt.
 - Keine Kundendaten werden für eine nicht verfügbare API zwischengespeichert oder an nicht freigegebene Endpunkte übertragen.
+
+## Änderungen in 3.2.1.3 (in Prüfung)
+
+- Android-Version: `versionName 3.2.1.3`, `versionCode 38`.
+- Android-App-Label ist versionsneutral (`TRAKUNA`), damit keine alte Versionsnummer unter dem App-Symbol stehen bleibt.
+- Die Versionsnummer auf der Startseite wird direkt aus `BuildConfig.VERSION_NAME` gelesen, statt als Text fest eingebaut zu sein.
+- Sendungsliste nach Paketpartner gruppiert; Einträge innerhalb der Gruppe nach Sendungsnummer sortiert.
+- Suchfeld normalisiert Leerzeichen und Bindestriche und durchsucht Sendungsnummern sowie Paketpartner; Trefferanzahl und kein-Treffer-Zustand werden angezeigt.
+- Einzelaktionen „Bearbeiten“ und „Entfernen“ liegen in einem kompakten Zeilenmenü, damit die Liste weniger überladen wirkt.
+- Ein Lager-/Bestandsmodul ist noch nicht implementiert. Die fachliche Abgrenzung (Paketlager mit Regal-/Fachplätzen oder Warenbestand) muss vor Datenmodell und Integration geklärt werden. Externe Lagersysteme werden nicht als verbunden dargestellt.
 
 ## Recherche – österreichische Geschäftskundenformate (30.11.2026)
 
