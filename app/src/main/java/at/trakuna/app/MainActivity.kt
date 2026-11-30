@@ -285,7 +285,7 @@ class MainActivity : ComponentActivity() {
                 PartnerLabelPrintAdapter(file),
                 PrintAttributes.Builder().build()
             )
-            printMessage = "Druckdialog geöffnet. Das Original-PDF des Herstellerportals wird ohne Neuformatierung übergeben. Hermes-Etiketten behalten ihr kleineres Originalformat; DPD/GLS werden ebenfalls nicht auf ein gemeinsames Format gestreckt."
+            printMessage = "Druckdialog geöffnet. " + CarrierLabelFormatRules.handoffNote(selectedCarrier) + " Das Hersteller-PDF wird unverändert an Android Print Framework übergeben."
             auditEvent("DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN", detail = "$selectedCarrier · $pageCount PDF-Seite(n)")
         } catch (_: Exception) {
             printMessage = "Android-Druckdienst konnte nicht geöffnet werden. Prüfe den installierten Druckdienst."
