@@ -314,7 +314,8 @@ class MainActivity : ComponentActivity() {
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
             "DRUCKAUFTRAG_GESTARTET" to "Druckauftrag gestartet",
             "DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN" to "Datei an Android-Druckdienst übergeben",
-            "DRUCKAUFTRAG_FEHLGESCHLAGEN" to "Übergabe an Druckdienst fehlgeschlagen",\n            "DRUCKSIMULATION" to "Drucksimulation abgeschlossen"
+            "DRUCKAUFTRAG_FEHLGESCHLAGEN" to "Übergabe an Druckdienst fehlgeschlagen",
+            "DRUCKSIMULATION" to "Drucksimulation abgeschlossen"
         )
         val rows = file.readLines(Charsets.UTF_8).mapNotNull { line ->
             val parts = line.split('\t', limit = 6)
