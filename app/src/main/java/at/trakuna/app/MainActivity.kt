@@ -896,16 +896,37 @@ class MainActivity : ComponentActivity() {
                                             Column(Modifier.weight(1f)) {
                                                 Text(item.code, fontWeight = FontWeight.SemiBold)
                                             }
-                                            TextButton(onClick = {
-                                                editId = item.id
-                                                editCode = item.code
-                                                editCarrier = item.carrier
-                                                editVisible = true
-                                            }) { Text("Bearbeiten") }
-                                            TextButton(onClick = {
-                                                batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
-                                                batch = batch.filterNot { it.id == item.id }; saveBatch(batch); confirmed = false; selectedIds = selectedIds - item.id; selectedHandoffReady = false
-                                            }) { Text("Entfernen") }
+                                            var itemMenuExpanded by remember(item.id) { mutableStateOf(false) }
+                                            Box {
+                                                TextButton(onClick = { itemMenuExpanded = true }) { Text("⋮") }
+                                                DropdownMenu(
+                                                    expanded = itemMenuExpanded,
+                                                    onDismissRequest = { itemMenuExpanded = false }
+                                                ) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Bearbeiten") },
+                                                        onClick = {
+                                                            itemMenuExpanded = false
+                                                            editId = item.id
+                                                            editCode = item.code
+                                                            editCarrier = item.carrier
+                                                            editVisible = true
+                                                        }
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text("Entfernen") },
+                                                        onClick = {
+                                                            itemMenuExpanded = false
+                                                            batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
+                                                            batch = batch.filterNot { it.id == item.id }
+                                                            saveBatch(batch)
+                                                            confirmed = false
+                                                            selectedIds = selectedIds - item.id
+                                                            selectedHandoffReady = false
+                                                        }
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
