@@ -993,7 +993,7 @@ class MainActivity : ComponentActivity() {
                             confirmButton = {
                                 TextButton(onClick = {
                                     printConfirmVisible = false
-                                    printLabel()
+                                    printLabel(selectedParcels)
                                 }) { Text("DRUCKSIMULATION STARTEN") }
                             },
                             dismissButton = {
