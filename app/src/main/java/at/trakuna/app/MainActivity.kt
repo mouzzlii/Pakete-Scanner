@@ -235,7 +235,7 @@ class MainActivity : ComponentActivity() {
         val file = incomingLabel
         val signature = ByteArray(5)
         val validPdf = runCatching {
-            file?.isFile == true && FileInputStream(file).use { it.read(signature) == 5 } &&
+            file != null && file.isFile && FileInputStream(file).use { it.read(signature) == 5 } &&
                 signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
         }.getOrDefault(false)
         val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull()
@@ -314,7 +314,7 @@ class MainActivity : ComponentActivity() {
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
             "DRUCKAUFTRAG_GESTARTET" to "Druckauftrag gestartet",
             "DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN" to "Datei an Android-Druckdienst übergeben",
-            "DRUCKAUFTRAG_FEHLGESCHLAGEN" to "Übergabe an Druckdienst fehlgeschlagen"
+            "DRUCKAUFTRAG_FEHLGESCHLAGEN" to "Übergabe an Druckdienst fehlgeschlagen",\n            "DRUCKSIMULATION" to "Drucksimulation abgeschlossen"
         )
         val rows = file.readLines(Charsets.UTF_8).mapNotNull { line ->
             val parts = line.split('\t', limit = 6)
