@@ -1,6 +1,6 @@
 # TRAKUNA 3.2.1.1
 
-Aktueller Entwicklungsstand und CI-Nachweis: [docs/TRAKUNA-3.2.1.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1.1-ENTWICKLUNGSSTAND.md).
+Aktueller Entwicklungsstand und CI-Nachweis: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1.1-ENTWICKLUNGSSTAND.md).
 
 TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe.
 
