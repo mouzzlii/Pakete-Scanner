@@ -53,6 +53,15 @@ class CarrierCodeMatcherTest {
         ))
     }
 
+    @Test fun extractsGlsParcelNumberFromShipItPrimary1dCode128() {
+        assertNull(CarrierCodeMatcher.suggest("38217720195"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "38217720195"),
+            CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
+    }
+
     @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
         val result = CarrierCodeMatcher.resolvePayload(
             "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001 "
@@ -130,17 +139,38 @@ class CarrierCodeMatcherTest {
         )
     }
 
-    @Test fun rejectsUnverifiedDpdRoutingIdentifiersAndNonCode128Sources() {
-        val unknownIdentifier = "1007110601632532948375179276"
-        val exclamationIdentifier = "!007110601632532948375179276"
-        assertEquals(28, unknownIdentifier.length)
-        assertEquals(28, exclamationIdentifier.length)
-        assertNull(CarrierCodeMatcher.resolvePayload(unknownIdentifier, "Barcode:CODE_128"))
-        assertNull(CarrierCodeMatcher.resolvePayload(exclamationIdentifier, "Barcode:CODE_128"))
+    @Test fun acceptsDpdAlphanumericRoutingTagOnlyWithCompleteCode128Structure() {
+        val alphanumericIdentifier = "A007110601632532948375179276"
+        val invalidIdentifier = "!007110601632532948375179276"
+        assertEquals(28, alphanumericIdentifier.length)
+        assertEquals(28, invalidIdentifier.length)
+        assertEquals(
+            CarrierPayloadMatch("DPD", "01632532948375"),
+            CarrierCodeMatcher.resolvePayload(alphanumericIdentifier, "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload(invalidIdentifier, "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload(
             "%007110601632532948375179276", "Barcode:CODE_39"
         ))
-        assertNull(CarrierCodeMatcher.suggest(unknownIdentifier))
+    }
+
+    @Test fun extractsFourteenDigitDpdNumberFromTheUsersPrintedLabelStructure() {
+        // Human-readable DPD label line: postcode 0006500, tracking 06425410147007,
+        // service 136, destination 100, followed by printed check character 7.
+        val encodedBarcode = "A000650006425410147007136100"
+        assertEquals(28, encodedBarcode.length)
+        assertEquals(
+            CarrierPayloadMatch("DPD", "06425410147007"),
+            CarrierCodeMatcher.resolvePayload(encodedBarcode, "Barcode:CODE_128")
+        )
+        assertEquals("06425410147007", CarrierCodeMatcher.parcelNumberFor(encodedBarcode, "DPD"))
+        assertNull(CarrierCodeMatcher.resolvePayload("06425410147007"))
+    }
+
+    @Test fun recognizesObservedHermesShop2ShopLabelNumber() {
+        val code = "1041606103891350140300"
+        assertEquals(setOf("Hermes"), CarrierCodeMatcher.candidates(code))
+        assertEquals("Hermes", CarrierCodeMatcher.suggest(code))
     }
 
     @Test fun extractsTheUsersObservedDpdBarcodeExactly() {
