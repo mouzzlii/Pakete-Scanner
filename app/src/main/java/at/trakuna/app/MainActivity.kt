@@ -1005,6 +1005,7 @@ class MainActivity : ComponentActivity() {
                     if (reviewVisible) {
                         val candidateCarriers = CarrierCodeMatcher.candidates(reviewCode)
                         val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
+                        val providerOptions = orderedCandidates + providers.filterNot { it in orderedCandidates }
                         AlertDialog(
                             onDismissRequest = { reviewVisible = false },
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
@@ -1061,7 +1062,7 @@ class MainActivity : ComponentActivity() {
                                             expanded = reviewMenu,
                                             onDismissRequest = { reviewMenu = false }
                                         ) {
-                                            providers.forEach { option ->
+                                            providerOptions.forEach { option ->
                                                 DropdownMenuItem(
                                                     text = { Text(option) },
                                                     onClick = { reviewCarrier = option; reviewMenu = false }
