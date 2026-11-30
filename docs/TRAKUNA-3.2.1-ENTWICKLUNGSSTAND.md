@@ -75,3 +75,10 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Nutzer bestätigt: Beim letzten Scan wurde DPD erfolgreich erkannt.
 - Status: manueller Praxistest laut Nutzer erfolgreich; die konkrete Test-APK-/Commit-Zuordnung ist noch nicht separat bestätigt.
 - Die Bestätigung wird als DPD-Funktionstest dokumentiert; keine zusätzliche Versionsnummer allein für diese Statusnotiz.
+
+## Praxistest – DPD Sendungsnummer (30.11.2026, Folgeprüfung)
+- Nutzer bestätigt für den Scan mit dem DPD-Barcode: DPD wurde korrekt erkannt und die Sendungsnummer `06215303748826` extrahiert.
+- DPD meldet diese Nummer bei der anschließenden Abfrage inzwischen als nicht (mehr) im System vorhanden.
+- Bewertung: Barcode-/Anbietererkennung und Extraktion waren erfolgreich. Die aktuelle Existenz bzw. Trackbarkeit der Sendung bei DPD ist davon unabhängig und konnte nicht bestätigt werden.
+- Dieser Befund ist kein Beleg für einen Fehler der DPD-Erkennung in TRAKUNA. Die Sendungsnummer kann veraltet/aus dem DPD-System entfernt sein; eine Ursache ist ohne DPD-Auskunft nicht feststellbar.
+- Keine automatische Änderung der DPD-Erkennungslogik und keine neue App-Version allein aufgrund dieses Ergebnisses.
