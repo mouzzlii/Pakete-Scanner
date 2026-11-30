@@ -102,6 +102,19 @@ class CarrierCodeMatcherTest {
         assertEquals("A1632532948375", CarrierCodeMatcher.parcelNumberFor(alphanumericTracking, "DPD"))
     }
 
+    @Test fun acceptsReservedDpdCode128IdentifierTags() {
+        val percentBarcode = "%" + "0071106" + "01632532948375" + "179" + "276"
+        val exclamationBarcode = "!" + "0071106" + "01632532948375" + "179" + "276"
+
+        assertEquals(28, percentBarcode.length)
+        assertEquals(28, exclamationBarcode.length)
+        assertEquals("DPD", CarrierCodeMatcher.suggest(percentBarcode))
+        assertEquals("01632532948375", CarrierCodeMatcher.parcelNumberFor(percentBarcode, "DPD"))
+        assertEquals("DPD", CarrierCodeMatcher.suggest(exclamationBarcode))
+        assertEquals("01632532948375", CarrierCodeMatcher.parcelNumberFor(exclamationBarcode, "DPD"))
+        assertEquals("DPD", CarrierCodeMatcher.suggest("]C0" + percentBarcode))
+    }
+
     @Test fun recognizesStandaloneAlphanumericDpdTrackingField() {
         assertEquals("DPD", CarrierCodeMatcher.suggest("A1632532948375"))
     }
