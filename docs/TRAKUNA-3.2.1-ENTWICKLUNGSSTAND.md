@@ -38,8 +38,9 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Offizielle Unterlagen: https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_shipment_processing.html ; https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_web_service_requests_samples.html ; https://gls-group.eu/AT/en/sending-parcel/shiping-information/dispatch-system/
 
 ### DPD
-- DPD Parcel Label Specification 2.4.1 beschreibt den primären Code-128-Barcode mit 28 Zeichen: Identifikationskennzeichen (1), Ziel-PLZ (7), Trackingnummer (14), Servicecode (3), Zielländercode (3). Die 14-stellige Trackingnummer ist im vollständigen Barcode an Position 9–22 enthalten.
-- Das Format ist eine DPD-Gruppenspezifikation; die konkrete technische Freischaltung und die Schnittstelle für DPD Österreich müssen weiterhin mit DPD Österreich bestätigt werden. DPD Österreich weist Geschäftskunden auf einen eigenen Businesskontakt hin; deutsche Webservice-Angaben werden nicht ungeprüft auf Österreich übertragen.
+- DPD Parcel Label Specification 2.4.1 beschreibt den primären Code-128-Barcode mit 28 Zeichen: Identifikationskennzeichen (1), Ziel-PLZ (7), Trackingnummer (14), Servicecode (3), Zielländercode (3). Die 14-stellige Trackingnummer liegt im vollständigen Barcode an Position 9–22.
+- Die Spezifikation verlangt, dass das Identifikationskennzeichen aus der DPD-Routingdatenbank stammt. TRAKUNA leitet deshalb DPD nicht mehr allein aus 28 Zeichen ab: Die automatische Extraktion verlangt den Scanner-Typ CODE_128 und das lokal am realen Nutzerscan verifizierte Kennzeichen `%`. Andere Kennzeichen bleiben bis zu einer belegten DPD-Routingfreigabe unzugeordnet. Das ist eine bewusst konservative lokale Freigabe, keine Behauptung, dass `%` weltweit das einzige DPD-Kennzeichen sei.
+- Das Format ist eine DPD-Gruppenspezifikation; die konkrete technische Freischaltung und die Schnittstelle für DPD Österreich müssen weiterhin mit DPD Österreich bestätigt werden. Deutsche Webservice-Angaben werden nicht ungeprüft auf Österreich übertragen.
 - Offizielle Unterlagen: https://esolutions.dpd.com/dokumente/DPD_Paketschein_Spezifikation_2.4.1_DE.pdf ; https://www.dpd.com/at/de/support/kontakt/
 
 ### UPS
@@ -76,8 +77,7 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 
 ## Änderung in 3.2.1.1
 - Android-Version angehoben: `versionName 3.2.1.1`, `versionCode 36`.
-- DPD-Code-128: reservierte Kennzeichen `%` und `!` werden als gültige DPD-Identifikatoren akzeptiert; die 14-stellige Sendungsnummer wird aus dem 28-stelligen Barcode extrahiert.
-- Regressionstests decken beide Kennzeichen sowie einen Scanner-AIM-Präfix ab.
+- Historischer Stand: DPD-Code-128 wurde zunächst mit den Kennzeichen `%` und `!` sowie ohne Bindung an den Scanner-Symbologietyp akzeptiert. Diese breite Erkennung ist durch die spätere konservative Prüfung ersetzt.
 - Historische Implementierung: GLS-TrackIDs mit acht alphanumerischen Zeichen und elfstellige Nummern wurden isoliert erkannt. Diese Regeln sind durch den GLS-ShipIT-Matrix-Neubau überholt und dürfen nicht als aktuelles Verhalten verstanden werden.
 - Historische Regressionstests für den Einzelcode Z4EIOR5P und generische QR-/URL-Extraktion wurden durch Tests des vollständigen österreichischen Primary2D-Payloads ersetzt.
 
@@ -160,3 +160,11 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Der bekannte offizielle österreichische Beispielpayload mit `TEST5678AA` bleibt als positive Regression enthalten. Unvollständige, fehlerhafte und nicht österreichische Beispielpayloads werden abgewiesen. Leerzeichen und Tabulatoren als Feldtrenner werden unterstützt.
 - Fehlerhafte österreichische oder nicht unterstützte ausländische ShipIT-2D-Payloads werden vor der generischen Carrier-Token-Erkennung abgewiesen, damit eingebettete Fremdnummern keine falsche Partnerzuordnung auslösen.
 - Build- und Testnachweise werden im zugehörigen Draft-PR dokumentiert. Keine Änderung an `main`, keine Zusammenführung.
+
+
+## DPD/GLS Fehlzuordnung – zusätzliche Schutzkorrektur (30.11.2026)
+- Anlass: Nutzer meldet, dass ein GLS-Etikett als DPD erkannt und eine falsche Sendungsnummer extrahiert wurde.
+- Ursache im Code eingegrenzt: DPD wurde zuvor aus einem 28-stelligen Muster ohne Bindung an den tatsächlichen Scanner-Symbologietyp abgeleitet; beliebige alphanumerische Kennzeichen wurden akzeptiert.
+- Korrektur im Branch: DPD-Extraktion verlangt jetzt `Barcode:CODE_128` und das am vorhandenen realen DPD-Testscan belegte Kennzeichen `%`. Die 14-stellige DPD-Nummer wird ausschließlich aus dem vollständigen passenden DPD-Code-128 extrahiert. Andere Kennzeichen/Formate werden nicht automatisch DPD zugeordnet.
+- Veralteter GLS-Hinweis auf isolierte 11-/12-stellige ParcelNumbers aus der Prüfoberfläche entfernt.
+- CI für die Korrektur: gestartet, Ergebnis noch ausstehend. Reale GLS-Etikettenvariante und der konkrete fehlerhafte Scaninhalt sind noch nicht verfügbar; deshalb ist die Ursache eingegrenzt, aber nicht anhand des Originalscans abschließend reproduziert.
