@@ -407,6 +407,8 @@ class MainActivity : ComponentActivity() {
         var batch by remember { mutableStateOf(loadBatch()) }
         var code by remember { mutableStateOf("") }
         var carrier by remember { mutableStateOf("") }
+        var labelCarrier by remember { mutableStateOf("GLS") }
+        var labelMenu by remember { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
         var confirmed by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("") }
@@ -595,7 +597,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("TRAKUNA 3.2.1", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("TRAKUNA 3.2.1.2", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
                                 Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
                             }
                         }
@@ -626,84 +628,165 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "START") {
-                    Button(onClick = {
-                        try {
-                            // Scan common parcel-label formats, including QR and 2D carrier codes.
-                            // Carrier assignment remains conservative: unrecognized or ambiguous
-                            // payloads are kept for manual partner selection.
-                            val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(
-                                    Barcode.FORMAT_CODE_128,
-                                    Barcode.FORMAT_CODE_39,
-                                    Barcode.FORMAT_CODE_93,
-                                    Barcode.FORMAT_CODABAR,
-                                    Barcode.FORMAT_EAN_13,
-                                    Barcode.FORMAT_EAN_8,
-                                    Barcode.FORMAT_ITF,
-                                    Barcode.FORMAT_UPC_A,
-                                    Barcode.FORMAT_UPC_E,
-                                    Barcode.FORMAT_QR_CODE,
-                                    Barcode.FORMAT_DATA_MATRIX,
-                                    Barcode.FORMAT_PDF417,
-                                    Barcode.FORMAT_AZTEC
-                                )
-                                .enableAutoZoom()
-                                .build()
-                            GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
-                                .addOnSuccessListener { result ->
-                                    val scanned = result.rawValue.orEmpty()
-                                    // Keep the concrete barcode symbology in the local audit trail.
-                                    // This is diagnostic evidence only; symbology alone must never
-                                    // override an ambiguous carrier match.
-                                    val scanSource = when (result.format) {
-                                        Barcode.FORMAT_QR_CODE -> "QR-Code"
-                                        Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-                                        Barcode.FORMAT_PDF417 -> "PDF417"
-                                        Barcode.FORMAT_AZTEC -> "Aztec"
-                                        Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
-                                        Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-                                        Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-                                        Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
-                                        Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
-                                        Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-                                        Barcode.FORMAT_ITF -> "Barcode:ITF"
-                                        Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
-                                        Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-                                        else -> "Barcode:OTHER"
-                                    }
-                                    if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
+                        Text("WAS MÖCHTEST DU TUN?", color = Gold, fontWeight = FontWeight.Bold)
+                        Surface(
+                            onClick = { activePage = "ANNAHME" },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = Panel,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.65f))
+                        ) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("▣", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("QR-Code oder Paketaufkleber scannen und Sendung zuordnen.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                                 }
-                                .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                        } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                    }, enabled = true,
-                        modifier = Modifier.fillMaxWidth()
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF174B3B), Color(0xFF34464C), Color(0xFF1C302B))), RoundedCornerShape(12.dp)),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Gold)
-                    ) {
-                        Text("NÄCHSTES PAKET SCANNEN", fontWeight = FontWeight.Bold)
+                                Text("›", color = Gold, fontSize = 28.sp)
+                            }
+                        }
+                        Surface(
+                            onClick = { activePage = "LABEL" },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = Panel,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.7f))
+                        ) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("＋", color = ElectricBlue, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("VERSANDLABEL ERSTELLEN", color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("Anbieter auswählen und Label im Geschäftskundenportal erstellen.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text("›", color = ElectricBlue, fontSize = 28.sp)
+                            }
+                        }
+                        Text("Die Sendungsliste und Einstellungen findest du oben in der Navigation.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                     }
-                    OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(),
-                        label = { Text("Paketnummer manuell eingeben") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-                    ExposedDropdownMenuBox(expanded = menu, onExpandedChange = { menu = !menu }) {
-                        OutlinedTextField(carrier.ifBlank { "Paketpartner auswählen" }, {}, Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                            readOnly = true, label = { Text("Zugehöriger Paketpartner") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menu) })
-                        ExposedDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            providers.forEach { p -> DropdownMenuItem(text = { Text(p) },
-                                onClick = { carrier = p; menu = false }) }
+                    if (activePage == "ANNAHME") {
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
+                        Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = {
+                            try {
+                                val scannerOptions = GmsBarcodeScannerOptions.Builder()
+                                    .setBarcodeFormats(
+                                        Barcode.FORMAT_CODE_128,
+                                        Barcode.FORMAT_CODE_39,
+                                        Barcode.FORMAT_CODE_93,
+                                        Barcode.FORMAT_CODABAR,
+                                        Barcode.FORMAT_EAN_13,
+                                        Barcode.FORMAT_EAN_8,
+                                        Barcode.FORMAT_ITF,
+                                        Barcode.FORMAT_UPC_A,
+                                        Barcode.FORMAT_UPC_E,
+                                        Barcode.FORMAT_QR_CODE,
+                                        Barcode.FORMAT_DATA_MATRIX,
+                                        Barcode.FORMAT_PDF417,
+                                        Barcode.FORMAT_AZTEC
+                                    )
+                                    .enableAutoZoom()
+                                    .build()
+                                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
+                                    .addOnSuccessListener { result ->
+                                        val scanned = result.rawValue.orEmpty()
+                                        val scanSource = when (result.format) {
+                                            Barcode.FORMAT_QR_CODE -> "QR-Code"
+                                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+                                            Barcode.FORMAT_PDF417 -> "PDF417"
+                                            Barcode.FORMAT_AZTEC -> "Aztec"
+                                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
+                                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+                                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+                                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+                                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+                                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+                                            Barcode.FORMAT_ITF -> "Barcode:ITF"
+                                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+                                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
+                                            else -> "Barcode:OTHER"
+                                        }
+                                        if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
+                                    }
+                                    .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
+                            } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
+                        }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
+                        ) { Text("KAMERA ÖFFNEN · QR / PAKETAUFKLEBER", fontWeight = FontWeight.Bold) }
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Sendungsnummer manuell eingeben") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                        )
+                        ExposedDropdownMenuBox(expanded = menu, onExpandedChange = { menu = !menu }) {
+                            OutlinedTextField(
+                                value = carrier.ifBlank { "Paketpartner auswählen" },
+                                onValueChange = {},
+                                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                readOnly = true,
+                                label = { Text("Paketpartner – falls bekannt") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menu) }
+                            )
+                            ExposedDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                providers.forEach { p ->
+                                    DropdownMenuItem(text = { Text(p) }, onClick = { carrier = p; menu = false })
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { reviewParcel(code, carrier, "Manuelleingabe") },
+                            enabled = code.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("SENDUNG PRÜFEN & HINZUFÜGEN") }
+                        if (selectedParcels.isNotEmpty()) {
+                            Button(onClick = { selectedConfirmVisible = true }, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = TextMain)) {
+                                Text("AUSGEWÄHLTE SENDUNGEN ÜBERGEBEN · ${selectedParcels.size}")
+                            }
                         }
                     }
-                    OutlinedButton(onClick = { reviewParcel(code, carrier, "Manuelleingabe") }, enabled = code.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
-                    if (selectedParcels.isNotEmpty()) {
-                        Button(
-                            onClick = { selectedConfirmVisible = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("BUSINESSPORTAL ÖFFNEN · ${selectedParcels.size}", fontWeight = FontWeight.Bold) }
-                    }
+                    if (activePage == "LABEL") {
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
+                        Text("＋  VERSANDLABEL ERSTELLEN", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Wähle den Versandpartner. TRAKUNA öffnet dessen österreichisches Geschäftskundenportal. Absender, Empfänger, Paketdaten und Versandprodukt werden dort erfasst; das gültige Etikett wird vom Anbieter erstellt.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                        ExposedDropdownMenuBox(expanded = labelMenu, onExpandedChange = { labelMenu = !labelMenu }) {
+                            OutlinedTextField(
+                                value = labelCarrier,
+                                onValueChange = {},
+                                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                readOnly = true,
+                                label = { Text("Versandpartner") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(labelMenu) }
+                            )
+                            ExposedDropdownMenu(expanded = labelMenu, onDismissRequest = { labelMenu = false }) {
+                                providers.forEach { p ->
+                                    DropdownMenuItem(text = { Text(p) }, onClick = { labelCarrier = p; labelMenu = false })
+                                }
+                            }
+                        }
+                        Button(onClick = {
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PartnerPortalDirectory.urlFor(labelCarrier))))
+                                status = "$labelCarrier-Geschäftskundenportal geöffnet. Versandauftrag und Etikett dort erstellen und anschließend über Teilen → TRAKUNA importieren."
+                            } catch (_: Exception) {
+                                status = "Das $labelCarrier-Geschäftskundenportal konnte nicht geöffnet werden."
+                            }
+                        }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
+                            Text("GESCHÄFTSKUNDENPORTAL ÖFFNEN", fontWeight = FontWeight.Bold)
+                        }
+                        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("ETIKETT ZURÜCK IN TRAKUNA", color = Gold, fontWeight = FontWeight.SemiBold)
+                                Text("Nach der Erstellung das PDF oder Bild im Anbieterportal herunterladen und über Android „Teilen → TRAKUNA“ zurückgeben. Danach erscheint es im Druckbereich.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                                Text("Hinweis: Die direkte automatische Versandbuchung per Anbieter-API ist noch nicht freigeschaltet. Dieser Schritt erfolgt derzeit im Geschäftskundenportal.", color = Copper, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                     if (activePage == "DRUCKEN") {
                     Button(onClick = {
@@ -921,7 +1004,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (reviewVisible) {
                         val candidateCarriers = CarrierCodeMatcher.candidates(reviewCode)
-                        val orderedCandidates = providers.filter { it in candidateCarriers }
+                        val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
                         AlertDialog(
                             onDismissRequest = { reviewVisible = false },
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
