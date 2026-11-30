@@ -70,3 +70,8 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Unit-Tests, Android Lint, APK-Build und APK-Signaturprüfung müssen im CI erfolgreich sein.
 - APK muss versionName 3.2.1.1 und versionCode 36 ausweisen.
 - Pixel-Installation, reale GLS-/Hermes-Testcodes, Partnerportal und Drucker sind separate Praxistests und dürfen nicht aus einem CI-Build abgeleitet werden.
+
+## Praxistest – DPD (30.11.2026)
+- Nutzer bestätigt: Beim letzten Scan wurde DPD erfolgreich erkannt.
+- Status: manueller Praxistest laut Nutzer erfolgreich; die konkrete Test-APK-/Commit-Zuordnung ist noch nicht separat bestätigt.
+- Die Bestätigung wird als DPD-Funktionstest dokumentiert; keine zusätzliche Versionsnummer allein für diese Statusnotiz.
