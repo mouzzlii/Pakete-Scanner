@@ -68,6 +68,20 @@ private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
+data class WarehouseEntry(
+    val parcelId: String,
+    val location: String,
+    val status: String,
+    val updatedAt: Long
+)
+
+object WarehouseRules {
+    val statuses = listOf("EINGELAGERT", "ABHOLBEREIT", "ABGEHOLT")
+
+    fun normalizeLocation(raw: String): String =
+        raw.filterNot { it.isISOControl() }.trim().take(60)
+}
+
 internal object AuditHistorySanitizer {
     fun sanitize(lines: List<String>): List<String> = lines.mapNotNull { line ->
         val parts = line.split('\t', limit = 6)
@@ -374,6 +388,42 @@ class MainActivity : ComponentActivity() {
             if (rows.isEmpty()) "Keine lesbaren Ereignisse vorhanden." else rows.joinToString("\n\n")
     }
 
+    private fun warehouseFile() = File(filesDir, "trakuna-warehouse-v1.tsv")
+
+    private fun loadWarehouse(): Map<String, WarehouseEntry> = try {
+        warehouseFile().takeIf { it.isFile }?.readLines(Charsets.UTF_8)
+            ?.mapNotNull { line ->
+                val parts = line.split('\t', limit = 4)
+                if (parts.size != 4 || parts[0].isBlank() || parts[2] !in WarehouseRules.statuses) {
+                    null
+                } else {
+                    val location = WarehouseRules.normalizeLocation(parts[1])
+                    val updatedAt = parts[3].toLongOrNull() ?: return@mapNotNull null
+                    WarehouseEntry(parts[0], location, parts[2], updatedAt)
+                }
+            }?.associateBy { it.parcelId } ?: emptyMap()
+    } catch (_: Exception) {
+        emptyMap()
+    }
+
+    @Synchronized
+    private fun saveWarehouse(entries: Map<String, WarehouseEntry>) {
+        val atomic = AtomicFile(warehouseFile())
+        val output = atomic.startWrite()
+        try {
+            val content = entries.values.joinToString("\n") {
+                listOf(it.parcelId, WarehouseRules.normalizeLocation(it.location), it.status, it.updatedAt.toString())
+                    .joinToString("\t") { value -> value.replace("\t", " ").replace("\n", " ") }
+            }
+            output.write(content.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+            atomic.finishWrite(output)
+        } catch (error: Exception) {
+            atomic.failWrite(output)
+            throw error
+        }
+    }
+
     private fun loadBatch(): List<ParcelEntry> = try {
         AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.mapNotNull { line ->
@@ -420,6 +470,14 @@ class MainActivity : ComponentActivity() {
         var printConfirmVisible by remember { mutableStateOf(false) }
         var printSelectionConfirmVisible by remember { mutableStateOf(false) }
         var searchQuery by remember { mutableStateOf("") }
+        var warehouseEntries by remember { mutableStateOf(loadWarehouse()) }
+        var warehouseEnabled by remember {
+            mutableStateOf(getSharedPreferences("trakuna-warehouse", MODE_PRIVATE).getBoolean("enabled", false))
+        }
+        var warehouseEditParcel by remember { mutableStateOf<ParcelEntry?>(null) }
+        var warehouseLocation by remember { mutableStateOf("") }
+        var warehouseStatus by remember { mutableStateOf("EINGELAGERT") }
+        var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
@@ -432,8 +490,12 @@ class MainActivity : ComponentActivity() {
         val selectedParcels = batch.filter { it.id in selectedIds }
         val normalizedSearch = ParcelCodeNormalizer.normalize(searchQuery)
         val visibleBatch = batch.filter {
-            searchQuery.isBlank() || it.code.contains(normalizedSearch, ignoreCase = true) ||
-                it.carrier.contains(searchQuery.trim(), ignoreCase = true)
+            searchQuery.isBlank() || (
+                normalizedSearch.isNotBlank() && (
+                    ParcelCodeNormalizer.normalize(it.code).contains(normalizedSearch, ignoreCase = true) ||
+                        it.carrier.contains(searchQuery.trim(), ignoreCase = true)
+                )
+            )
         }
         val groupedVisibleBatch = visibleBatch
             .groupBy { it.carrier }
@@ -833,6 +895,36 @@ class MainActivity : ComponentActivity() {
                             ) { Text("DRUCKER EINRICHTEN") }
                         }
                     }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Panel)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("OPTIONALES PAKETLAGER", color = Gold, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Lagerplätze und Abholstatus für angenommene Sendungen verwalten. Ohne Aktivierung bleibt TRAKUNA im normalen Paketlisten-Modus.",
+                                color = TextMain,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Lagerfunktion aktiv", color = TextMain, modifier = Modifier.weight(1f))
+                                Switch(
+                                    checked = warehouseEnabled,
+                                    onCheckedChange = { enabled ->
+                                        warehouseEnabled = enabled
+                                        getSharedPreferences("trakuna-warehouse", MODE_PRIVATE)
+                                            .edit().putBoolean("enabled", enabled).apply()
+                                        if (!enabled && activePage == "LAGER") activePage = "MEHR"
+                                    }
+                                )
+                            }
+                            if (warehouseEnabled) {
+                                OutlinedButton(onClick = { activePage = "LAGER" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("PAKETLAGER ÖFFNEN")
+                                }
+                            }
+                        }
+                    }
                     OutlinedButton(onClick = {
                         val share = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
@@ -841,6 +933,132 @@ class MainActivity : ComponentActivity() {
                         }
                         startActivity(Intent.createChooser(share, "Paketliste exportieren"))
                     }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
+                    }
+                    if (activePage == "LAGER" && warehouseEnabled) {
+                        TextButton(onClick = { activePage = "MEHR" }) {
+                            Text("← ZURÜCK ZU EINSTELLUNGEN", color = ElectricBlue)
+                        }
+                        Text("PAKETLAGER", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("Nur lokal auf diesem Gerät gespeichert · keine automatische Übergabe an externe Systeme.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Sendungsnummer oder Lagerplatz suchen") },
+                            singleLine = true
+                        )
+                        val warehouseVisible = batch.filter { parcel ->
+                            val entry = warehouseEntries[parcel.id]
+                            searchQuery.isBlank() || (
+                                normalizedSearch.isNotBlank() && (
+                                    ParcelCodeNormalizer.normalize(parcel.code).contains(normalizedSearch, ignoreCase = true) ||
+                                        (entry?.location ?: "").contains(searchQuery.trim(), ignoreCase = true) ||
+                                        parcel.carrier.contains(searchQuery.trim(), ignoreCase = true)
+                                )
+                            )
+                        }
+                        Text("${warehouseVisible.size} / ${batch.size} Sendungen", color = SteelGray)
+                        if (batch.isEmpty()) {
+                            Text("Noch keine Sendungen vorhanden. Zuerst Pakete über Kundenannahme erfassen.", color = TextMuted)
+                        } else if (warehouseVisible.isEmpty()) {
+                            Text("Keine passende Sendung oder kein Lagerplatz gefunden.", color = TextMuted)
+                        } else {
+                            LazyColumn(Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(warehouseVisible, key = { "warehouse-${it.id}" }) { parcel ->
+                                    val entry = warehouseEntries[parcel.id]
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = Panel),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, SteelGray.copy(alpha = 0.6f))
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(parcel.code, fontWeight = FontWeight.SemiBold, color = TextMain)
+                                                Text(parcel.carrier, color = SteelGray, style = MaterialTheme.typography.bodySmall)
+                                                Text(
+                                                    if (entry == null) "NICHT EINGELAGERT" else "${entry.location.ifBlank { "OHNE PLATZ" }} · ${entry.status}",
+                                                    color = if (entry == null) Copper else Gold,
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            }
+                                            TextButton(onClick = {
+                                                warehouseEditParcel = parcel
+                                                warehouseLocation = entry?.location ?: ""
+                                                warehouseStatus = entry?.status ?: "EINGELAGERT"
+                                            }) { Text(if (entry == null) "EINLAGERN" else "BEARBEITEN") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (warehouseEditParcel != null) {
+                        AlertDialog(
+                            onDismissRequest = { warehouseEditParcel = null },
+                            title = { Text("LAGERPLATZ ZUWEISEN") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(warehouseEditParcel?.code.orEmpty(), color = Gold, fontWeight = FontWeight.SemiBold)
+                                    OutlinedTextField(
+                                        value = warehouseLocation,
+                                        onValueChange = { warehouseLocation = it.take(100) },
+                                        label = { Text("Regal / Fach / Lagerplatz") },
+                                        placeholder = { Text("z. B. A-03-Fach 2") },
+                                        singleLine = true
+                                    )
+                                    Box {
+                                        OutlinedButton(onClick = { warehouseStatusMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                            Text("STATUS: $warehouseStatus")
+                                        }
+                                        DropdownMenu(
+                                            expanded = warehouseStatusMenu,
+                                            onDismissRequest = { warehouseStatusMenu = false }
+                                        ) {
+                                            WarehouseRules.statuses.forEach { value ->
+                                                DropdownMenuItem(
+                                                    text = { Text(value) },
+                                                    onClick = {
+                                                        warehouseStatus = value
+                                                        warehouseStatusMenu = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val parcel = warehouseEditParcel
+                                    if (parcel != null) {
+                                        val location = WarehouseRules.normalizeLocation(warehouseLocation)
+                                        val updated = warehouseEntries.toMutableMap()
+                                        if (location.isBlank() && warehouseStatus == "EINGELAGERT") {
+                                            updated.remove(parcel.id)
+                                        } else {
+                                            updated[parcel.id] = WarehouseEntry(
+                                                parcelId = parcel.id,
+                                                location = location,
+                                                status = warehouseStatus,
+                                                updatedAt = System.currentTimeMillis()
+                                            )
+                                        }
+                                        runCatching { saveWarehouse(updated) }
+                                            .onSuccess {
+                                                warehouseEntries = updated
+                                                warehouseEditParcel = null
+                                                status = "Lagerdaten gespeichert."
+                                            }
+                                            .onFailure { status = "Lagerdaten konnten nicht gespeichert werden." }
+                                    }
+                                }) { Text("SPEICHERN") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { warehouseEditParcel = null }) { Text("ABBRECHEN") }
+                            }
+                        )
                     }
                     if (activePage == "SENDUNGEN") {
                     OutlinedTextField(
@@ -920,6 +1138,9 @@ class MainActivity : ComponentActivity() {
                                                             batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
                                                             batch = batch.filterNot { it.id == item.id }
                                                             saveBatch(batch)
+                                                            val updatedWarehouse = warehouseEntries - item.id
+                                                            saveWarehouse(updatedWarehouse)
+                                                            warehouseEntries = updatedWarehouse
                                                             confirmed = false
                                                             selectedIds = selectedIds - item.id
                                                             selectedHandoffReady = false
