@@ -97,7 +97,18 @@ object CarrierCodeMatcher {
      * URLs and structured text often wrap the actual tracking ID in other data.
      * Only complete tokens that independently match a known carrier format are accepted.
      */
-    fun resolvePayload(raw: String): CarrierPayloadMatch? {
+    fun resolvePayload(raw: String, source: String = ""): CarrierPayloadMatch? {
+        // A confirmed Austrian GLS label scan can contain a 13-digit numeric
+        // Primary1D value. GLS successfully tracked the user's observed value
+        // 8721335813708. Keep this exception tied to scanner-confirmed Code 128;
+        // the same number in free text or another symbology stays unassigned.
+        if (source == "Barcode:CODE_128") {
+            val code128Value = ParcelCodeNormalizer.normalize(raw)
+            if (Regex("^[0-9]{13}$").matches(code128Value)) {
+                return CarrierPayloadMatch("GLS", code128Value)
+            }
+        }
+
         // GLS ShipIT QR payloads use the Primary2D structure. The official
         // samples place the 8-character TrackID immediately before the AA
         // marker (optionally followed by one service flag character).
