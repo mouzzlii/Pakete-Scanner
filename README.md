@@ -8,9 +8,9 @@ TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe
 1. **Scannen:** Paketcodes nacheinander erfassen. Vor dem Speichern kann die Sendungsnummer und der Anbieter bestätigt, bearbeitet oder verworfen werden.
 2. **Auswählen:** In der Sammelliste einzelne Pakete markieren oder mit „Alle auswählen“ den gesamten Bestand übernehmen – auch bei aktiver Suche. Die Sendungsnummer und der Anbieter werden über eine gemeinsame Bearbeiten-Funktion geändert; doppelte Einzelaktionen wurden entfernt.
 3. **Portale auswählen:** Eine gemeinsame Bestätigung zeigt die ausgewählten Sendungen nach Anbieter gruppiert.
-4. **Manuell im Partnerportal arbeiten:** TRAKUNA kopiert die ausgewählten Nummern und öffnet das offizielle Geschäftskundenportal. Die Mitarbeiter prüfen und verarbeiten die Sendungen dort selbst. Das Öffnen des Portals oder Kopieren der Nummern ist keine bestätigte Übergabe oder Buchung.
+4. **Portalablauf simulieren:** In V.4 zeigt TRAKUNA nur, welches offizielle Geschäftskundenportal für die Auswahl vorgesehen wäre. Es werden weder Sendungsnummern kopiert noch Portale oder Partner-Apps geöffnet; es werden keine Daten übertragen und keine Buchungen ausgeführt.
 5. **Etikett zurückgeben:** Nach dem Download im Anbieterportal das PDF/Bild über Android „Teilen → TRAKUNA“ zurückgeben. TRAKUNA wechselt nach erfolgreicher Übernahme direkt zur Druckebene.
-6. **Drucken:** Die Etiketten werden an Android Print Framework übergeben. Bei mehreren Sendungen muss das importierte PDF die ausgewählten Etiketten in passender Reihenfolge enthalten.
+6. **Druck simulieren:** V.4 prüft nur lokal vorhandene Dateimerkmale. Es wird kein Druckauftrag an Android Print Framework, WLAN- oder Bluetooth-Drucker gesendet. Druckerverbindung, Etikettenzuordnung und physische Ausgabe bleiben ohne belastbare Nachweise UNKNOWN.
 
 V.4 ist **vollständig test-only**: Auswahl, Gruppierung, Portalablauf und Druckablauf werden simuliert. Keine Live-Portale, keine Provider-API-Aufrufe und keine Druckaufträge. Die Drucksimulation meldet PASS/FAIL/UNKNOWN; ohne nachgewiesene Druckerverbindung, Etiketten-Paketdienstzuordnung und Seitenprüfung darf sie keinen erfolgreichen realen Druck behaupten.
 
