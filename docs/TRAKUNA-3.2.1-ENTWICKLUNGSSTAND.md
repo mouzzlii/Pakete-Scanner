@@ -28,6 +28,22 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 - Das Format ist eine DPD-Gruppenspezifikation; die konkrete technische Freischaltung und die Schnittstelle für DPD Österreich müssen weiterhin mit DPD Österreich bestätigt werden. DPD Österreich weist Geschäftskunden auf einen eigenen Businesskontakt hin; deutsche Webservice-Angaben werden nicht ungeprüft auf Österreich übertragen.
 - Offizielle Unterlagen: https://esolutions.dpd.com/dokumente/DPD_Paketschein_Spezifikation_2.4.1_DE.pdf ; https://www.dpd.com/at/de/support/kontakt/
 
+### UPS
+- Die offizielle UPS-Trackinghilfe nennt die üblichen Formate `1Z` + 16 Zeichen, 12 Ziffern, `T` + 10 Ziffern und 9 Ziffern. UPS weist zusätzlich darauf hin, dass weitere Referenznummern zwischen 7 und 20 Zeichen existieren können; solche Referenzen sind nicht automatisch Paketnummern.
+- 12-stellige UPS-Nummern überschneiden sich mit GLS-ParcelNumber und FedEx-Express-Tracking. Ohne vollständigen Labelkontext keine automatische Zuordnung.
+- Offizielle Unterlagen: https://www.ups.com/us/en/support/tracking-support ; https://developer.ups.com/api/reference/tracking/appendix
+
+### DHL
+- DHL Express: Der offizielle MyDHL-API-Leitfaden nennt eine maximale AWB-Länge von 11 Zeichen; die übliche DHL-Express-Waybillnummer umfasst 10 Ziffern.
+- DHL eCommerce, DHL Parcel und weitere DHL-Geschäftsbereiche nutzen abweichende, teils alphanumerische und länderspezifische Formate. Diese werden nicht pauschal als DHL Express erkannt.
+- Für TRAKUNA wird vorerst nur das klar dokumentierte 10-stellige DHL-Express-Waybill-Format automatisch als DHL-Kandidat erkannt.
+- Offizielle Unterlagen: https://developer.dhl.com/sites/default/files/2026-02/DHL%20EXPRESS%20-%20MyDHL%20API%20-%20SOAP%20Developer%20Guide%20-%20v2.40_0.pdf ; https://www.dhl.com/at-en/home/tracking.html
+
+### FedEx
+- Die österreichische FedEx-Ship-API-Dokumentation beschreibt 12-stellige FedEx-Express-Sendungsnummern; im ASTRA-Barcode liegen sie an den Positionen 17–28 eines 32-stelligen Barcodes. Beim neuen FDX-1D-Barcode liegen 14 Stellen an den Positionen 21–34; die 12-stellige Expressnummer bleibt die fachliche Sendungsnummer.
+- FedEx-Labelvalidierung kann eine 14-stellige Trackingnummer/Form-ID verlangen. 12-stellige Nummern überschneiden sich mit GLS und UPS; 14-stellige Nummern mit DPD/Hermes. Vollständiger Barcode-/Labelkontext hat Vorrang.
+- Offizielle Unterlagen: https://developer.fedex.com/api/de-at/catalog/ship/docs.html ; https://developer.fedex.com/api/de-at/catalog/track/docs.html
+
 ### Österreichische Post
 - Der Geschäftskunden-IdentCode ist kein beliebiger 22-stelliger Code: Position 1–2 Ursprung/Land bzw. Partner-ID (für Post Österreich `10`), 3–7 vertragliche Kundennummer, 8–15 fortlaufende Sendungsnummer, 16–17 Produkt-/Prozesscode, 18–21 Ziel-PLZ bzw. Zielland, 22 Prüfziffer.
 - Das Geschäftskundenhandbuch dokumentiert Code 128 Subset C mit 22 Ziffern und eine zusätzliche interne Prüfziffer sowie die Prüfsumme nach Modulo 10 / Gewichtung 3:1. Die bestehende Prüfziffer-/Produktcode-Prüfung muss deshalb mit realen, freigegebenen Post-Testlabels validiert werden.
