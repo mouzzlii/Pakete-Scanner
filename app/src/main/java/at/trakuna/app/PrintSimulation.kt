@@ -42,6 +42,11 @@ internal object PrintSimulation {
             else -> SimulationStatus.PASS.also { details += "PDF-Datei vorhanden und Signatur plausibel." }
         }
 
+        details += if (input.labelPageCount != null) {
+            "PDF-Seitenzahl lokal ausgelesen: ${input.labelPageCount}."
+        } else {
+            "PDF-Seitenzahl konnte nicht ausgelesen werden."
+        }
         val routingStatus = when {
             !input.exactlyOnePrinterSelected -> SimulationStatus.UNKNOWN.also {
                 details += "Es ist nicht nachgewiesen, dass genau ein Ziel-Drucker ausgewählt ist."
