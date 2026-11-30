@@ -186,7 +186,7 @@ class MainActivity : ComponentActivity() {
                 .putString("incoming-label-name", incomingLabelName)
                 .apply()
             auditEvent("ETIKETT_IMPORTIERT", detail = incomingLabelName)
-            printMessage = "Etikett empfangen. Druckbereit – bitte Etikettenvorschau und Format prüfen."
+            printMessage = "Etikett für die Drucksimulation importiert. Druckbereitschaft und reale Ausgabe sind nicht bestätigt."
             returnedLabel = true
         } catch (_: Exception) {
             source?.delete()
@@ -773,7 +773,7 @@ class MainActivity : ComponentActivity() {
                                     // Keep the selection until the employee explicitly changes it.
                                     openProviderPortal(partner, parcels)
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
+                                    Text("${partner} · ${parcels.size} Paket(e) – Portalablauf simulieren")
                                 }
                             }
                             TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
@@ -804,7 +804,7 @@ class MainActivity : ComponentActivity() {
                                     if (grouped.size == 1) {
                                         val (partner, parcels) = grouped.entries.first()
                                         openProviderPortal(partner, parcels)
-                                        // Clipboard/portal launch is only a handoff aid, never a completion signal.
+                                        // V4: this is a simulated state only; no clipboard or portal handoff occurs.
                                         selectedHandoffReady = true
                                         activePage = "PORTAL"
                                     } else {
@@ -980,7 +980,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = {
                                     printConfirmVisible = false
                                     printLabel()
-                                }) { Text("BESTÄTIGEN & DRUCKEN") }
+                                }) { Text("DRUCKSIMULATION STARTEN") }
                             },
                             dismissButton = {
                                 Row {
