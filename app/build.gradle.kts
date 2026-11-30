@@ -7,11 +7,11 @@ android {
     namespace = "at.trakuna.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "at.trakuna.app"
+        applicationId = "at.trakuna.beta"
         minSdk = 24
         targetSdk = 34
-        versionCode = 38
-        versionName = "3.2.1.3"
+        versionCode = 39
+        versionName = "3.3.0-beta.1"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
