@@ -70,8 +70,11 @@ internal object PrintSimulation {
             !input.selectedCarrier.equals(input.labelCarrier, ignoreCase = true) -> SimulationStatus.FAIL.also {
                 details += "Etikett und ausgewählte Sendung gehören zu unterschiedlichen Paketdiensten."
             }
-            input.labelPageCount == null || input.expectedPageCount == null -> SimulationStatus.UNKNOWN.also {
-                details += "Seitenzahl des Etiketts oder erwartete Etikettenanzahl ist nicht verifiziert."
+            input.labelPageCount == null -> SimulationStatus.UNKNOWN.also {
+                details += "Die PDF-Seitenzahl konnte nicht zuverlässig ausgelesen werden."
+            }
+            input.expectedPageCount == null -> SimulationStatus.UNKNOWN.also {
+                details += "PDF-Seiten erkannt: ${input.labelPageCount}. Das erwartete Seitenlayout ist nicht festgelegt; Seitenzahl allein beweist weder Paketdienst noch Sendungszuordnung."
             }
             input.labelPageCount != input.expectedPageCount -> SimulationStatus.FAIL.also {
                 details += "Die Seiten-/Etikettenanzahl stimmt nicht mit der Auswahl überein."
