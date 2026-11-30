@@ -31,11 +31,10 @@ object CarrierCodeMatcher {
         ) matches += "UPS"
 
         // Official GLS identifiers:
-        // - TrackID: exactly 8 characters with at least one letter and one
-        //   digit. Purely numeric/alpha lookalikes are not accepted as TrackIDs.
+        // - TrackID: exactly 8 alphanumeric characters (GLS ShipIT field definition).
         // - ParcelNumber: 11 or 12 digits. Twelve digits overlap with other
         //   carriers and therefore remain ambiguous unless QR/context resolves it.
-        if (Regex("^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{8}$").matches(code)) matches += "GLS"
+        if (Regex("^[A-Z0-9]{8}$").matches(code)) matches += "GLS"
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
 
         // DPD's primary Code 128 barcode is 28 characters:
@@ -142,7 +141,7 @@ object CarrierCodeMatcher {
             .find(payload)
             ?.groupValues
             ?.get(1)
-            ?.takeIf { it.any(Char::isLetter) && it.any(Char::isDigit) }
+            ?.takeIf { Regex("^[A-Z0-9]{8}$").matches(it) }
     }
 
     /**
