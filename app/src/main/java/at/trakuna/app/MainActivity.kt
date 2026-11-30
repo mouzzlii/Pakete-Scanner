@@ -1,10 +1,6 @@
 package at.trakuna.app
 
 import android.content.Intent
-import android.graphics.BitmapFactory
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -200,42 +196,6 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             source?.delete()
             printMessage = "Etikett abgewiesen. Bitte ein gültiges Hersteller-Original-PDF bis 20 MB übergeben."
-        }
-    }
-
-    /** Converts an image to a 4×6 inch PDF page without cropping or changing its aspect ratio. */
-    private fun imageToPdf(image: File): File {
-        val bitmap = BitmapFactory.decodeFile(image.absolutePath) ?: error("Bild nicht lesbar")
-        val document = PdfDocument()
-        val output = File(filesDir, "partner-label-${System.currentTimeMillis()}.pdf")
-        try {
-            val pageWidth = 288
-            val pageHeight = 432
-            val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
-            page.canvas.drawColor(android.graphics.Color.WHITE)
-            val scale = minOf(pageWidth.toFloat() / bitmap.width, pageHeight.toFloat() / bitmap.height)
-            val drawWidth = bitmap.width * scale
-            val drawHeight = bitmap.height * scale
-            val left = (pageWidth - drawWidth) / 2f
-            val top = (pageHeight - drawHeight) / 2f
-            page.canvas.drawBitmap(
-                bitmap,
-                null,
-                RectF(left, top, left + drawWidth, top + drawHeight),
-                Paint(Paint.FILTER_BITMAP_FLAG)
-            )
-            document.finishPage(page)
-            FileOutputStream(output).use {
-                document.writeTo(it)
-                it.fd.sync()
-            }
-            return output
-        } catch (error: Exception) {
-            output.delete()
-            throw error
-        } finally {
-            document.close()
-            bitmap.recycle()
         }
     }
 
