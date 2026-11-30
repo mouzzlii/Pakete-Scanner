@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - integration/trakuna-3.2.1
-      - feature/trakuna-test-only-3.2.1.5
+      - feature/trakuna-test-only-3.2.1.4
   pull_request:
     branches:
       - integration/trakuna-3.2.1
