@@ -39,8 +39,6 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -78,10 +76,6 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         BarcodeScanning.getClient(options)
     }
     private val barcodeScanner by barcodeScannerDelegate
-    private val textRecognizerDelegate = lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
-    private val textRecognizer by textRecognizerDelegate
-    private val ocrInFlight = AtomicBoolean(false)
-    @Volatile private var lastOcrAt = 0L
     @ExperimentalGetImage
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (isFinishing || isDestroyed) return@registerForActivityResult
@@ -225,36 +219,8 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                                         runOnUiThread {
                                             if (!isFinishing && !isDestroyed) showCandidates(candidates)
                                         }
-                                        proxy.close()
-                                    } else if (ocrInFlight.compareAndSet(false, true) &&
-                                        SystemClock.elapsedRealtime() - lastOcrAt >= 900L) {
-                                        lastOcrAt = SystemClock.elapsedRealtime()
-                                        textRecognizer.process(input)
-                                            .addOnSuccessListener { visionText ->
-                                                val ocrCandidates = TrackingNumberOcrExtractor.extract(visionText.text)
-                                                    .map { number ->
-                                                        Candidate(number, "OCR-Text", CarrierCodeMatcher.suggest(number), null)
-                                                    }
-                                                if (ocrCandidates.isNotEmpty()) {
-                                                    runOnUiThread {
-                                                        if (!isFinishing && !isDestroyed) showCandidates(ocrCandidates)
-                                                    }
-                                                }
-                                            }
-                                            .addOnFailureListener {
-                                                runOnUiThread {
-                                                    if (!isFinishing && !isDestroyed) {
-                                                        status.text = "Keine passende Sendungsnummer erkannt. Etikett scharf halten oder manuell eingeben."
-                                                    }
-                                                }
-                                            }
-                                            .addOnCompleteListener {
-                                                ocrInFlight.set(false)
-                                                proxy.close()
-                                            }
-                                    } else {
-                                        proxy.close()
                                     }
+                                    proxy.close()
                                 }
                                 .addOnFailureListener {
                                     runOnUiThread {
@@ -343,19 +309,16 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
 
     private fun showCandidates(candidates: List<Candidate>) {
         if (candidates.isEmpty()) return
-        // Strict priority: confirmed linear barcode > confirmed QR payload > OCR fallback.
-        // A newly discovered higher-priority source replaces lower-priority results;
-        // lower-priority noise can never be added beside a better shipment identifier.
-        val incomingPriority = candidates.minOf { priorityFor(it.source) }
-        val currentPriority = currentCandidates.minOfOrNull { priorityFor(it.source) } ?: Int.MAX_VALUE
-        if (incomingPriority > currentPriority) return
-        val replaceLowerPriority = incomingPriority < currentPriority
+        // Never apply a global source priority to the camera frame: separate
+        // parcels may legitimately expose different symbologies side by side.
+        // Keep every independently validated candidate; priority is display-only.
         val mergedByKey = linkedMapOf<String, Candidate>()
-        if (!replaceLowerPriority) currentCandidates.forEach { mergedByKey[candidateKey(it)] = it }
+        currentCandidates.forEach { mergedByKey[candidateKey(it)] = it }
         candidates.forEach { mergedByKey[candidateKey(it)] = it }
         val merged = mergedByKey.values.sortedWith(
             compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
                 .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
+                .thenBy { priorityFor(it.source) }
                 .thenBy { it.raw }
         )
         overlayView.setBoxes(merged.mapIndexedNotNull { index, candidate ->
@@ -363,20 +326,13 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         })
         val signature = merged.joinToString("||") { "${it.source}|${it.raw}" }
         if (signature == lastSignature) return
-        val previousKeys = if (replaceLowerPriority) emptySet() else currentCandidates.map(::candidateKey).toSet()
-        if (replaceLowerPriority) selectedCandidateKeys.clear()
+        val previousKeys = currentCandidates.map(::candidateKey).toSet()
         currentCandidates = merged
-        // Only newly discovered codes start selected. Existing manual choices
-        // remain intact even when ML Kit's per-frame detections fluctuate.
         merged.filter { candidateKey(it) !in previousKeys }
             .forEach { selectedCandidateKeys.add(candidateKey(it)) }
         lastSignature = signature
-        val tierLabel = when (priorityFor(merged.first().source)) {
-            0 -> "Strichcode"
-            1 -> "QR-Code"
-            else -> "gedruckte Sendungsnummer"
-        }
-        status.text = "$tierLabel priorisiert · ${merged.size} passende Kennung(en). Andere Erkennungsarten werden nur bei Bedarf verwendet."
+        val sourceCount = merged.map { it.source }.distinct().size
+        status.text = "${merged.size} passende Kennung(en) aus ${sourceCount} Erkennungsart(en). Jede Auswahl einzeln prüfen."
         candidateList.removeAllViews()
         merged.forEachIndexed { index, candidate ->
             val format = candidate.source.removePrefix("Barcode:")
@@ -427,7 +383,6 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         cameraProvider?.unbindAll()
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
         if (barcodeScannerDelegate.isInitialized()) barcodeScanner.close()
-        if (textRecognizerDelegate.isInitialized()) textRecognizer.close()
         super.onDestroy()
     }
 
