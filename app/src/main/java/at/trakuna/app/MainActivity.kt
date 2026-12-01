@@ -719,7 +719,7 @@ class MainActivity : ComponentActivity() {
                     if (activePage == "ANNAHME") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
                         Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                        Text("Scanne den Barcode oder QR-Code auf dem Paketetikett. Prüfe anschließend die erkannte Sendungsnummer und den Paketpartner.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         Button(
                             onClick = {
                                 barcodeScannerLauncher.launch(
@@ -728,9 +728,9 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("GOOGLE SCANNER · ETIKETT SCANNEN", fontWeight = FontWeight.Bold) }
+                        ) { Text("BARCODE / QR SCANNEN", fontWeight = FontWeight.Bold) }
                         Text(
-                            "Ein Google-Scanner für das ganze Etikett: erkannte Codes werden gesammelt und einzeln geprüft. Mehrere Sendungen kannst du nacheinander bestätigen.",
+                            "Einfacher Google-Code-Scanner für Barcodes und QR-Codes. Der gelesene Inhalt wird vor dem Speichern geprüft.",
                             color = TextMuted,
                             style = MaterialTheme.typography.bodySmall
                         )

@@ -1,4 +1,4 @@
-name: Build TRAKUNA 3.2.1.4 TEST ONLY – single Google scanner
+name: Build TRAKUNA 3.2.1.5 TEST ONLY – standard Google code scanner
 
 on:
   workflow_dispatch:
@@ -11,6 +11,7 @@ on:
       - feature/multi-barcode-mlkit-camera-2026-12-01
       - fix/single-google-scanner-accuracy-2026-12-01
       - feature/recipient-aware-warehouse-sorting-2026-12-01
+      - fix/replace-custom-scanner-with-google-code-scanner-2026-12-01
   pull_request:
     branches:
       - trakuna-2.0-hardening
@@ -18,6 +19,7 @@ on:
       - integration/trakuna-v4-test-only-3.2.1.3-2026-11-30
       - fix/gls-shipit-austria-matrix-rebuild-2026-11-30
       - fix/single-google-scanner-accuracy-2026-12-01
+      - feature/recipient-aware-warehouse-sorting-2026-12-01
 
 concurrency:
   group: trakuna-31-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
@@ -63,14 +65,14 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           test "$(apkanalyzer manifest application-id "$APK")" = "at.trakuna.app"
-          test "$(apkanalyzer manifest version-name "$APK")" = "3.2.1.4"
-          test "$(apkanalyzer manifest version-code "$APK")" = "39"
+          test "$(apkanalyzer manifest version-name "$APK")" = "3.2.1.5"
+          test "$(apkanalyzer manifest version-code "$APK")" = "40"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-3.2.1.4-V4-TEST-ONLY-Android
+          name: TRAKUNA-3.2.1.5-V4-TEST-ONLY-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
