@@ -170,6 +170,11 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                                             ?: CarrierCodeMatcher.suggest(raw)
                                         Candidate(raw, source, providerHint, previewBounds)
                                     }.distinctBy { "${it.source}|${it.raw}" }
+                                        .sortedWith(
+                                            compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
+                                                .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
+                                                .thenBy { it.raw }
+                                        )
                                     runOnUiThread {
                                         if (!isFinishing && !isDestroyed) showCandidates(candidates)
                                     }
