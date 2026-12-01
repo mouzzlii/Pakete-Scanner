@@ -150,14 +150,23 @@ class CarrierCodeMatcherTest {
     }
 
     @Test fun acceptsDpdAlphanumericRoutingTagOnlyWithCompleteCode128Structure() {
-        val alphanumericIdentifier = "A007110601632532948375179276"
+        val observedPercentIdentifier = "%007110601632532948375179276"
+        val observedAlphaIdentifier = "A007110601632532948375179276"
+        val unknownAlphaIdentifier = "B007110601632532948375179276"
         val invalidIdentifier = "!007110601632532948375179276"
-        assertEquals(28, alphanumericIdentifier.length)
+        assertEquals(28, observedPercentIdentifier.length)
+        assertEquals(28, observedAlphaIdentifier.length)
+        assertEquals(28, unknownAlphaIdentifier.length)
         assertEquals(28, invalidIdentifier.length)
         assertEquals(
             CarrierPayloadMatch("DPD", "01632532948375"),
-            CarrierCodeMatcher.resolvePayload(alphanumericIdentifier, "Barcode:CODE_128")
+            CarrierCodeMatcher.resolvePayload(observedPercentIdentifier, "Barcode:CODE_128")
         )
+        assertEquals(
+            CarrierPayloadMatch("DPD", "01632532948375"),
+            CarrierCodeMatcher.resolvePayload(observedAlphaIdentifier, "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload(unknownAlphaIdentifier, "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload(invalidIdentifier, "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload(
             "%007110601632532948375179276", "Barcode:CODE_39"
