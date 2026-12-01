@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Multiple recognized shipments reset the gate; repeated scans are throttled.
  */
 internal class LiveCarrierScanGate(
-    private val requiredStableFrames: Int = 2,
+    private val requiredStableFrames: Int = 3,
     private val repeatWindowMillis: Long = 5000L
 ) {
     private var stableKey = ""
