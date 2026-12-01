@@ -7,7 +7,7 @@ import org.junit.Test
 class LiveCarrierScanGateTest {
     private val gate = LiveCarrierScanGate()
 
-    @Test fun requiresStableRecognitionAcrossTwoFrames() {
+    @Test fun requiresStableRecognitionAcrossThreeFrames() {
         val match = CarrierPayloadMatch("Hermes", "1041606105947440140304")
         assertNull(gate.observe(listOf(match), 1000))
         assertNull(gate.observe(listOf(match), 1100))
