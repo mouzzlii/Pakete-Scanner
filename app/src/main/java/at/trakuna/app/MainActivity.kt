@@ -227,8 +227,8 @@ class MainActivity : ComponentActivity() {
                     for (index in 0 until renderer.pageCount) {
                         renderer.openPage(index).use { sourcePage ->
                             val pixelScale = minOf(
-                                (StandardLabelFormat.WIDTH_POINTS * 2f) / sourcePage.width,
-                                (StandardLabelFormat.HEIGHT_POINTS * 2f) / sourcePage.height
+                                (StandardLabelFormat.WIDTH_POINTS * StandardLabelFormat.RENDER_SCALE) / sourcePage.width,
+                                (StandardLabelFormat.HEIGHT_POINTS * StandardLabelFormat.RENDER_SCALE) / sourcePage.height
                             )
                             val bitmapWidth = (sourcePage.width * pixelScale).toInt().coerceAtLeast(1)
                             val bitmapHeight = (sourcePage.height * pixelScale).toInt().coerceAtLeast(1)
