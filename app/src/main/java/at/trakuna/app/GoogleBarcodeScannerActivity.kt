@@ -220,7 +220,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                                                 CoordinateTransform(sourceTransform, target).mapRect(rect)
                                             } ?: rect.setEmpty()
                                         }
-                                        Candidate(raw, source, match.carrier, previewBounds)
+                                        Candidate(raw, source, match.carrier, match.code, previewBounds)
                                     }
                                 }
                                 if (textTask.isSuccessful) {
@@ -239,11 +239,15 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                                                     CoordinateTransform(sourceTransform, target).mapRect(rect)
                                                 } ?: rect.setEmpty()
                                             }
-                                            Candidate(match.code, "OCR-Text", match.carrier, previewBounds)
+                                            Candidate(match.code, "OCR-Text", match.carrier, match.code, previewBounds)
                                         }
                                 }
                                 val distinctCandidates = candidates
-                                    .distinctBy { "${it.source}|${it.raw}" }
+                                    // For the same resolved shipment ID, keep the strongest evidence:
+                                    // linear barcode, then QR, then OCR. This priority is per ID,
+                                    // never global across the camera frame.
+                                    .sortedBy { priorityFor(it.source) }
+                                    .distinctBy { "${it.providerHint}|${it.resolvedCode}" }
                                     .sortedWith(
                                         compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
                                             .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
@@ -348,7 +352,13 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         currentCandidates
             .filter { now - it.lastSeenAt <= CANDIDATE_RETENTION_MS }
             .forEach { mergedByKey[candidateKey(it)] = it }
-        candidates.forEach { mergedByKey[candidateKey(it)] = it }
+        candidates.forEach { candidate ->
+            val key = candidateKey(candidate)
+            val previous = mergedByKey[key]
+            if (previous == null || priorityFor(candidate.source) < priorityFor(previous.source)) {
+                mergedByKey[key] = candidate
+            }
+        }
 
         // Never apply a global source priority to the camera frame: separate
         // parcels may legitimately expose different symbologies side by side.
@@ -358,11 +368,11 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                 .thenBy { priorityFor(it.source) }
                 .thenBy { it.raw }
         )
-        val previousKeys = currentCandidates.map(::candidateKey).toSet()
         val currentKeys = merged.map(::candidateKey).toSet()
         selectedCandidateKeys.retainAll(currentKeys)
-        merged.filter { candidateKey(it) !in previousKeys }
-            .forEach { selectedCandidateKeys.add(candidateKey(it)) }
+        // Never preselect every newly detected code: on a label with both a
+        // barcode and OCR, that would disable confirmation or invite mistakes.
+        // The worker explicitly chooses one candidate until shipment grouping exists.
         currentCandidates = merged
 
         overlayView.setBoxes(merged.mapIndexedNotNull { index, candidate ->
@@ -408,7 +418,8 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         else -> 99
     }
 
-    private fun candidateKey(candidate: Candidate): String = "${candidate.source}|${candidate.raw}"
+    private fun candidateKey(candidate: Candidate): String =
+        "${candidate.providerHint.orEmpty()}|${candidate.resolvedCode}"
 
     private fun updateAcceptButton() {
         val count = selectedCandidateKeys.size
@@ -448,6 +459,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         val raw: String,
         val source: String,
         val providerHint: String?,
+        val resolvedCode: String,
         val previewBounds: RectF?,
         val lastSeenAt: Long = SystemClock.elapsedRealtime()
     )
