@@ -49,13 +49,12 @@ import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 
-// TRAKUNA brand system: only the approved forest green and gold are used.
+// TRAKUNA palette: forest green and gold remain dominant; accents are restrained.
 private val Forest = Color(0xFF0B3D24)
 private val Gold = Color(0xFFD6A53A)
-// Semantic aliases deliberately resolve to the two brand colors only.
-private val ElectricBlue = Gold
-private val Copper = Gold
-private val SteelGray = Gold
+private val ElectricBlue = Color(0xFF1677D2)
+private val Copper = Color(0xFFAD704B)
+private val SteelGray = Color(0xFF71808D)
 private val Night = Forest
 private val Panel = Forest
 private val TextMain = Gold
