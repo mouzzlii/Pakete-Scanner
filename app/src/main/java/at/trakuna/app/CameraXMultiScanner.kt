@@ -1,0 +1,195 @@
+package at.trakuna.app
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import java.util.concurrent.Executors
+
+internal data class LiveBarcode(val rawValue: String, val source: String)
+
+@Composable
+internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val detected = remember { mutableStateListOf<LiveBarcode>() }
+    val permissionGranted = remember {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    }
+    val permissionState = remember { androidx.compose.runtime.mutableStateOf(permissionGranted) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionState.value = granted
+    }
+    LaunchedEffect(Unit) {
+        if (!permissionState.value) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    if (!permissionState.value) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Für den Live-Scanner wird Kamerazugriff benötigt.", style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                Text("KAMERAZUGRIFF ERLAUBEN")
+            }
+        }
+        return
+    }
+
+    val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val scanner = remember {
+        BarcodeScanning.getClient(
+            com.google.mlkit.vision.barcode.BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(
+                    Barcode.FORMAT_CODE_128,
+                    Barcode.FORMAT_CODE_39,
+                    Barcode.FORMAT_CODE_93,
+                    Barcode.FORMAT_CODABAR,
+                    Barcode.FORMAT_EAN_13,
+                    Barcode.FORMAT_EAN_8,
+                    Barcode.FORMAT_ITF,
+                    Barcode.FORMAT_UPC_A,
+                    Barcode.FORMAT_UPC_E,
+                    Barcode.FORMAT_QR_CODE,
+                    Barcode.FORMAT_DATA_MATRIX,
+                    Barcode.FORMAT_PDF417,
+                    Barcode.FORMAT_AZTEC
+                )
+                .build()
+        )
+    }
+
+    DisposableEffect(previewView, lifecycleOwner) {
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+        var cameraProvider: ProcessCameraProvider? = null
+        val mainHandler = Handler(Looper.getMainLooper())
+        val lastEmitted = mutableMapOf<String, Long>()
+        cameraProviderFuture.addListener({
+            runCatching {
+                cameraProvider = cameraProviderFuture.get()
+                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                analysis.setAnalyzer(cameraExecutor) { imageProxy ->
+                    val mediaImage = imageProxy.image
+                    if (mediaImage == null) {
+                        imageProxy.close()
+                    } else {
+                        val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+                        scanner.process(input)
+                            .addOnSuccessListener { barcodes ->
+                                val now = System.currentTimeMillis()
+                                val fresh = barcodes.mapNotNull { barcode ->
+                                    val value = barcode.rawValue?.trim().orEmpty()
+                                    if (value.isBlank()) return@mapNotNull null
+                                    val source = barcode.format.toSourceLabel()
+                                    val key = "$source|$value"
+                                    val previous = lastEmitted[key]
+                                    if (previous != null && now - previous < 1800L) null
+                                    else {
+                                        lastEmitted[key] = now
+                                        LiveBarcode(value, source)
+                                    }
+                                }
+                                if (fresh.isNotEmpty()) mainHandler.post {
+                                    fresh.forEach { item ->
+                                        if (detected.none { it.rawValue == item.rawValue && it.source == item.source }) {
+                                            detected.add(0, item)
+                                        }
+                                    }
+                                    while (detected.size > 12) detected.removeAt(detected.lastIndex)
+                                }
+                            }
+                            .addOnCompleteListener { imageProxy.close() }
+                    }
+                }
+                cameraProvider?.unbindAll()
+                cameraProvider?.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    preview,
+                    analysis
+                )
+            }
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            runCatching { cameraProvider?.unbindAll() }
+            scanner.close()
+            cameraExecutor.shutdown()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("LIVE-SCAN · MEHRERE BARCODES", style = MaterialTheme.typography.titleMedium)
+        Text("Kamera ruhig über das Paketlabel führen. Erkannte Codes erscheinen unten. Mehrere Codes können im selben Bild erkannt werden.", style = MaterialTheme.typography.bodySmall)
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier.fillMaxWidth().height(300.dp)
+        )
+        Text("ERKANNTE CODES · ${detected.size}", style = MaterialTheme.typography.titleSmall)
+        if (detected.isEmpty()) {
+            Text("Noch kein Code erkannt. Label vollständig und möglichst scharf ins Bild nehmen.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.height(230.dp)) {
+                items(detected, key = { "${it.source}:${it.rawValue}" }) { item ->
+                    Card(onClick = { onSelect(item.rawValue, item.source) }) {
+                        Column {
+                            Text(item.rawValue)
+                            Text(item.source, style = MaterialTheme.typography.labelSmall)
+                            Text("ANTIPPEN · SENDUNG PRÜFEN", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Int.toSourceLabel(): String = when (this) {
+    Barcode.FORMAT_QR_CODE -> "QR-Code"
+    Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+    Barcode.FORMAT_PDF417 -> "PDF417"
+    Barcode.FORMAT_AZTEC -> "Aztec"
+    Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
+    Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+    Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+    Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+    Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+    Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+    Barcode.FORMAT_ITF -> "Barcode:ITF"
+    Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+    Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
+    else -> "Barcode:OTHER"
+}
