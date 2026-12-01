@@ -1594,7 +1594,7 @@ class MainActivity : ComponentActivity() {
                                 Row {
                                     TextButton(onClick = {
                                         printConfirmVisible = false
-                                        status = "TEST ONLY: Druckeinstellungen sind deaktiviert."
+                                        status = "Druckvorgang abgebrochen. Es wurde nichts gesendet."
                                     }) { Text("BEARBEITEN") }
                                     TextButton(onClick = { printConfirmVisible = false }) { Text("ABBRECHEN") }
                                 }
