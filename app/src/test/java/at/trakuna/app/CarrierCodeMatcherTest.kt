@@ -53,6 +53,21 @@ class CarrierCodeMatcherTest {
         ))
     }
 
+    @Test fun recognizesObservedZPrefixedGlsTrackIdsOnlyWithScannerSymbology() {
+        assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
+        assertNull(CarrierCodeMatcher.suggest("Z7M8FBSZ"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z4EIOR5P"),
+            CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "Barcode:CODE_128")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z7M8FBSZ"),
+            CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
+    }
+
     @Test fun recognizesGlsPrimary1dOnCommonLinearBarcodeSymbologies() {
         listOf("Barcode:CODE_128", "Barcode:CODE_39", "Barcode:ITF").forEach { source ->
             assertEquals(
@@ -83,7 +98,10 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("GLS", "38217720195"),
             CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
         )
-        assertNull(CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z7M8FBSZ"),
+            CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128")
+        )
     }
 
     @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
