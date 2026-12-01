@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.util.Size
-import android.os.SystemClock
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -165,7 +164,6 @@ internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
                     } else {
                         scanner.process(input)
                             .addOnSuccessListener { barcodes ->
-                                val now = SystemClock.elapsedRealtime()
                                 val candidates = barcodes.mapNotNull { barcode ->
                                     val value = barcode.rawValue?.trim().orEmpty()
                                     if (value.isBlank()) return@mapNotNull null
