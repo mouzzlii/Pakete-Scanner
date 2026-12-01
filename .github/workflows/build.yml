@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - phoenix-rebuild
+  pull_request:
+    branches:
+      - feat/trakuna-printer-setup-integration-2026-12-01
   workflow_dispatch:
 
 permissions:
@@ -37,6 +40,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Unit Tests und Android Lint
+        run: gradle testDebugUnitTest lintDebug
 
       - name: Android APK bauen
         run: gradle assembleDebug
