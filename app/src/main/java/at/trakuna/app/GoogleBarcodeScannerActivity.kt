@@ -363,16 +363,26 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
 
     private fun updateAcceptButton() {
         val count = selectedCandidateKeys.size
-        acceptButton.isEnabled = count > 0
-        acceptButton.text = "AUSGEWÄHLTE CODES ÜBERNEHMEN · $count"
+        // Until spatial label grouping exists, only one code may enter the
+        // single-parcel review flow. This prevents sibling service/reference
+        // codes from one label being saved as separate shipments.
+        acceptButton.isEnabled = count == 1
+        acceptButton.text = if (count == 1) {
+            "EINE SENDUNG PRÜFEN"
+        } else {
+            "GENAU EINEN CODE AUSWÄHLEN · $count"
+        }
     }
 
     private fun acceptSelectedCandidates() {
         val selected = currentCandidates.filter { candidateKey(it) in selectedCandidateKeys }
-        if (selected.isEmpty()) return
+        if (selected.size != 1) {
+            status.text = "Bitte genau eine Sendungskennung auswählen. Mehrfachcodes eines Etiketts werden erst nach sicherer Etikett-Gruppierung gemeinsam verarbeitet."
+            return
+        }
         setResult(Activity.RESULT_OK, Intent().apply {
-            putStringArrayListExtra(EXTRA_RAWS, ArrayList(selected.map { it.raw }))
-            putStringArrayListExtra(EXTRA_SOURCES, ArrayList(selected.map { it.source }))
+            putStringArrayListExtra(EXTRA_RAWS, arrayListOf(selected.single().raw))
+            putStringArrayListExtra(EXTRA_SOURCES, arrayListOf(selected.single().source))
         })
         finish()
     }
