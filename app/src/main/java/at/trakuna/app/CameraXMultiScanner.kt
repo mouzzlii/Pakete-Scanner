@@ -52,7 +52,7 @@ internal class LiveCarrierScanGate(
     // held in front of the camera from being re-added after a short time window.
     private val emittedKeys = mutableSetOf<String>()
 
-    fun observe(matches: List<CarrierPayloadMatch>, nowMillis: Long): CarrierPayloadMatch? {
+    fun observe(matches: List<CarrierPayloadMatch>): CarrierPayloadMatch? {
         val unique = matches.distinctBy { "${it.carrier}|${it.code}" }
         if (unique.size != 1) {
             stableKey = ""
@@ -174,7 +174,7 @@ internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
                                         ?: return@mapNotNull null
                                     resolved to source
                                 }.distinctBy { it.first.carrier + "|" + it.first.code }
-                                val stableMatch = scanGate.observe(candidates.map { it.first }, now)
+                                val stableMatch = scanGate.observe(candidates.map { it.first })
                                 when {
                                     candidates.size > 1 -> mainHandler.post {
                                         if (!disposed.get()) cameraStatus.value =
