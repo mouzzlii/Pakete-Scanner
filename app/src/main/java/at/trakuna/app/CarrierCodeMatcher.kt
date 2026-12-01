@@ -140,6 +140,24 @@ object CarrierCodeMatcher {
             }
         }
 
+        // GLS ShipIT OCR is accepted only when the same complete text line
+        // explicitly names GLS/ShipIT and contains exactly one observed-format
+        // alphanumeric TrackID. A bare Z-token is never enough to infer GLS.
+        if (source == "OCR-Text") {
+            val hasGlsContext = Regex("(?<![A-Z0-9])(?:GLS|SHIPIT)(?![A-Z0-9])")
+                .containsMatchIn(normalizedPayload)
+            if (hasGlsContext) {
+                val glsTrackIds = Regex("(?<![A-Z0-9])Z[A-Z0-9]{7}(?![A-Z0-9])")
+                    .findAll(normalizedPayload)
+                    .map { it.value }
+                    .distinct()
+                    .toList()
+                val glsTrackId = glsTrackIds.singleOrNull()
+                    ?.takeIf { it.drop(1).any(Char::isDigit) && it.drop(1).any(Char::isLetter) }
+                if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
+            }
+        }
+
         // Some Hermes QR payloads wrap the shipment ID in a URL or structured
         // text. Use a 14-digit Hermes ID only when the payload itself carries
         // explicit Hermes/Shop2Shop context; otherwise 14 digits overlap with
