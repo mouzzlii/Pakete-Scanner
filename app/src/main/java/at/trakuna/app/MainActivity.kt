@@ -1033,6 +1033,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onStopSearch = { printerDiscovery.stop() },
                         onSelect = { found ->
+                            printerPdfSupported = false
+                            printerAcceptingJobs = null
+                            printerStatus = "Drucker ausgewählt. Bitte Fähigkeiten prüfen."
                             printerHost = found.host
                             when (found.serviceType.lowercase()) {
                                 "_ipp._tcp." -> {
@@ -1073,7 +1076,7 @@ class MainActivity : ComponentActivity() {
                             printerAcceptingJobs = null
                         },
                         onProbe = { probeSelectedPrinter() },
-                        onPrint = { printConfirmVisible = true },
+                        onPrint = { activePage = "DRUCKEN" },
                         onBluetoothSettings = {
                             runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
                                 .onFailure { printerStatus = "Bluetooth-Einstellungen konnten nicht geöffnet werden." }
