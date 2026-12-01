@@ -24,15 +24,22 @@ class LiveCarrierScanGateTest {
         assertEquals(first, gate.observe(listOf(first), 1300))
     }
 
-    @Test fun throttlesRepeatedFramesForSameShipment() {
-        val match = CarrierPayloadMatch("GLS", "Z4EIOR5P")
-        assertNull(gate.observe(listOf(match), 1000))
-        assertNull(gate.observe(listOf(match), 1100))
-        assertEquals(match, gate.observe(listOf(match), 1200))
-        assertNull(gate.observe(listOf(match), 1300))
-        assertNull(gate.observe(listOf(match), 6100))
-        assertNull(gate.observe(listOf(match), 6150))
-        assertEquals(match, gate.observe(listOf(match), 6201))
+    @Test fun neverEmitsTheSameShipmentTwiceDuringOneCameraSession() {
+        val first = CarrierPayloadMatch("GLS", "Z4EIOR5P")
+        val second = CarrierPayloadMatch("Hermes", "1041606105947440140304")
+        assertNull(gate.observe(listOf(first), 1000))
+        assertNull(gate.observe(listOf(first), 1100))
+        assertEquals(first, gate.observe(listOf(first), 1200))
+        assertNull(gate.observe(listOf(first), 1300))
+        assertNull(gate.observe(listOf(first), 6400))
+        assertNull(gate.observe(listOf(first), 6500))
+        assertNull(gate.observe(listOf(first), 6600))
+        assertNull(gate.observe(listOf(second), 6700))
+        assertNull(gate.observe(listOf(second), 6800))
+        assertEquals(second, gate.observe(listOf(second), 6900))
+        assertNull(gate.observe(listOf(first), 7000))
+        assertNull(gate.observe(listOf(first), 7100))
+        assertNull(gate.observe(listOf(first), 7200))
     }
 
     @Test fun resetsWhenNoVerifiedCarrierIdentifierIsFound() {
