@@ -109,10 +109,13 @@ object CarrierCodeMatcher {
         if (source == "Barcode:CODE_128") {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
 
-            // GLS ShipIT Primary1D is the printed ParcelNumber. On the
-            // photographed Austrian label it is 11 digits (38217720195).
-            // Restrict recognition to a scanner-confirmed Code 128 value;
-            // the same digits in free text remain unassigned.
+            // GLS ShipIT Primary1D is the printed ParcelNumber. Accept the
+            // user's previously misrouted 13-digit GLS sample only when the
+            // scanner confirms Code 128; free text and other symbologies stay
+            // unassigned. Keep the separately documented 11/12-digit family.
+            if (Regex("^[0-9]{13}$").matches(code128Value)) {
+                return CarrierPayloadMatch("GLS", code128Value)
+            }
             if (Regex("^[0-9]{11,12}$").matches(code128Value)) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
