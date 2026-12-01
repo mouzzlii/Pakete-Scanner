@@ -64,7 +64,7 @@ class CarrierCodeMatcherTest {
 
     @Test fun acceptsGlsPrimary2dWithGroupSeparatorFieldBoundaries() {
         val result = CarrierCodeMatcher.resolvePayload(
-            "AAT\\u001D520AT\\u001D3201234567890040rrd554\\u001DZ7M8FBSZAAe\\u001D0\\u001D04018970\\u001D02320001001"
+            "AAT\u001D520AT\u001D3201234567890040rrd554\u001DZ7M8FBSZAAe\u001D0\u001D04018970\u001D02320001001"
         )
         assertEquals(CarrierPayloadMatch("GLS", "Z7M8FBSZ"), result)
     }
