@@ -9,6 +9,7 @@ on:
       - integration/trakuna-v4-test-only-3.2.1.3-2026-11-30
       - fix/gls-shipit-austria-matrix-rebuild-2026-11-30
       - feature/multi-barcode-mlkit-camera-2026-12-01
+      - fix/single-google-scanner-accuracy-2026-12-01
   pull_request:
     branches:
       - trakuna-2.0-hardening
