@@ -107,7 +107,7 @@ internal fun PrinterSetupSection(
             Text(status, color = Color(0xFFE8EDF0), fontSize = 12.sp)
             if (pdfSupported && acceptingJobs == true) {
                 Button(onClick = onPrint, modifier = Modifier.fillMaxWidth()) {
-                    Text("ETIKETT DIREKT DRUCKEN")
+                    Text("ZUM DRUCKEN")
                 }
             } else {
                 Text(
