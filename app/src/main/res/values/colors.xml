@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The only TRAKUNA interface colors: official forest green and gold. -->
+    <!-- TRAKUNA palette: forest green and gold remain dominant. -->
     <color name="trakuna_forest">#0B3D24</color>
     <color name="trakuna_gold">#D6A53A</color>
+    <color name="trakuna_electric_blue">#1677D2</color>
+    <color name="trakuna_copper">#AD704B</color>
+    <color name="trakuna_steel_gray">#71808D</color>
     <item name="trakuna_icon_background" type="color">@color/trakuna_forest</item>
 </resources>
