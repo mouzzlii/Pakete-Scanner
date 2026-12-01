@@ -51,10 +51,11 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var candidateList: LinearLayout
     private lateinit var cameraExecutor: ExecutorService
-    private val barcodeScanner by lazy { BarcodeScanning.getClient() }
+    private val barcodeScannerDelegate = lazy { BarcodeScanning.getClient() }
+    private val barcodeScanner by barcodeScannerDelegate
     @ExperimentalGetImage
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startCamera()
+        if (granted && !isFinishing && !isDestroyed) startCamera()
         else status.text = "Kamerazugriff verweigert. Du kannst die Nummer manuell eingeben."
     }
     private var cameraProvider: ProcessCameraProvider? = null
@@ -268,7 +269,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     override fun onDestroy() {
         cameraProvider?.unbindAll()
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
-        barcodeScanner.close()
+        if (barcodeScannerDelegate.isInitialized()) barcodeScanner.close()
         super.onDestroy()
     }
 
