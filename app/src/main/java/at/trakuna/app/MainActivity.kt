@@ -535,7 +535,7 @@ class MainActivity : ComponentActivity() {
                 val sources = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_SOURCES).orEmpty()
                 val scans = raws.zip(sources).filter { (raw, source) ->
                     raw.isNotBlank() && raw.length <= 4096 && source.isNotBlank() &&
-                        !raw.any { it.isISOControl() && it !in setOf('\\u001D', '\\n', '\\r', '\\t') } &&
+                        !raw.any { it.isISOControl() && it !in setOf('\u001D', '\n', '\r', '\t') } &&
                         !CarrierCodeMatcher.isUnresolved2dPayload(raw, source)
                 }
                 pendingScans = scans
