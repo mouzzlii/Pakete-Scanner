@@ -17,8 +17,8 @@ data class WarehouseParcelForSorting(
 )
 
 data class RecipientParcelGroup(
-    /** Opaque identity key, or a parcel-specific key when identity is unknown. */
-    val identityKey: String,
+    /** Verified opaque identity key; null means this is an isolated, unverified parcel group. */
+    val identityKey: String?,
     /** Empty when source records disagree about the recipient surname. */
     val recipientLastName: String,
     val identityConfirmed: Boolean,
@@ -65,11 +65,7 @@ object RecipientWarehouseSortingRules {
                 val lastName = if (nameConflict) "" else surnames.firstOrNull().orEmpty()
 
                 RecipientParcelGroup(
-                    identityKey = if (groupKey.confirmed) {
-                        groupKey.value
-                    } else {
-                        "UNMATCHED:${groupKey.unmatchedIndex}:${groupParcels.first().parcelId}"
-                    },
+                    identityKey = groupKey.value.takeIf { groupKey.confirmed },
                     recipientLastName = lastName,
                     identityConfirmed = groupKey.confirmed,
                     recipientNameConflict = nameConflict,
@@ -85,7 +81,7 @@ object RecipientWarehouseSortingRules {
                     if (it.recipientLastName.isBlank()) "\uFFFF" else surnameSortKey(it.recipientLastName)
                 }
                     .thenBy { it.recipientLastName.lowercase(Locale.ROOT) }
-                    .thenBy { it.identityKey }
+                    .thenBy { it.identityKey.orEmpty() }
             )
     }
 
