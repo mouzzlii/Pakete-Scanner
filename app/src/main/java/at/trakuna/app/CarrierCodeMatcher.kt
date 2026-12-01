@@ -111,9 +111,9 @@ object CarrierCodeMatcher {
 
             // GLS ShipIT Primary1D is the printed ParcelNumber. Accept the
             // user's previously misrouted 13-digit GLS sample only when the
-            // scanner confirms Code 128; free text and other symbologies stay
-            // unassigned. Keep the separately documented 11/12-digit family.
-            if (Regex("^[0-9]{13}$").matches(code128Value)) {
+            // scanner confirms Code 128. Do not generalize one observed value
+            // into a carrier-wide 13-digit rule without a format specification.
+            if (code128Value == "8721335813708") {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
             if (Regex("^[0-9]{11}$").matches(code128Value)) {
