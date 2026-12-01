@@ -153,7 +153,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                                     val source = sourceFor(barcode.format)
                                     val providerHint = CarrierCodeMatcher.resolvePayload(raw, source)?.carrier
                                         ?: CarrierCodeMatcher.suggest(raw)
-                                    Candidate(raw, source, bounds?.left ?: -1, bounds?.top ?: -1, providerHint, previewBounds)
+                                    Candidate(raw, source, providerHint, previewBounds)
                                 }.distinctBy { "${it.source}|${it.raw}" }
                                 runOnUiThread { showCandidates(candidates) }
                             }
@@ -223,7 +223,9 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     }
 
     private fun showCandidates(candidates: List<Candidate>) {
-        overlayView.setBoxes(candidates.mapNotNull { it.previewBounds?.takeUnless(RectF::isEmpty) })
+        overlayView.setBoxes(candidates.mapIndexedNotNull { index, candidate ->
+            candidate.previewBounds?.takeUnless(RectF::isEmpty)?.let { (index + 1) to it }
+        })
         val signature = candidates.joinToString("||") { "${it.source}|${it.raw}" }
         if (signature == lastSignature) return
         lastSignature = signature
@@ -231,10 +233,9 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         candidateList.removeAllViews()
         candidates.forEachIndexed { index, candidate ->
             val format = candidate.source.removePrefix("Barcode:")
-            val position = if (candidate.left >= 0) " · Bildposition x=${candidate.left}, y=${candidate.top}" else ""
             val hint = candidate.providerHint?.let { " · Anbieter-Hinweis: $it" } ?: " · Anbieter nicht eindeutig"
             val button = Button(this).apply {
-                text = "${index + 1}. $format$hint$position\n${candidate.raw.take(64)}"
+                text = "${index + 1}. $format$hint\n${candidate.raw.take(64)}"
                 isAllCaps = false
                 setOnClickListener {
                     setResult(Activity.RESULT_OK, Intent().apply {
@@ -260,8 +261,6 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     private data class Candidate(
         val raw: String,
         val source: String,
-        val left: Int,
-        val top: Int,
         val providerHint: String?,
         val previewBounds: RectF?
     )
@@ -300,18 +299,18 @@ private class BarcodeOverlayView(context: Context) : View(context) {
         textSize = 30f
         style = Paint.Style.FILL
     }
-    private var boxes: List<RectF> = emptyList()
+    private var boxes: List<Pair<Int, RectF>> = emptyList()
 
-    fun setBoxes(value: List<RectF>) {
-        boxes = value.map(::RectF)
+    fun setBoxes(value: List<Pair<Int, RectF>>) {
+        boxes = value.map { (number, rect) -> number to RectF(rect) }
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        boxes.forEachIndexed { index, rect ->
+        boxes.forEach { (number, rect) ->
             canvas.drawRect(rect, outline)
-            canvas.drawText("${index + 1}", rect.left + 8f, rect.top + 32f, label)
+            canvas.drawText(number.toString(), rect.left + 8f, rect.top + 32f, label)
         }
     }
 }
