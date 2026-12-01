@@ -26,7 +26,7 @@ data class RecipientParcelGroup(
 )
 
 object RecipientWarehouseSortingRules {
-    private const val UNMATCHED_PREFIX = "UNMATCHED:"
+    private data class GroupKey(val value: String, val confirmed: Boolean, val parcelId: String? = null)
 
     /**
      * Groups only by a non-blank verified identity key. Unknown identities are
@@ -39,21 +39,20 @@ object RecipientWarehouseSortingRules {
     fun groupAndSort(parcels: List<WarehouseParcelForSorting>): List<RecipientParcelGroup> {
         return parcels
             .groupBy { parcel ->
-                parcel.recipientIdentityKey
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() }
-                    ?: UNMATCHED_PREFIX + parcel.parcelId
+                val verifiedKey = parcel.recipientIdentityKey?.trim()?.takeIf { it.isNotEmpty() }
+                if (verifiedKey != null) GroupKey(verifiedKey, confirmed = true)
+                else GroupKey("UNMATCHED", confirmed = false, parcelId = parcel.parcelId)
             }
-            .map { (identityKey, groupParcels) ->
+            .map { (groupKey, groupParcels) ->
                 val lastName = groupParcels
                     .mapNotNull { it.recipientLastName?.trim()?.takeIf(String::isNotEmpty) }
                     .minWithOrNull(compareBy<String> { surnameSortKey(it) }.thenBy { it.lowercase(Locale.ROOT) })
                     .orEmpty()
 
                 RecipientParcelGroup(
-                    identityKey = identityKey,
+                    identityKey = if (groupKey.confirmed) groupKey.value else "UNMATCHED:${groupKey.parcelId}",
                     recipientLastName = lastName,
-                    identityConfirmed = !identityKey.startsWith(UNMATCHED_PREFIX),
+                    identityConfirmed = groupKey.confirmed,
                     parcels = groupParcels.sortedWith(
                         compareBy<WarehouseParcelForSorting> { it.acceptedAtEpochMillis == null }
                             .thenBy { it.acceptedAtEpochMillis ?: Long.MAX_VALUE }
