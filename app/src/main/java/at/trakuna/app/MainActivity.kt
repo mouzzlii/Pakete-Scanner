@@ -908,7 +908,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Text("DRUCKER & VERBINDUNG", color = Gold, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "WLAN- und Bluetooth-Drucker werden über einen installierten Android-Druckdienst eingerichtet. TRAKUNA übergibt heruntergeladene Etiketten anschließend über den Android-Systemdruckdialog.",
+                                "Die direkte WLAN-/Bluetooth-Druckerverbindung ohne separate Android-Druckerinstallation ist noch nicht umgesetzt. Diese TEST-ONLY-Version führt keinen echten Druck aus. Importierte PDF- und Bildetiketten werden bereits einheitlich auf 100 × 150 mm gebracht.",
                                 color = TextMain,
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -1371,7 +1371,7 @@ class MainActivity : ComponentActivity() {
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
                                     Text("Importiertes Testdokument: $incomingLabelName")
-                                    Text("Die Simulation prüft nur Dateisignatur und verfügbare PDF-Seitenzahl. Anbieterzuordnung, Druckerverbindung und reale Ausgabe bleiben UNKNOWN, solange sie nicht belegt sind.")
+                                    Text("Die Etiketten werden vor der Simulation auf ein einheitliches Format von ca. 100 × 150 mm skaliert, ohne das Seitenverhältnis zu verzerren. Die Simulation prüft Dateisignatur und PDF-Seitenzahl. Anbieterzuordnung, Druckerverbindung und reale Ausgabe bleiben UNKNOWN, solange sie nicht belegt sind.")
                                 }
                             },
                             confirmButton = {
