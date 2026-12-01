@@ -52,6 +52,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     private lateinit var candidateList: LinearLayout
     private lateinit var cameraExecutor: ExecutorService
     private val barcodeScanner by lazy { BarcodeScanning.getClient() }
+    @ExperimentalGetImage
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera()
         else status.text = "Kamerazugriff verweigert. Du kannst die Nummer manuell eingeben."
@@ -59,6 +60,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     private var cameraProvider: ProcessCameraProvider? = null
     private var lastSignature = ""
 
+    @ExperimentalGetImage
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cameraExecutor = Executors.newSingleThreadExecutor()
