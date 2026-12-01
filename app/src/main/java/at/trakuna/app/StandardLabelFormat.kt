@@ -8,6 +8,7 @@ package at.trakuna.app
 internal object StandardLabelFormat {
     const val WIDTH_POINTS = 283
     const val HEIGHT_POINTS = 425
+    const val RENDER_SCALE = 4 // 288 dpi at PDF's 72-point coordinate scale.
 
     data class Fit(
         val left: Float,
