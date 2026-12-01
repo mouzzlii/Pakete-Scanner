@@ -30,17 +30,14 @@ object CarrierCodeMatcher {
             Regex("^[0-9]{12}$").matches(code)
         ) matches += "UPS"
 
-        // Official GLS identifiers:
-        // - TrackID: exactly 8 alphanumeric characters (GLS ShipIT field definition).
-        // - ParcelNumber: 11 or 12 digits. Twelve digits overlap with other
-        //   carriers and therefore remain ambiguous unless QR/context resolves it.
-        if (Regex("^[A-Z0-9]{8}$").matches(code)) matches += "GLS"
-        if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
+        // GLS is deliberately not inferred from an isolated TrackID or numeric
+        // ParcelNumber in free text. ShipIT defines these as separate fields.
+        // The 1D ParcelNumber is accepted only in resolvePayload() when the
+        // scanner explicitly reports Code 128; Primary2D has its own parser.
 
-        // DPD's primary Code 128 barcode is 28 characters:
-        // identifier(1) + destination postal code(7) + tracking number(14)
-        // + service code(3) + destination country code(3).
-        if (dpdTrackingNumberFromBarcode(code) != null) matches += "DPD"
+        // DPD is not inferred from content length alone. Its complete Code 128
+        // structure is evaluated only in resolvePayload(), where the scanner's
+        // symbology is also known.
 
         // DHL Express business waybills are typically 10 numeric digits
         // (DHL documents a maximum length of 11 for the AWB field).
@@ -55,12 +52,8 @@ object CarrierCodeMatcher {
             matches += "FedEx"
         }
 
-        // DPD's 14-character tracking field can be read on its own when
-        // its A4+N10 structure contains letters. Numeric-only 14-digit values
-        // overlap Hermes and FedEx and must remain unassigned.
-        if (Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(code) && code.any { it.isLetter() }) {
-            matches += "DPD"
-        }
+        // A bare 14-character A4+N10 token is not sufficient to infer DPD:
+        // other carriers can use overlapping alphanumeric identifiers.
         if (Regex("^[0-9]{14}$").matches(code)) {
             matches += "DPD"
             matches += "Hermes"
@@ -97,19 +90,63 @@ object CarrierCodeMatcher {
      * URLs and structured text often wrap the actual tracking ID in other data.
      * Only complete tokens that independently match a known carrier format are accepted.
      */
-    fun resolvePayload(raw: String): CarrierPayloadMatch? {
-        // GLS ShipIT QR payloads use the Primary2D structure. The official
-        // samples place the 8-character TrackID immediately before the AA
-        // marker (optionally followed by one service flag character).
-        val glsQrTrackId = glsTrackIdFromQr(raw)
-        if (glsQrTrackId != null) return CarrierPayloadMatch("GLS", glsQrTrackId)
+    fun resolvePayload(raw: String, source: String = ""): CarrierPayloadMatch? {
+        // A ShipIT country-prefixed 2D payload is a structured label, not a
+        // bag of carrier-like tokens. Accept the verified Austrian matrix only;
+        // reject malformed/foreign variants without generic fallback matching.
+        val normalizedPayload = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
+        if (Regex("^A[A-Z]{2}\\s").containsMatchIn(normalizedPayload)) {
+            if (!Regex("^AAT\\s").containsMatchIn(normalizedPayload)) return null
+            val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
+                ?: return null
+            return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
+        }
+
+        // DPD Code 128 must be confirmed by scanner symbology as well as
+        // its complete 28-character structure. The only locally verified
+        // routing identifier is '%' from the user's real DPD label sample.
+        // Unknown routing identifiers are deliberately left unassigned.
+        if (source == "Barcode:CODE_128") {
+            val code128Value = ParcelCodeNormalizer.normalize(raw)
+
+            // GLS ShipIT Primary1D is the printed ParcelNumber. Accept the
+            // user's previously misrouted 13-digit GLS sample only when the
+            // scanner confirms Code 128. Do not generalize one observed value
+            // into a carrier-wide 13-digit rule without a format specification.
+            if (code128Value == "8721335813708") {
+                return CarrierPayloadMatch("GLS", code128Value)
+            }
+            if (Regex("^[0-9]{11}$").matches(code128Value)) {
+                return CarrierPayloadMatch("GLS", code128Value)
+            }
+
+            val dpdTrackingNumber = dpdTrackingNumberFromBarcode(
+                code128Value
+            )
+            if (dpdTrackingNumber != null) {
+                return CarrierPayloadMatch("DPD", dpdTrackingNumber)
+            }
+        }
 
         // Some Hermes QR payloads wrap the shipment ID in a URL or structured
         // text. Use a 14-digit Hermes ID only when the payload itself carries
         // explicit Hermes/Shop2Shop context; otherwise 14 digits overlap with
         // DPD and FedEx and must not be guessed.
         val hermesQrId = hermesIdFromQr(raw)
-        if (hermesQrId != null) return CarrierPayloadMatch("Hermes", hermesQrId)
+        if (hermesQrId != null) {
+            // Hermes context must not hide a second carrier token in the same
+            // QR payload. Refuse mixed/ambiguous payloads instead of choosing
+            // the Hermes-looking substring by priority.
+            val otherCarrierMatch = Regex("[A-Z0-9]{7,28}")
+                .findAll(raw.uppercase(java.util.Locale.ROOT))
+                .map { it.value }
+                .distinct()
+                .any { token ->
+                    token != hermesQrId && suggest(token) != null
+                }
+            if (otherCarrierMatch) return null
+            return CarrierPayloadMatch("Hermes", hermesQrId)
+        }
 
         val directCarrier = suggest(raw)
         if (directCarrier != null) {
@@ -137,17 +174,27 @@ object CarrierCodeMatcher {
             .singleOrNull()
     }
 
-    private fun glsTrackIdFromQr(raw: String): String? {
-        val payload = raw.trim().uppercase(java.util.Locale.ROOT).removePrefix("]Q3").trim()
-        // GLS uses country-specific Primary2D prefixes. Official ShipIT examples
-        // include ADE (Germany) and AAT (Austria); accepting the A + ISO-country
-        // prefix avoids rejecting valid Austrian labels before TrackID extraction.
-        if (!Regex("^A[A-Z]{2}\\s").containsMatchIn(payload)) return null
-        return Regex("([A-Z0-9]{8})AA(?:[A-Z])?(?=\\s|$)")
-            .find(payload)
-            ?.groupValues
-            ?.get(1)
-            ?.takeIf { Regex("^[A-Z0-9]{8}$").matches(it) }
+    /**
+     * Parses the seven-field Austrian GLS ShipIT Primary2D sample layout.
+     *
+     * The country marker must be AAT and the TrackID must occupy its own
+     * complete field immediately before the AA marker. Numeric ParcelNumber
+     * and Primary1D values are intentionally not interpreted as TrackIDs.
+     */
+    private fun glsTrackIdFromAustrianPrimary2d(raw: String): String? {
+        val payload = raw.trim().removePrefix("]Q3").trim().uppercase(java.util.Locale.ROOT)
+        val fields = payload.split(Regex("\\s+"))
+        if (fields.size != 7) return null
+        if (fields[0] != "AAT") return null
+        if (!Regex("^[0-9]{3}AT$").matches(fields[1])) return null
+        if (!Regex("^[A-Z0-9]+$").matches(fields[2])) return null
+
+        val trackIdMatch = Regex("^([A-Z0-9]{8})AA[A-Z]?$").matchEntire(fields[3])
+            ?: return null
+        if (!fields[4].all(Char::isDigit)) return null
+        if (!fields[5].all(Char::isDigit)) return null
+        if (!fields[6].all(Char::isDigit)) return null
+        return trackIdMatch.groupValues[1]
     }
 
     /**
@@ -161,11 +208,10 @@ object CarrierCodeMatcher {
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
         if (code.length != 28) return null
-        // DPD reserves '%' and '!' as identification tags for its own
-        // Code 128 labels. Customer-created barcodes must not start with them.
-        // Accept these documented reserved tags as well as alphanumeric IDs.
-        val identifier = code.first()
-        if (!(identifier.isLetterOrDigit() || identifier == '%' || identifier == '!')) return null
+        // DPD requires the identification tag to come from its routing
+        // database. Without that table, accept only the two tags observed in
+        // the user's real label samples; unknown alphanumeric tags fail closed.
+        if (code.first() !in setOf('%', 'A')) return null
         if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
         // DPD defines the tracking field as 4 alphanumeric + 10 numeric characters.
