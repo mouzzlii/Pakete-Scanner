@@ -245,6 +245,20 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.resolvePayload("PRODUCT 4006381333931", "OCR-Text"))
     }
 
+    @Test fun recognizesGlsShipItTrackIdFromExplicitOcrContextOnly() {
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z4EIOR5P"),
+            CarrierCodeMatcher.resolvePayload("GLS ShipIT TrackID Z4EIOR5P", "OCR-Text")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z7M8FBSZ"),
+            CarrierCodeMatcher.resolvePayload("GLS TrackID Z7M8FBSZ", "OCR-Text")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "OCR-Text"))
+        assertNull(CarrierCodeMatcher.resolvePayload("GLS TrackID Z4EIOR5P Z7M8FBSZ", "OCR-Text"))
+        assertNull(CarrierCodeMatcher.resolvePayload("GLS TrackID T3ST1234", "OCR-Text"))
+    }
+
     @Test fun recognizesObservedHermesShop2ShopLabelNumber() {
         val code = "1041606103891350140300"
         assertEquals(setOf("Hermes"), CarrierCodeMatcher.candidates(code))
