@@ -549,6 +549,7 @@ class MainActivity : ComponentActivity() {
         var printerSecure by remember { mutableStateOf(false) }
         var printerStatus by remember { mutableStateOf("Noch kein Drucker ausgewählt.") }
         var printerPdfSupported by remember { mutableStateOf(false) }
+        var printerMediaKeyword by remember { mutableStateOf<String?>(null) }
         var printerAcceptingJobs by remember { mutableStateOf<Boolean?>(null) }
         var printerBusy by remember { mutableStateOf(false) }
         var discoveredPrinters by remember { mutableStateOf(emptyList<DiscoveredPrinter>()) }
@@ -575,11 +576,13 @@ class MainActivity : ComponentActivity() {
                 path.contains('?') || path.contains('#') || path.any { it.isISOControl() }) {
                 printerStatus = "Bitte IP-Adresse, gültigen IPP-Port und sicheren Ressourcenpfad prüfen."
                 printerPdfSupported = false
+                printerMediaKeyword = null
                 printerAcceptingJobs = null
                 return
             }
             printerBusy = true
             printerPdfSupported = false
+            printerMediaKeyword = null
             printerAcceptingJobs = null
             printerStatus = "Prüfe Drucker und unterstützte Etikettenformate …"
             printerScope.launch {
@@ -590,6 +593,7 @@ class MainActivity : ComponentActivity() {
                 result.fold(
                     onSuccess = { capabilities ->
                         printerPdfSupported = capabilities.documentFormats.any { it.equals("application/pdf", true) }
+                        printerMediaKeyword = StandardLabelFormat.findSupportedMedia(capabilities.media)
                         printerAcceptingJobs = capabilities.acceptingJobs
                         printerStatus = capabilities.summary()
                         DiagnosticLog.record(
@@ -609,7 +613,7 @@ class MainActivity : ComponentActivity() {
 
         fun submitDirectPrint(parcels: List<ParcelEntry>) {
             val file = incomingLabel
-            if (file == null || !file.isFile || !printerPdfSupported || printerAcceptingJobs != true ||
+            if (file == null || !file.isFile || !printerPdfSupported || printerMediaKeyword == null || printerAcceptingJobs != true ||
                 printerHost.isBlank() || printerBusy) {
                 printMessage = "Kein bestätigter, PDF-fähiger und aufnahmebereiter Drucker ausgewählt. Bitte zuerst unter Einstellungen den Drucker prüfen."
                 return
@@ -622,6 +626,7 @@ class MainActivity : ComponentActivity() {
             val port = printerPort.toIntOrNull() ?: return
             val path = printerResourcePath.trim()
             val secure = printerSecure
+            val mediaKeyword = printerMediaKeyword ?: return
             printerBusy = true
             printMessage = "Sende Etikett direkt an den ausgewählten Netzwerkdrucker …"
             printerScope.launch {
@@ -632,6 +637,7 @@ class MainActivity : ComponentActivity() {
                             port = port,
                             resourcePath = path,
                             secure = secure,
+                            mediaKeyword = mediaKeyword,
                             pdfBytes = file.readBytes()
                         )
                     }
@@ -1005,7 +1011,7 @@ class MainActivity : ComponentActivity() {
                                 else printConfirmVisible = true
                             } else printMessage = "Bitte zuerst ein PDF-/Bildetikett aus dem Geschäftskundenportal importieren."
                         },
-                        enabled = incomingLabel != null && printerPdfSupported && printerAcceptingJobs == true && !printerBusy,
+                        enabled = incomingLabel != null && printerPdfSupported && printerMediaKeyword != null && printerAcceptingJobs == true && !printerBusy,
                         modifier = Modifier.fillMaxWidth().background(Gold, RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
                     ) { Text(if (printerBusy) "DRUCKAUFTRAG LÄUFT …" else "ETIKETT DIREKT DRUCKEN", fontWeight = FontWeight.Bold) }
@@ -1026,6 +1032,7 @@ class MainActivity : ComponentActivity() {
                         status = printerStatus,
                         discoveredPrinters = discoveredPrinters,
                         pdfSupported = printerPdfSupported,
+                        standardMedia = printerMediaKeyword,
                         acceptingJobs = printerAcceptingJobs,
                         onSearch = {
                             discoveredPrinters = emptyList()
@@ -1034,6 +1041,7 @@ class MainActivity : ComponentActivity() {
                         onStopSearch = { printerDiscovery.stop() },
                         onSelect = { found ->
                             printerPdfSupported = false
+                            printerMediaKeyword = null
                             printerAcceptingJobs = null
                             printerStatus = "Drucker ausgewählt. Bitte Fähigkeiten prüfen."
                             printerHost = found.host
@@ -1058,21 +1066,25 @@ class MainActivity : ComponentActivity() {
                         onHostChange = {
                             printerHost = it
                             printerPdfSupported = false
+                            printerMediaKeyword = null
                             printerAcceptingJobs = null
                         },
                         onPortChange = {
                             printerPort = it.filter(Char::isDigit).take(5)
                             printerPdfSupported = false
+                            printerMediaKeyword = null
                             printerAcceptingJobs = null
                         },
                         onPathChange = {
                             printerResourcePath = it
                             printerPdfSupported = false
+                            printerMediaKeyword = null
                             printerAcceptingJobs = null
                         },
                         onToggleSecure = {
                             printerSecure = !printerSecure
                             printerPdfSupported = false
+                            printerMediaKeyword = null
                             printerAcceptingJobs = null
                         },
                         onProbe = { probeSelectedPrinter() },
@@ -1541,7 +1553,7 @@ class MainActivity : ComponentActivity() {
                                         audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
                                     }
                                     submitDirectPrint(selectedParcels)
-                                }, enabled = printerPdfSupported && printerAcceptingJobs == true && !printerBusy) { Text("JETZT DRUCKEN") }
+                                }, enabled = printerPdfSupported && printerMediaKeyword != null && printerAcceptingJobs == true && !printerBusy) { Text("JETZT DRUCKEN") }
                             },
                             dismissButton = {
                                 Row {
