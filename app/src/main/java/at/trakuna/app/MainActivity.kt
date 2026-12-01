@@ -183,7 +183,7 @@ class MainActivity : ComponentActivity() {
                 require(count == 5 && signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
                     "PDF-Signatur ungültig."
                 }
-                sourceFile
+                normalizePdfToStandardSize(sourceFile).also { sourceFile.delete() }
             } else {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
             val previous = incomingLabel
             incomingLabel = prepared
             if (previous != null && previous != prepared) previous.delete()
-            incomingLabelName = if (isPdf) "Partneretikett (PDF)" else "Partneretikett (Bild → PDF)"
+            incomingLabelName = if (isPdf) "Partneretikett (PDF · 100 × 150 mm)" else "Partneretikett (Bild → PDF · 100 × 150 mm)"
             getSharedPreferences("trakuna-print", MODE_PRIVATE).edit()
                 .putString("incoming-label-path", prepared.absolutePath)
                 .putString("incoming-label-name", incomingLabelName)
@@ -211,26 +211,110 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Converts an image to a 4×6 inch PDF page without cropping or changing its aspect ratio. */
+    /**
+     * Re-renders every page of an imported PDF onto the same 100 × 150 mm
+     * target page. The source aspect ratio is preserved and centered; no
+     * address, barcode or QR content is cropped or stretched.
+     */
+    private fun normalizePdfToStandardSize(source: File): File {
+        val output = File(filesDir, "partner-label-${System.currentTimeMillis()}-normalized.pdf")
+        val document = PdfDocument()
+        try {
+            val descriptor = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
+            descriptor.use { parcelFileDescriptor ->
+                PdfRenderer(parcelFileDescriptor).use { renderer ->
+                    require(renderer.pageCount in 1..50) { "PDF-Seitenzahl nicht unterstützt." }
+                    for (index in 0 until renderer.pageCount) {
+                        renderer.openPage(index).use { sourcePage ->
+                            val pixelScale = minOf(
+                                (StandardLabelFormat.WIDTH_POINTS * 2f) / sourcePage.width,
+                                (StandardLabelFormat.HEIGHT_POINTS * 2f) / sourcePage.height
+                            )
+                            val bitmapWidth = (sourcePage.width * pixelScale).toInt().coerceAtLeast(1)
+                            val bitmapHeight = (sourcePage.height * pixelScale).toInt().coerceAtLeast(1)
+                            val bitmap = android.graphics.Bitmap.createBitmap(
+                                bitmapWidth,
+                                bitmapHeight,
+                                android.graphics.Bitmap.Config.ARGB_8888
+                            )
+                            try {
+                                sourcePage.render(
+                                    bitmap,
+                                    null,
+                                    null,
+                                    PdfRenderer.Page.RENDER_MODE_FOR_PRINT
+                                )
+                                val fit = StandardLabelFormat.fit(
+                                    sourcePage.width.toFloat(),
+                                    sourcePage.height.toFloat()
+                                ) ?: error("Ungültiges PDF-Seitenformat.")
+                                val page = document.startPage(
+                                    PdfDocument.PageInfo.Builder(
+                                        StandardLabelFormat.WIDTH_POINTS,
+                                        StandardLabelFormat.HEIGHT_POINTS,
+                                        index + 1
+                                    ).create()
+                                )
+                                page.canvas.drawColor(android.graphics.Color.WHITE)
+                                page.canvas.drawBitmap(
+                                    bitmap,
+                                    null,
+                                    RectF(
+                                        fit.left,
+                                        fit.top,
+                                        fit.left + fit.width,
+                                        fit.top + fit.height
+                                    ),
+                                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                                )
+                                document.finishPage(page)
+                            } finally {
+                                bitmap.recycle()
+                            }
+                        }
+                    }
+                }
+            }
+            FileOutputStream(output).use {
+                document.writeTo(it)
+                it.fd.sync()
+            }
+            require(output.isFile && output.length() > 0L) { "Normalisiertes PDF ist leer." }
+            return output
+        } catch (error: Exception) {
+            output.delete()
+            throw error
+        } finally {
+            document.close()
+        }
+    }
+
+    /** Converts an image to the same 100 × 150 mm page used for PDF labels. */
     private fun imageToPdf(image: File): File {
         val bitmap = BitmapFactory.decodeFile(image.absolutePath) ?: error("Bild nicht lesbar")
         val document = PdfDocument()
         val output = File(filesDir, "partner-label-${System.currentTimeMillis()}.pdf")
         try {
-            val pageWidth = 288
-            val pageHeight = 432
-            val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+            val page = document.startPage(
+                PdfDocument.PageInfo.Builder(
+                    StandardLabelFormat.WIDTH_POINTS,
+                    StandardLabelFormat.HEIGHT_POINTS,
+                    1
+                ).create()
+            )
             page.canvas.drawColor(android.graphics.Color.WHITE)
-            val scale = minOf(pageWidth.toFloat() / bitmap.width, pageHeight.toFloat() / bitmap.height)
-            val drawWidth = bitmap.width * scale
-            val drawHeight = bitmap.height * scale
-            val left = (pageWidth - drawWidth) / 2f
-            val top = (pageHeight - drawHeight) / 2f
+            val fit = StandardLabelFormat.fit(bitmap.width.toFloat(), bitmap.height.toFloat())
+                ?: error("Ungültiges Etikettenbild.")
             page.canvas.drawBitmap(
                 bitmap,
                 null,
-                RectF(left, top, left + drawWidth, top + drawHeight),
-                Paint(Paint.FILTER_BITMAP_FLAG)
+                RectF(
+                    fit.left,
+                    fit.top,
+                    fit.left + fit.width,
+                    fit.top + fit.height
+                ),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             )
             document.finishPage(page)
             FileOutputStream(output).use {
