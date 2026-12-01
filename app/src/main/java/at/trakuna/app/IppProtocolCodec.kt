@@ -77,6 +77,35 @@ internal object IppProtocolCodec {
         return out.toByteArray()
     }
 
+    fun buildPrintJobRequest(
+        printerUri: String,
+        documentFormat: String,
+        jobName: String,
+        requestId: Int = 1
+    ): ByteArray {
+        require(requestId > 0) { "IPP request id must be positive." }
+        val uri = URI(printerUri)
+        require(uri.scheme.equals("ipp", true) || uri.scheme.equals("ipps", true))
+        require(uri.host != null && uri.userInfo == null && uri.fragment == null)
+        require(uri.rawPath.orEmpty().isNotEmpty() && !uri.rawPath.contains(".."))
+        require(documentFormat == "application/pdf") { "Only verified PDF Print-Job requests are supported." }
+        val safeJobName = jobName.filter { it.isLetterOrDigit() || it in " ._-" }.take(80).ifBlank { "TRAKUNA Versandetikett" }
+
+        val out = ByteArrayOutputStream()
+        out.write(byteArrayOf(2, 0)) // IPP/2.0
+        writeU16(out, 0x0002) // Print-Job
+        writeU32(out, requestId)
+        out.write(0x01) // operation-attributes-tag
+        writeAttribute(out, 0x47, "attributes-charset", "utf-8")
+        writeAttribute(out, 0x48, "attributes-natural-language", "de")
+        writeAttribute(out, 0x45, "printer-uri", printerUri)
+        writeAttribute(out, 0x42, "requesting-user-name", "TRAKUNA")
+        writeAttribute(out, 0x49, "document-format", documentFormat)
+        writeAttribute(out, 0x42, "job-name", safeJobName)
+        out.write(0x03) // end-of-attributes-tag; PDF bytes follow in the HTTP body.
+        return out.toByteArray()
+    }
+
     fun parseResponse(bytes: ByteArray): IppResponse {
         require(bytes.size >= 9) { "IPP response is too short." }
         val status = readU16(bytes, 2)
