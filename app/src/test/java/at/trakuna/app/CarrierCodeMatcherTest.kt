@@ -129,6 +129,19 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.resolvePayload(code))
     }
 
+    @Test fun acceptsOnlyConfirmedElevenDigitGlsPrimary1dSamples() {
+        assertEquals(
+            CarrierPayloadMatch("GLS", "31220879741"),
+            CarrierCodeMatcher.resolvePayload("31220879741", "Barcode:CODE_128")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "38217720195"),
+            CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("12345678901", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("99999999999", "Barcode:CODE_128"))
+    }
+
     @Test fun doesNotAssignElevenDigitNumericValueToGlsWithoutPrimary2dContext() {
         assertNull(CarrierCodeMatcher.suggest("12345678901"))
     }
