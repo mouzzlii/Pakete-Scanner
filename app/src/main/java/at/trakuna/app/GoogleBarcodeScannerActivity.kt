@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -213,10 +214,10 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                                                 .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
                                                 .thenBy { it.raw }
                                         )
-                                    if (candidates.isNotEmpty()) {
-                                        runOnUiThread {
-                                            if (!isFinishing && !isDestroyed) showCandidates(candidates)
-                                        }
+                                    // Feed empty frames too: candidates expire after a short
+                                    // grace period instead of leaking into the next parcel scan.
+                                    runOnUiThread {
+                                        if (!isFinishing && !isDestroyed) showCandidates(candidates)
                                     }
                                     proxy.close()
                                 }
@@ -306,31 +307,45 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
     }
 
     private fun showCandidates(candidates: List<Candidate>) {
-        if (candidates.isEmpty()) return
+        // Keep a brief grace period for intermittent frame-to-frame ML Kit
+        // misses, but never carry a code indefinitely into the next parcel.
+        val now = SystemClock.elapsedRealtime()
+        val mergedByKey = linkedMapOf<String, Candidate>()
+        currentCandidates
+            .filter { now - it.lastSeenAt <= CANDIDATE_RETENTION_MS }
+            .forEach { mergedByKey[candidateKey(it)] = it }
+        candidates.forEach { mergedByKey[candidateKey(it)] = it }
+
         // Never apply a global source priority to the camera frame: separate
         // parcels may legitimately expose different symbologies side by side.
-        // Keep every independently validated candidate; priority is display-only.
-        val mergedByKey = linkedMapOf<String, Candidate>()
-        currentCandidates.forEach { mergedByKey[candidateKey(it)] = it }
-        candidates.forEach { mergedByKey[candidateKey(it)] = it }
         val merged = mergedByKey.values.sortedWith(
             compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
                 .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
                 .thenBy { priorityFor(it.source) }
                 .thenBy { it.raw }
         )
+        val previousKeys = currentCandidates.map(::candidateKey).toSet()
+        val currentKeys = merged.map(::candidateKey).toSet()
+        selectedCandidateKeys.retainAll(currentKeys)
+        merged.filter { candidateKey(it) !in previousKeys }
+            .forEach { selectedCandidateKeys.add(candidateKey(it)) }
+        currentCandidates = merged
+
         overlayView.setBoxes(merged.mapIndexedNotNull { index, candidate ->
             candidate.previewBounds?.takeUnless(RectF::isEmpty)?.let { (index + 1) to it }
         })
         val signature = merged.joinToString("||") { "${it.source}|${it.raw}" }
-        if (signature == lastSignature) return
-        val previousKeys = currentCandidates.map(::candidateKey).toSet()
-        currentCandidates = merged
-        merged.filter { candidateKey(it) !in previousKeys }
-            .forEach { selectedCandidateKeys.add(candidateKey(it)) }
+        if (signature == lastSignature) {
+            updateAcceptButton()
+            return
+        }
         lastSignature = signature
-        val sourceCount = merged.map { it.source }.distinct().size
-        status.text = "${merged.size} passende Kennung(en) aus ${sourceCount} Erkennungsart(en). Jede Auswahl einzeln prüfen."
+        if (merged.isEmpty()) {
+            status.text = "Keine passende Sendungskennung im Bild. Halte das Etikett ruhig oder gib die Nummer manuell ein."
+        } else {
+            val sourceCount = merged.map { it.source }.distinct().size
+            status.text = "${merged.size} passende Kennung(en) aus ${sourceCount} Erkennungsart(en). Jede Auswahl einzeln prüfen."
+        }
         candidateList.removeAllViews()
         merged.forEachIndexed { index, candidate ->
             val format = candidate.source.removePrefix("Barcode:")
@@ -398,7 +413,8 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         val raw: String,
         val source: String,
         val providerHint: String?,
-        val previewBounds: RectF?
+        val previewBounds: RectF?,
+        val lastSeenAt: Long = SystemClock.elapsedRealtime()
     )
 
     private fun sourceFor(format: Int): String? = when (format) {
@@ -414,6 +430,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val CANDIDATE_RETENTION_MS = 1_800L
         const val EXTRA_RAWS = "trakuna.google_scan.raws"
         const val EXTRA_SOURCES = "trakuna.google_scan.sources"
     }
