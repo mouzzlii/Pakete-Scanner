@@ -17,10 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,10 +84,10 @@ internal class LiveBarcodeDeduplicator(
 
 @androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
 @Composable
-internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
+internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val detected = remember { mutableStateListOf<LiveBarcode>() }
+    val detectedCount = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val cameraStatus = remember { androidx.compose.runtime.mutableStateOf("Kamera wird gestartet …") }
     val permissionGranted = remember {
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -143,7 +140,10 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
         var imageAnalysis: ImageAnalysis? = null
         val disposed = AtomicBoolean(false)
         val mainHandler = Handler(Looper.getMainLooper())
-        val deduplicator = LiveBarcodeDeduplicator()
+        var stableKey = ""
+        var stableFrames = 0
+        var emittedKey = ""
+        var emittedAt = 0L
         cameraProviderFuture.addListener({
             runCatching {
                 cameraProvider = cameraProviderFuture.get()
@@ -167,17 +167,54 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
                                 val candidates = barcodes.mapNotNull { barcode ->
                                     val value = barcode.rawValue?.trim().orEmpty()
                                     if (value.isBlank()) return@mapNotNull null
-                                    LiveBarcode(value, barcode.format.toSourceLabel())
-                                }
-                                val fresh = deduplicator.filter(candidates, now)
-                                if (fresh.isNotEmpty()) mainHandler.post {
-                                    if (disposed.get()) return@post
-                                    fresh.forEach { item ->
-                                        if (detected.none { it.rawValue == item.rawValue && it.source == item.source }) {
-                                            detected.add(0, item)
+                                    val source = barcode.format.toSourceLabel()
+                                    val resolved = CarrierCodeMatcher.resolvePayload(value, source)
+                                        ?: return@mapNotNull null
+                                    resolved to source
+                                }.distinctBy { it.first.carrier + "|" + it.first.code }
+                                when {
+                                    candidates.size == 1 -> {
+                                        val (match, source) = candidates.single()
+                                        val key = "${match.carrier}|${match.code}"
+                                        if (key == stableKey) stableFrames++ else {
+                                            stableKey = key
+                                            stableFrames = 1
+                                        }
+                                        mainHandler.post {
+                                            if (!disposed.get()) {
+                                                cameraStatus.value = "Erkannt: ${match.carrier} · halte das Label kurz ruhig …"
+                                                detectedCount.value = 1
+                                            }
+                                        }
+                                        if (stableFrames >= 2 && (key != emittedKey || now - emittedAt > 5000L)) {
+                                            emittedKey = key
+                                            emittedAt = now
+                                            stableFrames = 0
+                                            mainHandler.post {
+                                                if (!disposed.get()) onDetected(match.code, source)
+                                            }
                                         }
                                     }
-                                    while (detected.size > 12) detected.removeAt(detected.lastIndex)
+                                    candidates.size > 1 -> {
+                                        stableKey = ""
+                                        stableFrames = 0
+                                        mainHandler.post {
+                                            if (!disposed.get()) {
+                                                detectedCount.value = candidates.size
+                                                cameraStatus.value = "Mehrere Sendungen erkannt · bitte nur ein Paketlabel ins Kamerabild halten."
+                                            }
+                                        }
+                                    }
+                                    else -> {
+                                        stableKey = ""
+                                        stableFrames = 0
+                                        mainHandler.post {
+                                            if (!disposed.get()) {
+                                                detectedCount.value = 0
+                                                cameraStatus.value = "Suche Sendungsbarcode … Anbieter wird automatisch geprüft."
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             .addOnFailureListener {
@@ -209,29 +246,13 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("LIVE-SCAN · MEHRERE BARCODES", style = MaterialTheme.typography.titleMedium)
-        Text("Kamera ruhig über das Paketlabel führen. Erkannte Codes erscheinen unten. Mehrere Codes können im selben Bild erkannt werden.", style = MaterialTheme.typography.bodySmall)
+        Text("AUTOMATISCHER LIVE-SCAN", style = MaterialTheme.typography.titleMedium)
+        Text("Paketlabel vor die Kamera halten. TRAKUNA erkennt den Anbieter und übernimmt die Sendungsnummer automatisch. Bitte jeweils nur ein Paketlabel ins Bild halten.", style = MaterialTheme.typography.bodySmall)
         Text(cameraStatus.value, style = MaterialTheme.typography.labelSmall)
         AndroidView(
             factory = { previewView },
-            modifier = Modifier.fillMaxWidth().height(300.dp)
+            modifier = Modifier.fillMaxWidth().height(340.dp)
         )
-        Text("ERKANNTE CODES · ${detected.size}", style = MaterialTheme.typography.titleSmall)
-        if (detected.isEmpty()) {
-            Text("Noch kein Code erkannt. Label vollständig und möglichst scharf ins Bild nehmen.")
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.height(230.dp)) {
-                items(detected, key = { "${it.source}:${it.rawValue}" }) { item ->
-                    Card(onClick = { onSelect(item.rawValue, item.source) }) {
-                        Column {
-                            Text(item.rawValue)
-                            Text(item.source, style = MaterialTheme.typography.labelSmall)
-                            Text("ANTIPPEN · SENDUNG PRÜFEN", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
