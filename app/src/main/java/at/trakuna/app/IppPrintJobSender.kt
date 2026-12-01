@@ -109,8 +109,12 @@ internal object IppPrintJobSender {
             require(response.statusCode < 0x0400) {
                 "Drucker hat den Auftrag abgelehnt (IPP-Status 0x%04X).".format(response.statusCode)
             }
+            val jobId = response.firstInteger("job-id")
+            require(jobId != null && jobId > 0) {
+                "Drucker hat keine gültige Auftragsnummer zurückgegeben; Annahme nicht bestätigt."
+            }
             return IppPrintJobResult(
-                jobId = response.firstInteger("job-id"),
+                jobId = jobId,
                 jobState = response.firstInteger("job-state"),
                 statusCode = response.statusCode
             )
