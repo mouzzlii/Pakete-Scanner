@@ -905,52 +905,9 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
                         Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = {
-                            try {
-                                val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                                    .setBarcodeFormats(
-                                        Barcode.FORMAT_CODE_128,
-                                        Barcode.FORMAT_CODE_39,
-                                        Barcode.FORMAT_CODE_93,
-                                        Barcode.FORMAT_CODABAR,
-                                        Barcode.FORMAT_EAN_13,
-                                        Barcode.FORMAT_EAN_8,
-                                        Barcode.FORMAT_ITF,
-                                        Barcode.FORMAT_UPC_A,
-                                        Barcode.FORMAT_UPC_E,
-                                        Barcode.FORMAT_QR_CODE,
-                                        Barcode.FORMAT_DATA_MATRIX,
-                                        Barcode.FORMAT_PDF417,
-                                        Barcode.FORMAT_AZTEC
-                                    )
-                                    .enableAutoZoom()
-                                    .build()
-                                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
-                                    .addOnSuccessListener { result ->
-                                        val scanned = result.rawValue.orEmpty()
-                                        val scanSource = when (result.format) {
-                                            Barcode.FORMAT_QR_CODE -> "QR-Code"
-                                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-                                            Barcode.FORMAT_PDF417 -> "PDF417"
-                                            Barcode.FORMAT_AZTEC -> "Aztec"
-                                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
-                                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-                                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-                                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
-                                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
-                                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-                                            Barcode.FORMAT_ITF -> "Barcode:ITF"
-                                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
-                                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-                                            else -> "Barcode:OTHER"
-                                        }
-                                        if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
-                                    }
-                                    .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                            } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                        }, modifier = Modifier.fillMaxWidth(),
+                        Button(onClick = { activePage = "LIVE_SCAN" }, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("KAMERA ÖFFNEN · QR / PAKETAUFKLEBER", fontWeight = FontWeight.Bold) }
+                        ) { Text("LIVE-SCANNER ÖFFNEN · MEHRERE CODES", fontWeight = FontWeight.Bold) }
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
@@ -985,6 +942,15 @@ class MainActivity : ComponentActivity() {
                                 Text("AUSGEWÄHLTE SENDUNGEN ÜBERGEBEN · ${selectedParcels.size}")
                             }
                         }
+                    }
+                    if (activePage == "LIVE_SCAN") {
+                        TextButton(onClick = { activePage = "ANNAHME" }) { Text("← ZURÜCK ZUR ANNAHME", color = ElectricBlue) }
+                        CameraXMultiScanner(
+                            onSelect = { raw, source ->
+                                activePage = "ANNAHME"
+                                reviewParcel(raw, source = source)
+                            }
+                        )
                     }
                     if (activePage == "LABEL") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
