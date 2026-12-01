@@ -355,7 +355,14 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         candidates.forEach { candidate ->
             val key = candidateKey(candidate)
             val previous = mergedByKey[key]
-            if (previous == null || priorityFor(candidate.source) < priorityFor(previous.source)) {
+            if (
+                previous == null ||
+                candidate.source == previous.source ||
+                priorityFor(candidate.source) < priorityFor(previous.source)
+            ) {
+                // Refresh the timestamp when the same evidence source sees this ID
+                // again. Lower-priority evidence does not extend a stale barcode's
+                // lifetime; it can take over after the 1.8-second grace period.
                 mergedByKey[key] = candidate
             }
         }
