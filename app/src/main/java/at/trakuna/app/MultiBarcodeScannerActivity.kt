@@ -24,6 +24,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCaseGroup
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.camera.view.TransformExperimental
@@ -44,10 +45,9 @@ import java.util.concurrent.Executors
 class MultiBarcodeScannerActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var overlayView: BarcodeOverlayView
-    private val imageTransformFactory = ImageProxyTransformFactory().apply {
-        setUsingCropRect(true)
-        setUsingRotationDegrees(true)
-    }
+    // ML Kit returns boxes in the rotation-adjusted input-image coordinate space.
+    // Keep the transform factory's rotation/crop flags false to avoid double rotation/cropping.
+    private val imageTransformFactory = ImageProxyTransformFactory()
     private lateinit var status: TextView
     private lateinit var candidateList: LinearLayout
     private lateinit var cameraExecutor: ExecutorService
@@ -166,16 +166,62 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                     }
                 }
             }
-            provider.unbindAll()
-            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            bindCameraUseCases(provider, preview, analysis)
         }, ContextCompat.getMainExecutor(this))
     }
 
+
+    private fun bindCameraUseCases(
+        provider: ProcessCameraProvider,
+        preview: Preview,
+        analysis: ImageAnalysis
+    ) {
+        if (isFinishing || isDestroyed) return
+        val viewPort = previewView.viewPort
+        if (viewPort == null) {
+            status.text = "Kameravorschau wird vorbereitet …"
+            val listener = object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    view: View,
+                    left: Int,
+                    top: Int,
+                    right: Int,
+                    bottom: Int,
+                    oldLeft: Int,
+                    oldTop: Int,
+                    oldRight: Int,
+                    oldBottom: Int
+                ) {
+                    if (previewView.viewPort != null) {
+                        previewView.removeOnLayoutChangeListener(this)
+                        bindCameraUseCases(provider, preview, analysis)
+                    }
+                }
+            }
+            previewView.addOnLayoutChangeListener(listener)
+            previewView.post {
+                if (previewView.viewPort != null) {
+                    previewView.removeOnLayoutChangeListener(listener)
+                    bindCameraUseCases(provider, preview, analysis)
+                }
+            }
+            return
+        }
+
+        val group = UseCaseGroup.Builder()
+            .setViewPort(viewPort)
+            .addUseCase(preview)
+            .addUseCase(analysis)
+            .build()
+        provider.unbindAll()
+        provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group)
+    }
+
     private fun showCandidates(candidates: List<Candidate>) {
-        val signature = candidates.joinToString("||") { "${it.source}|${it.raw}|${it.left}|${it.top}" }
+        overlayView.setBoxes(candidates.mapNotNull { it.previewBounds?.takeUnless(RectF::isEmpty) })
+        val signature = candidates.joinToString("||") { "${it.source}|${it.raw}" }
         if (signature == lastSignature) return
         lastSignature = signature
-        overlayView.setBoxes(candidates.mapNotNull { it.previewBounds?.takeUnless(RectF::isEmpty) })
         status.text = if (candidates.isEmpty()) "Kein Code erkannt. Richte das vollständige Etikett erneut aus." else "${candidates.size} Code(s) erkannt. Wähle den gewünschten Code ausdrücklich aus:"
         candidateList.removeAllViews()
         candidates.forEachIndexed { index, candidate ->
