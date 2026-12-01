@@ -36,6 +36,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class LiveBarcode(val rawValue: String, val source: String)
 
@@ -92,11 +93,16 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     DisposableEffect(previewView, lifecycleOwner) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         var cameraProvider: ProcessCameraProvider? = null
+        val disposed = AtomicBoolean(false)
         val mainHandler = Handler(Looper.getMainLooper())
         val lastEmitted = mutableMapOf<String, Long>()
         cameraProviderFuture.addListener({
             runCatching {
                 cameraProvider = cameraProviderFuture.get()
+                if (disposed.get()) {
+                    cameraProvider?.unbindAll()
+                    return@addListener
+                }
                 val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -122,7 +128,12 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
                                         LiveBarcode(value, source)
                                     }
                                 }
+                                if (lastEmitted.size > 200) {
+                                    val cutoff = now - 10_000L
+                                    lastEmitted.entries.removeAll { it.value < cutoff }
+                                }
                                 if (fresh.isNotEmpty()) mainHandler.post {
+                                    if (disposed.get()) return@post
                                     fresh.forEach { item ->
                                         if (detected.none { it.rawValue == item.rawValue && it.source == item.source }) {
                                             detected.add(0, item)
@@ -145,6 +156,7 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            disposed.set(true)
             runCatching { cameraProvider?.unbindAll() }
             scanner.close()
             cameraExecutor.shutdown()
