@@ -18,7 +18,7 @@ class IppPrintJobSenderTest {
 
     @Test fun rejectsUnsafeResourcePathBeforeOpeningNetworkSocket() {
         assertThrows(IllegalArgumentException::class.java) {
-            IppPrintJobSender.sendPdf("127.0.0.1", 631, "/ipp/../admin", false, "%PDF-1.7".toByteArray())
+            IppPrintJobSender.sendPdf("127.0.0.1", 631, "/ipp/../admin", false, "oe_4x6", "%PDF-1.7".toByteArray())
         }
     }
 }
