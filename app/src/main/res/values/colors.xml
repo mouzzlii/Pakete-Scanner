@@ -3,5 +3,5 @@
     <!-- The only TRAKUNA interface colors: official forest green and gold. -->
     <color name="trakuna_forest">#0B3D24</color>
     <color name="trakuna_gold">#D6A53A</color>
-    <color name="trakuna_icon_background">@color/trakuna_forest</color>
+    <item name="trakuna_icon_background" type="color">@color/trakuna_forest</item>
 </resources>
