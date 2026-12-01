@@ -82,6 +82,7 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val detected = remember { mutableStateListOf<LiveBarcode>() }
+    val cameraStatus = remember { androidx.compose.runtime.mutableStateOf("Kamera wird gestartet …") }
     val permissionGranted = remember {
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     }
@@ -169,6 +170,9 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
                                     while (detected.size > 12) detected.removeAt(detected.lastIndex)
                                 }
                             }
+                            .addOnFailureListener {
+                                mainHandler.post { if (!disposed.get()) cameraStatus.value = "Barcode-Auswertung fehlgeschlagen. Kamera neu ausrichten und erneut versuchen." }
+                            }
                             .addOnCompleteListener { imageProxy.close() }
                     }
                 }
@@ -179,6 +183,9 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
                     preview,
                     analysis
                 )
+                cameraStatus.value = "Kamera aktiv · Live-Erkennung läuft"
+            }.onFailure {
+                cameraStatus.value = "Kamera konnte nicht gestartet werden. Bitte Berechtigung und Kamerazugriff prüfen."
             }
         }, ContextCompat.getMainExecutor(context))
 
@@ -193,6 +200,7 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("LIVE-SCAN · MEHRERE BARCODES", style = MaterialTheme.typography.titleMedium)
         Text("Kamera ruhig über das Paketlabel führen. Erkannte Codes erscheinen unten. Mehrere Codes können im selben Bild erkannt werden.", style = MaterialTheme.typography.bodySmall)
+        Text(cameraStatus.value, style = MaterialTheme.typography.labelSmall)
         AndroidView(
             factory = { previewView },
             modifier = Modifier.fillMaxWidth().height(300.dp)
