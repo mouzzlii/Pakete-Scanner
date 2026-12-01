@@ -42,7 +42,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class LiveBarcode(val rawValue: String, val source: String)
 
-@ExperimentalGetImage
+@androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
 private fun androidx.camera.core.ImageProxy.toMlKitInputImageOrNull(): InputImage? {
     val mediaImage = image ?: return null
     return InputImage.fromMediaImage(mediaImage, imageInfo.rotationDegrees)
@@ -85,6 +85,7 @@ internal class LiveBarcodeDeduplicator(
     }
 }
 
+@androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
 @Composable
 internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     val context = LocalContext.current
