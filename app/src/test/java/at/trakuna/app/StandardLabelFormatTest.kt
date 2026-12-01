@@ -31,6 +31,13 @@ class StandardLabelFormatTest {
         assertEquals(0f, fit.top, 0.001f)
     }
 
+    @Test fun onlyRecognized100By150MmMediaKeywordsAreAccepted() {
+        assertEquals("oe_4x6", StandardLabelFormat.findSupportedMedia(listOf("iso_a4_210x297mm", "oe_4x6")))
+        assertEquals("custom_100x150mm", StandardLabelFormat.findSupportedMedia(listOf("custom_100x150mm")))
+        assertNull(StandardLabelFormat.findSupportedMedia(listOf("iso_a4_210x297mm", "iso_a6_105x148mm")))
+        assertNull(StandardLabelFormat.findSupportedMedia(listOf("../4x6")))
+    }
+
     @Test fun invalidDimensionsAreRejected() {
         assertNull(StandardLabelFormat.fit(0f, 100f))
         assertNull(StandardLabelFormat.fit(-1f, 100f))
