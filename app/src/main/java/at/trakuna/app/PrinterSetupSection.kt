@@ -28,6 +28,7 @@ internal fun PrinterSetupSection(
     status: String,
     discoveredPrinters: List<DiscoveredPrinter>,
     pdfSupported: Boolean,
+    standardMedia: String?,
     acceptingJobs: Boolean?,
     onSearch: () -> Unit,
     onStopSearch: () -> Unit,
@@ -105,13 +106,14 @@ internal fun PrinterSetupSection(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("DRUCKER PRÜFEN") }
             Text(status, color = Color(0xFFE8EDF0), fontSize = 12.sp)
-            if (pdfSupported && acceptingJobs == true) {
+            if (pdfSupported && standardMedia != null && acceptingJobs == true) {
+                Text("Etikettenformat bestätigt: 100 × 150 mm (${standardMedia})", color = Color(0xFFE8EDF0), fontSize = 11.sp)
                 Button(onClick = onPrint, modifier = Modifier.fillMaxWidth()) {
                     Text("ZUM DRUCKEN")
                 }
             } else {
                 Text(
-                    "Direktdruck gesperrt: PDF-Unterstützung und Annahmebereitschaft müssen bestätigt sein.",
+                    "Direktdruck gesperrt: PDF, 100 × 150 mm und Annahmebereitschaft müssen bestätigt sein.",
                     color = Color(0xFFD7B56D),
                     fontSize = 11.sp
                 )
