@@ -126,6 +126,9 @@ class CarrierCodeMatcherTest {
         )
         assertNull(CarrierCodeMatcher.resolvePayload(observedGlsNumber, "Barcode:EAN_13"))
         assertNull(CarrierCodeMatcher.resolvePayload(observedGlsNumber, ""))
+        // Twelve digits overlap documented UPS/FedEx families; Code 128 alone
+        // is not enough evidence to force GLS.
+        assertNull(CarrierCodeMatcher.resolvePayload("123456789012", "Barcode:CODE_128"))
     }
 
     @Test fun extractsDpdTrackingNumberOnlyFromVerifiedCode128Barcode() {
