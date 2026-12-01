@@ -39,7 +39,7 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 
 ### DPD
 - DPD Parcel Label Specification 2.4.1 beschreibt den primären Code-128-Barcode mit 28 Zeichen: Identifikationskennzeichen (1), Ziel-PLZ (7), Trackingnummer (14), Servicecode (3), Zielländercode (3). Die 14-stellige Trackingnummer liegt im vollständigen Barcode an Position 9–22.
-- Das Identifikationskennzeichen ist laut Spezifikation ein alphanumerisches Feld aus der DPD-Routingdatenbank. TRAKUNA verlangt daher den Scanner-Typ CODE_128, das vollständige 28-stellige Feldlayout, einen alphanumerischen bzw. dokumentierten Prozent-Tag und die korrekten Feldlängen. Es wird nicht mehr ausschließlich `%` vorausgesetzt.
+- Das Identifikationskennzeichen stammt laut Spezifikation aus der DPD-Routingdatenbank. Da diese vollständige Tabelle nicht vorliegt, akzeptiert TRAKUNA derzeit ausschließlich die beiden in den verfügbaren Testetiketten beobachteten Kennzeichen `%` und `A`, zusammen mit Scanner-Typ CODE_128 und dem vollständigen 28-stelligen Feldlayout. Unbekannte Kennzeichen bleiben unzugeordnet; die Allowlist ist kein Nachweis aller DPD-Routen.
 - Beim neu gelieferten Foto ist die gedruckte DPD-Klartextzeile lesbar: Ziel-PLZ `0006500`, Trackingnummer `06425410147007`, Service `136`, Zielland `100`, Klartext-Prüfzeichen `7`. Das Foto zeigt die Klartextzeile, nicht den maschinell decodierten Inhalt des Code-128-Symbols. Der Test für den vollständigen 28-stelligen Barcode nutzt deshalb eine strukturkonforme Testkennung und behauptet nicht, das echte Scanner-Rohdatum des Fotos ausgelesen zu haben.
 - Das Format ist eine DPD-Gruppenspezifikation; die konkrete technische Freischaltung und die Schnittstelle für DPD Österreich müssen weiterhin mit DPD Österreich bestätigt werden. Deutsche Webservice-Angaben werden nicht ungeprüft auf Österreich übertragen.
 - Offizielle Unterlagen: https://esolutions.dpd.com/dokumente/DPD_Paketschein_Spezifikation_2.4.1_DE.pdf ; https://www.dpd.com/at/de/support/kontakt/
@@ -166,9 +166,11 @@ Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.
 ## DPD/GLS Fehlzuordnung – zusätzliche Schutzkorrektur (30.11.2026)
 - Anlass: Nutzer meldet, dass ein GLS-Etikett als DPD erkannt und eine falsche Sendungsnummer extrahiert wurde.
 - Ursache im Code eingegrenzt: DPD wurde zuvor aus einem 28-stelligen Muster ohne Bindung an den tatsächlichen Scanner-Symbologietyp abgeleitet; beliebige alphanumerische Kennzeichen wurden akzeptiert.
-- Korrektur im Branch: DPD-Extraktion verlangt jetzt `Barcode:CODE_128` und das am vorhandenen realen DPD-Testscan belegte Kennzeichen `%`. Die 14-stellige DPD-Nummer wird ausschließlich aus dem vollständigen passenden DPD-Code-128 extrahiert. Andere Kennzeichen/Formate werden nicht automatisch DPD zugeordnet.
+- Korrektur im Branch: DPD-Extraktion verlangt `Barcode:CODE_128`, das vollständige 28-stellige Feldlayout und vorläufig die beiden beobachteten Kennzeichen `%` und `A`. Die 14-stellige DPD-Nummer wird ausschließlich aus dem vollständigen passenden Barcode extrahiert. Unbekannte Kennzeichen bleiben unzugeordnet.
 - Veralteter GLS-Hinweis auf isolierte 11-/12-stellige ParcelNumbers aus der Prüfoberfläche entfernt.
-- CI für die Korrektur: gestartet, Ergebnis noch ausstehend. Reale GLS-Etikettenvariante und der konkrete fehlerhafte Scaninhalt sind noch nicht verfügbar; deshalb ist die Ursache eingegrenzt, aber nicht anhand des Originalscans abschließend reproduziert.
+- Die beobachtete 13-stellige GLS-Nummer `8721335813708` wird nur bei bestätigtem `Barcode:CODE_128` akzeptiert; andere 13-stellige Werte werden nicht pauschal als GLS eingestuft.
+- CI des damaligen Branch-Standes: GitHub Actions Run `46565108205` erfolgreich; spätere Präzisierung der 13-stelligen Ausnahme wird separat erneut gebaut und getestet.
+- Reale GLS-Etikettenvariante und der konkrete fehlerhafte Scaninhalt sind noch nicht verfügbar; deshalb ist die Ursache eingegrenzt, aber nicht anhand des Originalscans abschließend reproduziert.
 
 
 ## Foto-Regressionsfälle – GLS, DPD und Hermes (30.11.2026)
