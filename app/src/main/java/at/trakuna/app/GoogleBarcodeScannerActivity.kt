@@ -42,8 +42,8 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * On-device multi-barcode camera. Nothing is transmitted or stored.
- * A candidate is returned only after the user taps its own selection row.
+ * The single TRAKUNA Google ML Kit scanner. All detected label codes are
+ * collected on-device; the employee confirms the selected codes before intake.
  */
 class GoogleBarcodeScannerActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
