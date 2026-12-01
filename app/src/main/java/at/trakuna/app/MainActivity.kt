@@ -1,6 +1,8 @@
 package at.trakuna.app
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.RectF
@@ -519,6 +521,21 @@ class MainActivity : ComponentActivity() {
             status = ""
         }
 
+        val multiBarcodeLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val data = result.data
+                val raw = data?.getStringExtra(MultiBarcodeScannerActivity.EXTRA_RAW).orEmpty()
+                val source = data?.getStringExtra(MultiBarcodeScannerActivity.EXTRA_SOURCE).orEmpty()
+                if (raw.isNotBlank() && source.isNotBlank()) {
+                    reviewParcel(raw, source = source)
+                } else {
+                    status = "Kein eindeutiger Barcode ausgewählt. Bitte erneut scannen oder manuell eingeben."
+                }
+            }
+        }
+
         fun saveEditedParcel() {
             val normalized = ParcelCodeNormalizer.normalize(editCode)
             if (normalized.isBlank() || normalized.length > 120 || editCarrier !in providers) {
@@ -687,6 +704,18 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
                         Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = {
+                                multiBarcodeLauncher.launch(Intent(this@MainActivity, MultiBarcodeScannerActivity::class.java))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
+                        ) { Text("MEHRFACH-SCAN · GANZES ETIKETT", fontWeight = FontWeight.Bold) }
+                        Text(
+                            "Alle erkannten Codes werden einzeln angezeigt. Bei mehreren Codes musst du den passenden ausdrücklich auswählen; TRAKUNA wählt niemals automatisch den mittleren Code.",
+                            color = TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Button(onClick = {
                             try {
                                 val scannerOptions = GmsBarcodeScannerOptions.Builder()
@@ -732,7 +761,7 @@ class MainActivity : ComponentActivity() {
                             } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                         }, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("KAMERA ÖFFNEN · QR / PAKETAUFKLEBER", fontWeight = FontWeight.Bold) }
+                        ) { Text("ALTERNATIVE · GOOGLE QUICK SCAN", fontWeight = FontWeight.Bold) }
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
