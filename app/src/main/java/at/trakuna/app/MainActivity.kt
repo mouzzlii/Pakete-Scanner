@@ -943,9 +943,17 @@ class MainActivity : ComponentActivity() {
                     if (activePage == "LIVE_SCAN") {
                         TextButton(onClick = { activePage = "ANNAHME" }) { Text("← ZURÜCK ZUR ANNAHME", color = ElectricBlue) }
                         CameraXMultiScanner(
-                            onSelect = { raw, source ->
-                                activePage = "ANNAHME"
+                            onDetected = { raw, source ->
                                 reviewParcel(raw, source = source)
+                                // A uniquely identified carrier + shipment number is
+                                // accepted directly. Only unresolved/ambiguous scans
+                                // fall back to the existing one-time correction dialog.
+                                if (reviewVisible && reviewCarrier in providers) {
+                                    confirmReviewedParcel()
+                                } else if (reviewVisible) {
+                                    activePage = "ANNAHME"
+                                    status = "Paket erkannt, Anbieter aber nicht sicher. Bitte nur in diesem Ausnahmefall den Paketpartner zuordnen."
+                                }
                             }
                         )
                     }
