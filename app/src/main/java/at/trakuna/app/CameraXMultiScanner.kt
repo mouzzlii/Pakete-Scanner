@@ -44,13 +44,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Multiple recognized shipments reset the gate; repeated scans are throttled.
  */
 internal class LiveCarrierScanGate(
-    private val requiredStableFrames: Int = 3,
-    private val repeatWindowMillis: Long = 5000L
+    private val requiredStableFrames: Int = 3
 ) {
     private var stableKey = ""
     private var stableFrames = 0
-    private var emittedKey = ""
-    private var emittedAt = 0L
+    // A code is emitted at most once per camera session. This prevents a parcel
+    // held in front of the camera from being re-added after a short time window.
+    private val emittedKeys = mutableSetOf<String>()
 
     fun observe(matches: List<CarrierPayloadMatch>, nowMillis: Long): CarrierPayloadMatch? {
         val unique = matches.distinctBy { "${it.carrier}|${it.code}" }
@@ -66,10 +66,8 @@ internal class LiveCarrierScanGate(
             stableFrames = 1
         }
         if (stableFrames < requiredStableFrames) return null
-        if (key == emittedKey && nowMillis - emittedAt <= repeatWindowMillis) return null
-        emittedKey = key
-        emittedAt = nowMillis
         stableFrames = 0
+        if (!emittedKeys.add(key)) return null
         return match
     }
 }
