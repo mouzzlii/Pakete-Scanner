@@ -42,6 +42,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class LiveBarcode(val rawValue: String, val source: String)
 
+@ExperimentalGetImage
+private fun androidx.camera.core.ImageProxy.toMlKitInputImageOrNull(): InputImage? {
+    val mediaImage = image ?: return null
+    return InputImage.fromMediaImage(mediaImage, imageInfo.rotationDegrees)
+}
+
 /** Filters repeated frame results without conflating equal values from different barcode formats. */
 internal class LiveBarcodeDeduplicator(
     private val duplicateWindowMillis: Long = 1800L,
@@ -79,7 +85,6 @@ internal class LiveBarcodeDeduplicator(
     }
 }
 
-@ExperimentalGetImage
 @Composable
 internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     val context = LocalContext.current
@@ -151,11 +156,10 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
                     .build()
                 imageAnalysis = analysis
                 analysis.setAnalyzer(cameraExecutor) { imageProxy ->
-                    val mediaImage = imageProxy.image
-                    if (mediaImage == null) {
+                    val input = imageProxy.toMlKitInputImageOrNull()
+                    if (input == null) {
                         imageProxy.close()
                     } else {
-                        val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
                         scanner.process(input)
                             .addOnSuccessListener { barcodes ->
                                 val now = SystemClock.elapsedRealtime()
