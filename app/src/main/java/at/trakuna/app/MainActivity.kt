@@ -534,7 +534,8 @@ class MainActivity : ComponentActivity() {
                 val raws = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_RAWS).orEmpty()
                 val sources = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_SOURCES).orEmpty()
                 val scans = raws.zip(sources).filter { (raw, source) ->
-                    raw.isNotBlank() && source.isNotBlank() &&
+                    raw.isNotBlank() && raw.length <= 4096 && source.isNotBlank() &&
+                        !raw.any { it.isISOControl() && it !in setOf('\\u001D', '\\n', '\\r', '\\t') } &&
                         !CarrierCodeMatcher.isUnresolved2dPayload(raw, source)
                 }
                 pendingScans = scans
@@ -586,6 +587,7 @@ class MainActivity : ComponentActivity() {
             if (ParcelBatchRules.alreadyCollected(batch, finalCode)) {
                 status = "Dieses Paket ist bereits in der Sammelliste."
                 reviewVisible = false
+                if (pendingScans.isNotEmpty()) openNextScannedCandidate()
                 return
             }
             val newParcel = ParcelEntry(UUID.randomUUID().toString(), finalCode, finalCarrier)
