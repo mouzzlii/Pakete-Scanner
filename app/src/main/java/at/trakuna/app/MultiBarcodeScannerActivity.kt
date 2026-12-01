@@ -126,6 +126,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     private fun startCamera() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
+            // Camera provider initialization may finish after the user has left the scanner.
+            if (isFinishing || isDestroyed) return@addListener
             val provider = providerFuture.get()
             cameraProvider = provider
             val preview = Preview.Builder().build().also {
@@ -157,15 +159,25 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                                         ?: CarrierCodeMatcher.suggest(raw)
                                     Candidate(raw, source, providerHint, previewBounds)
                                 }.distinctBy { "${it.source}|${it.raw}" }
-                                runOnUiThread { showCandidates(candidates) }
+                                runOnUiThread {
+                                    if (!isFinishing && !isDestroyed) showCandidates(candidates)
+                                }
                             }
                             .addOnFailureListener {
-                                runOnUiThread { status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam." }
+                                runOnUiThread {
+                                    if (!isFinishing && !isDestroyed) {
+                                        status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam."
+                                    }
+                                }
                             }
                             .addOnCompleteListener { proxy.close() }
                     } catch (_: Exception) {
                         proxy.close()
-                        runOnUiThread { status.text = "Kamerabild nicht lesbar. Bitte erneut ausrichten." }
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                status.text = "Kamerabild nicht lesbar. Bitte erneut ausrichten."
+                            }
+                        }
                     }
                 }
             }
