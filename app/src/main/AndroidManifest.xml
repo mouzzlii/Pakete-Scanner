@@ -4,9 +4,9 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:label="TRAKUNA V4 TEST ONLY"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="TRAKUNA Beta"
+        android:icon="@drawable/ic_trakuna_beta"
+        android:roundIcon="@drawable/ic_trakuna_beta"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
@@ -23,11 +23,6 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
     </application>
