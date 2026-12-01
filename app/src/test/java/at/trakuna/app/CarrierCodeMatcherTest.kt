@@ -126,6 +126,9 @@ class CarrierCodeMatcherTest {
         )
         assertNull(CarrierCodeMatcher.resolvePayload(observedGlsNumber, "Barcode:EAN_13"))
         assertNull(CarrierCodeMatcher.resolvePayload(observedGlsNumber, ""))
+        // A single observed value does not establish a general 13-digit GLS family.
+        assertNull(CarrierCodeMatcher.resolvePayload("1234567890123", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("8721335813709", "Barcode:CODE_128"))
         // Twelve digits overlap documented UPS/FedEx families; Code 128 alone
         // is not enough evidence to force GLS.
         assertNull(CarrierCodeMatcher.resolvePayload("123456789012", "Barcode:CODE_128"))
