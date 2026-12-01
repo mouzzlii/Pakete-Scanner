@@ -19,40 +19,60 @@ data class WarehouseParcelForSorting(
 data class RecipientParcelGroup(
     /** Opaque identity key, or a parcel-specific key when identity is unknown. */
     val identityKey: String,
+    /** Empty when source records disagree about the recipient surname. */
     val recipientLastName: String,
     val identityConfirmed: Boolean,
+    /** True when one verified identity key has conflicting surname values. */
+    val recipientNameConflict: Boolean,
     /** Oldest accepted parcel first; unknown dates are always last. */
     val parcels: List<WarehouseParcelForSorting>
 )
 
 object RecipientWarehouseSortingRules {
-    private data class GroupKey(val value: String, val confirmed: Boolean, val parcelId: String? = null)
+    private data class GroupKey(
+        val value: String,
+        val confirmed: Boolean,
+        val unmatchedIndex: Int? = null
+    )
 
     /**
      * Groups only by a non-blank verified identity key. Unknown identities are
-     * isolated per parcel, even when surnames happen to be equal.
+     * isolated per input record, even when surnames or parcel IDs happen to match.
      *
-     * Group order is German-friendly surname order. Within each group, parcels
-     * are ordered by acceptance time ascending, then parcel ID for stable ties.
-     * The input list and parcel records are never modified.
+     * Group order is German-friendly surname order. A conflicting surname is
+     * deliberately hidden and sorted last rather than choosing an arbitrary name.
+     * Within each group, parcels are ordered by acceptance time ascending, then
+     * parcel ID for stable ties. The input list and parcel records are never modified.
      */
     fun groupAndSort(parcels: List<WarehouseParcelForSorting>): List<RecipientParcelGroup> {
-        return parcels
-            .groupBy { parcel ->
-                val verifiedKey = parcel.recipientIdentityKey?.trim()?.takeIf { it.isNotEmpty() }
-                if (verifiedKey != null) GroupKey(verifiedKey, confirmed = true)
-                else GroupKey("UNMATCHED", confirmed = false, parcelId = parcel.parcelId)
+        val keyedParcels = parcels.mapIndexed { index, parcel ->
+            val verifiedKey = parcel.recipientIdentityKey?.trim()?.takeIf { it.isNotEmpty() }
+            val key = if (verifiedKey != null) {
+                GroupKey(verifiedKey, confirmed = true)
+            } else {
+                GroupKey("UNMATCHED", confirmed = false, unmatchedIndex = index)
             }
+            key to parcel
+        }
+
+        return keyedParcels
+            .groupBy(keySelector = { it.first }, valueTransform = { it.second })
             .map { (groupKey, groupParcels) ->
-                val lastName = groupParcels
+                val surnames = groupParcels
                     .mapNotNull { it.recipientLastName?.trim()?.takeIf(String::isNotEmpty) }
-                    .minWithOrNull(compareBy<String> { surnameSortKey(it) }.thenBy { it.lowercase(Locale.ROOT) })
-                    .orEmpty()
+                    .distinctBy { it.lowercase(Locale.ROOT) }
+                val nameConflict = surnames.size > 1
+                val lastName = if (nameConflict) "" else surnames.firstOrNull().orEmpty()
 
                 RecipientParcelGroup(
-                    identityKey = if (groupKey.confirmed) groupKey.value else "UNMATCHED:${groupKey.parcelId}",
+                    identityKey = if (groupKey.confirmed) {
+                        groupKey.value
+                    } else {
+                        "UNMATCHED:${groupKey.unmatchedIndex}:${groupParcels.first().parcelId}"
+                    },
                     recipientLastName = lastName,
                     identityConfirmed = groupKey.confirmed,
+                    recipientNameConflict = nameConflict,
                     parcels = groupParcels.sortedWith(
                         compareBy<WarehouseParcelForSorting> { it.acceptedAtEpochMillis == null }
                             .thenBy { it.acceptedAtEpochMillis ?: Long.MAX_VALUE }
