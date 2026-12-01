@@ -106,8 +106,9 @@ internal object IppProtocolCodec {
         writeAttribute(out, 0x45, "printer-uri", printerUri)
         writeAttribute(out, 0x42, "requesting-user-name", "TRAKUNA")
         writeAttribute(out, 0x49, "document-format", documentFormat)
-        writeAttribute(out, 0x44, "media", mediaKeyword)
+        out.write(0x02) // job-attributes-tag
         writeAttribute(out, 0x42, "job-name", safeJobName)
+        writeAttribute(out, 0x44, "media", mediaKeyword)
         out.write(0x03) // end-of-attributes-tag; PDF bytes follow in the HTTP body.
         return out.toByteArray()
     }
