@@ -4,13 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class LiveBarcodeDeduplicatorTest {
+class LiveCarrierScanGateTest {
     private val gate = LiveCarrierScanGate()
 
     @Test fun requiresStableRecognitionAcrossTwoFrames() {
         val match = CarrierPayloadMatch("Hermes", "1041606105947440140304")
         assertNull(gate.observe(listOf(match), 1000))
-        assertEquals(match, gate.observe(listOf(match), 1100))
+        assertNull(gate.observe(listOf(match), 1100))
+        assertEquals(match, gate.observe(listOf(match), 1200))
     }
 
     @Test fun multipleRecognizedShipmentsNeverTriggerAutomaticSelection() {
@@ -19,15 +20,18 @@ class LiveBarcodeDeduplicatorTest {
         assertNull(gate.observe(listOf(first), 1000))
         assertNull(gate.observe(listOf(first, second), 1100))
         assertNull(gate.observe(listOf(first), 1200))
+        assertNull(gate.observe(listOf(first), 1250))
         assertEquals(first, gate.observe(listOf(first), 1300))
     }
 
     @Test fun throttlesRepeatedFramesForSameShipment() {
         val match = CarrierPayloadMatch("GLS", "Z4EIOR5P")
         assertNull(gate.observe(listOf(match), 1000))
-        assertEquals(match, gate.observe(listOf(match), 1100))
-        assertNull(gate.observe(listOf(match), 1200))
+        assertNull(gate.observe(listOf(match), 1100))
+        assertEquals(match, gate.observe(listOf(match), 1200))
+        assertNull(gate.observe(listOf(match), 1300))
         assertNull(gate.observe(listOf(match), 6100))
+        assertNull(gate.observe(listOf(match), 6150))
         assertEquals(match, gate.observe(listOf(match), 6201))
     }
 
@@ -36,6 +40,7 @@ class LiveBarcodeDeduplicatorTest {
         assertNull(gate.observe(listOf(match), 1000))
         assertNull(gate.observe(emptyList(), 1050))
         assertNull(gate.observe(listOf(match), 1100))
+        assertNull(gate.observe(listOf(match), 1125))
         assertEquals(match, gate.observe(listOf(match), 1150))
     }
 }
