@@ -119,6 +119,16 @@ object CarrierCodeMatcher {
             if (Regex("^[0-9]{11}$").matches(linearValue)) {
                 return CarrierPayloadMatch("GLS", linearValue)
             }
+            // Observed Austrian GLS ShipIT TrackIDs use an 8-character
+            // Z-prefixed alphanumeric token (e.g. Z4EIOR5P / Z7M8FBSZ).
+            // Require a scanner-confirmed linear symbology; never infer GLS
+            // from the same token when it appears in arbitrary free text.
+            if (Regex("^Z[A-Z0-9]{7}$").matches(linearValue) &&
+                linearValue.drop(1).any(Char::isDigit) &&
+                linearValue.drop(1).any(Char::isLetter)
+            ) {
+                return CarrierPayloadMatch("GLS", linearValue)
+            }
 
             // DPD's complete 28-character routing structure is specific to
             // Code 128; other linear formats must not be interpreted as DPD.
