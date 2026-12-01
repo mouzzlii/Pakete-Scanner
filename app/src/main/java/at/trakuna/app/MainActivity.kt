@@ -1588,7 +1588,8 @@ class MainActivity : ComponentActivity() {
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Das Etikett wird direkt an den ausgewählten IPP-/IPPS-Netzwerkdrucker gesendet.")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
-                                    Text("Der Drucker muss PDF unterstützen und Druckaufträge annehmen. Ein physischer Ausdruck wird nicht automatisch zurückgemeldet.")
+                                    Text("Bitte vor dem Senden selbst prüfen, dass das PDF zum gewünschten Paketdienst gehört. Die Anbieterzuordnung des PDF-Inhalts wird noch nicht automatisch erkannt.")
+                                    Text("Der Drucker muss PDF und das Format 100 × 150 mm unterstützen. Eine Annahmebestätigung ist kein Nachweis des physischen Ausdrucks.")
                                 }
                             },
                             confirmButton = {
