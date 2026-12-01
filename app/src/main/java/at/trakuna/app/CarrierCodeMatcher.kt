@@ -95,8 +95,8 @@ object CarrierCodeMatcher {
         // bag of carrier-like tokens. Accept the verified Austrian matrix only;
         // reject malformed/foreign variants without generic fallback matching.
         val normalizedPayload = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
-        if (Regex("^A[A-Z]{2}\\s").containsMatchIn(normalizedPayload)) {
-            if (!Regex("^AAT\\s").containsMatchIn(normalizedPayload)) return null
+        if (Regex("^A[A-Z]{2}(?:\\s|\\u001D)").containsMatchIn(normalizedPayload)) {
+            if (!Regex("^AAT(?:\\s|\\u001D)").containsMatchIn(normalizedPayload)) return null
             val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
                 ?: return null
             return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
@@ -106,25 +106,27 @@ object CarrierCodeMatcher {
         // its complete 28-character structure. The only locally verified
         // routing identifier is '%' from the user's real DPD label sample.
         // Unknown routing identifiers are deliberately left unassigned.
-        if (source == "Barcode:CODE_128") {
-            val code128Value = ParcelCodeNormalizer.normalize(raw)
+        if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39", "Barcode:ITF")) {
+            val linearValue = ParcelCodeNormalizer.normalize(raw)
 
             // GLS ShipIT Primary1D is the printed ParcelNumber. Accept the
-            // user's previously misrouted 13-digit GLS sample only when the
-            // scanner confirms Code 128. Do not generalize one observed value
-            // into a carrier-wide 13-digit rule without a format specification.
-            if (code128Value == "8721335813708") {
-                return CarrierPayloadMatch("GLS", code128Value)
+            // observed 11-digit value from common linear barcode symbologies;
+            // the 13-digit exception remains limited to the confirmed Code 128
+            // sample so EAN-13 values are never guessed as GLS.
+            if (linearValue == "8721335813708" && source == "Barcode:CODE_128") {
+                return CarrierPayloadMatch("GLS", linearValue)
             }
-            if (Regex("^[0-9]{11}$").matches(code128Value)) {
-                return CarrierPayloadMatch("GLS", code128Value)
+            if (Regex("^[0-9]{11}$").matches(linearValue)) {
+                return CarrierPayloadMatch("GLS", linearValue)
             }
 
-            val dpdTrackingNumber = dpdTrackingNumberFromBarcode(
-                code128Value
-            )
-            if (dpdTrackingNumber != null) {
-                return CarrierPayloadMatch("DPD", dpdTrackingNumber)
+            // DPD's complete 28-character routing structure is specific to
+            // Code 128; other linear formats must not be interpreted as DPD.
+            if (source == "Barcode:CODE_128") {
+                val dpdTrackingNumber = dpdTrackingNumberFromBarcode(linearValue)
+                if (dpdTrackingNumber != null) {
+                    return CarrierPayloadMatch("DPD", dpdTrackingNumber)
+                }
             }
         }
 
@@ -182,18 +184,20 @@ object CarrierCodeMatcher {
      * and Primary1D values are intentionally not interpreted as TrackIDs.
      */
     private fun glsTrackIdFromAustrianPrimary2d(raw: String): String? {
-        val payload = raw.trim().removePrefix("]Q3").trim().uppercase(java.util.Locale.ROOT)
-        val fields = payload.split(Regex("\\s+"))
-        if (fields.size != 7) return null
+        // ShipIT payloads may use spaces, tabs or the GS control separator.
+        // Preserve the field boundaries instead of flattening the payload.
+        val payload = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
+        val fields = payload.split(Regex("[\\s\\u001D]+")).filter { it.isNotBlank() }
+        if (fields.size < 7) return null
         if (fields[0] != "AAT") return null
         if (!Regex("^[0-9]{3}AT$").matches(fields[1])) return null
         if (!Regex("^[A-Z0-9]+$").matches(fields[2])) return null
 
         val trackIdMatch = Regex("^([A-Z0-9]{8})AA[A-Z]?$").matchEntire(fields[3])
             ?: return null
-        if (!fields[4].all(Char::isDigit)) return null
-        if (!fields[5].all(Char::isDigit)) return null
-        if (!fields[6].all(Char::isDigit)) return null
+        // At least the three documented numeric tail fields must be present.
+        val numericTail = fields.drop(4)
+        if (numericTail.size < 3 || numericTail.any { !it.all(Char::isDigit) }) return null
         return trackIdMatch.groupValues[1]
     }
 
