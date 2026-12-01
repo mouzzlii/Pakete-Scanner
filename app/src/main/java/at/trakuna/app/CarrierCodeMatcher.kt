@@ -208,11 +208,10 @@ object CarrierCodeMatcher {
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
         if (code.length != 28) return null
-        // The DPD specification defines the first character as an
-        // alphanumeric identification tag supplied by its routing database.
-        // Validate its documented field type and the complete remaining
-        // structure; do not hard-code '%' as a universal DPD identifier.
-        if (!(code.first().isLetterOrDigit() || code.first() == '%')) return null
+        // DPD requires the identification tag to come from its routing
+        // database. Without that table, accept only the two tags observed in
+        // the user's real label samples; unknown alphanumeric tags fail closed.
+        if (code.first() !in setOf('%', 'A')) return null
         if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
         // DPD defines the tracking field as 4 alphanumeric + 10 numeric characters.
