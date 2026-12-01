@@ -116,7 +116,7 @@ object CarrierCodeMatcher {
             if (Regex("^[0-9]{13}$").matches(code128Value)) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
-            if (Regex("^[0-9]{11,12}$").matches(code128Value)) {
+            if (Regex("^[0-9]{11}$").matches(code128Value)) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
 
