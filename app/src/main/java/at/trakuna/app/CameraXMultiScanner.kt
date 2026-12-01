@@ -36,7 +36,40 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal data class LiveBarcode(val rawValue: String, val source: String)
+/**
+ * Requires the same single, carrier-resolved shipment in consecutive frames.
+ * Multiple recognized shipments reset the gate; repeated scans are throttled.
+ */
+internal class LiveCarrierScanGate(
+    private val requiredStableFrames: Int = 2,
+    private val repeatWindowMillis: Long = 5000L
+) {
+    private var stableKey = ""
+    private var stableFrames = 0
+    private var emittedKey = ""
+    private var emittedAt = 0L
+
+    fun observe(matches: List<CarrierPayloadMatch>, nowMillis: Long): CarrierPayloadMatch? {
+        val unique = matches.distinctBy { "${it.carrier}|${it.code}" }
+        if (unique.size != 1) {
+            stableKey = ""
+            stableFrames = 0
+            return null
+        }
+        val match = unique.single()
+        val key = "${match.carrier}|${match.code}"
+        if (key == stableKey) stableFrames++ else {
+            stableKey = key
+            stableFrames = 1
+        }
+        if (stableFrames < requiredStableFrames) return null
+        if (key == emittedKey && nowMillis - emittedAt <= repeatWindowMillis) return null
+        emittedKey = key
+        emittedAt = nowMillis
+        stableFrames = 0
+        return match
+    }
+}
 
 @androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
 private fun androidx.camera.core.ImageProxy.toMlKitInputImageOrNull(): InputImage? {
@@ -138,10 +171,7 @@ internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
         var imageAnalysis: ImageAnalysis? = null
         val disposed = AtomicBoolean(false)
         val mainHandler = Handler(Looper.getMainLooper())
-        var stableKey = ""
-        var stableFrames = 0
-        var emittedKey = ""
-        var emittedAt = 0L
+        val scanGate = LiveCarrierScanGate()
         cameraProviderFuture.addListener({
             runCatching {
                 cameraProvider = cameraProviderFuture.get()
@@ -170,45 +200,28 @@ internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
                                         ?: return@mapNotNull null
                                     resolved to source
                                 }.distinctBy { it.first.carrier + "|" + it.first.code }
+                                val stableMatch = scanGate.observe(candidates.map { it.first }, now)
                                 when {
+                                    candidates.size > 1 -> mainHandler.post {
+                                        if (!disposed.get()) cameraStatus.value =
+                                            "Mehrere Sendungen erkannt · bitte nur ein Paketlabel ins Kamerabild halten."
+                                    }
                                     candidates.size == 1 -> {
-                                        val (match, source) = candidates.single()
-                                        val key = "${match.carrier}|${match.code}"
-                                        if (key == stableKey) stableFrames++ else {
-                                            stableKey = key
-                                            stableFrames = 1
-                                        }
+                                        val match = candidates.single().first
                                         mainHandler.post {
-                                            if (!disposed.get()) {
-                                                cameraStatus.value = "Erkannt: ${match.carrier} · halte das Label kurz ruhig …"
-                                            }
+                                            if (!disposed.get()) cameraStatus.value =
+                                                "Erkannt: ${match.carrier} · übernehme Sendung …"
                                         }
-                                        if (stableFrames >= 2 && (key != emittedKey || now - emittedAt > 5000L)) {
-                                            emittedKey = key
-                                            emittedAt = now
-                                            stableFrames = 0
+                                        if (stableMatch != null) {
+                                            val source = candidates.first { it.first == stableMatch }.second
                                             mainHandler.post {
-                                                if (!disposed.get()) onDetected(match.code, source)
+                                                if (!disposed.get()) onDetected(stableMatch.code, source)
                                             }
                                         }
                                     }
-                                    candidates.size > 1 -> {
-                                        stableKey = ""
-                                        stableFrames = 0
-                                        mainHandler.post {
-                                            if (!disposed.get()) {
-                                                cameraStatus.value = "Mehrere Sendungen erkannt · bitte nur ein Paketlabel ins Kamerabild halten."
-                                            }
-                                        }
-                                    }
-                                    else -> {
-                                        stableKey = ""
-                                        stableFrames = 0
-                                        mainHandler.post {
-                                            if (!disposed.get()) {
-                                                cameraStatus.value = "Suche Sendungsbarcode … Anbieter wird automatisch geprüft."
-                                            }
-                                        }
+                                    else -> mainHandler.post {
+                                        if (!disposed.get()) cameraStatus.value =
+                                            "Suche Sendungsbarcode … Anbieter wird automatisch geprüft."
                                     }
                                 }
                             }
