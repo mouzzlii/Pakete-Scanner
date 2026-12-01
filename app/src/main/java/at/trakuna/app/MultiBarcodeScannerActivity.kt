@@ -26,6 +26,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.camera.view.TransformExperimental
 import androidx.camera.view.transform.CoordinateTransform
 import androidx.camera.view.transform.ImageProxyTransformFactory
 import androidx.core.content.ContextCompat
@@ -39,6 +40,7 @@ import java.util.concurrent.Executors
  * On-device multi-barcode camera. Nothing is transmitted or stored.
  * A candidate is returned only after the user taps its own selection row.
  */
+@TransformExperimental
 class MultiBarcodeScannerActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var overlayView: BarcodeOverlayView
