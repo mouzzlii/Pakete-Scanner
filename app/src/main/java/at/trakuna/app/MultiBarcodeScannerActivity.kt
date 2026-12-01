@@ -115,20 +115,25 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                 if (mediaImage == null) {
                     proxy.close()
                 } else {
-                    val input = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
-                    barcodeScanner.process(input)
-                        .addOnSuccessListener { barcodes ->
-                            val candidates = barcodes.mapNotNull { barcode ->
-                                val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                                val bounds = barcode.boundingBox
-                                Candidate(raw, sourceFor(barcode.format), bounds?.left ?: -1, bounds?.top ?: -1)
-                            }.distinctBy { "${it.source}|${it.raw}" }
-                            if (candidates.isNotEmpty()) runOnUiThread { showCandidates(candidates) }
-                        }
-                        .addOnFailureListener {
-                            runOnUiThread { status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam." }
-                        }
-                        .addOnCompleteListener { proxy.close() }
+                    try {
+                        val input = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
+                        barcodeScanner.process(input)
+                            .addOnSuccessListener { barcodes ->
+                                val candidates = barcodes.mapNotNull { barcode ->
+                                    val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                                    val bounds = barcode.boundingBox
+                                    Candidate(raw, sourceFor(barcode.format), bounds?.left ?: -1, bounds?.top ?: -1)
+                                }.distinctBy { "${it.source}|${it.raw}" }
+                                if (candidates.isNotEmpty()) runOnUiThread { showCandidates(candidates) }
+                            }
+                            .addOnFailureListener {
+                                runOnUiThread { status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam." }
+                            }
+                            .addOnCompleteListener { proxy.close() }
+                    } catch (_: Exception) {
+                        proxy.close()
+                        runOnUiThread { status.text = "Kamerabild nicht lesbar. Bitte erneut ausrichten." }
+                    }
                 }
             }
             provider.unbindAll()
