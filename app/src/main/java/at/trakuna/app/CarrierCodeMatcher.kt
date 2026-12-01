@@ -176,6 +176,12 @@ object CarrierCodeMatcher {
 
     private fun glsTrackIdFromPayload(raw: String, source: String): String? {
         val normalized = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
+        // For 2D payloads, require explicit GLS/ShipIT context. A coincidental
+        // Z-prefixed token inside an unrelated QR code is not carrier proof.
+        if (source != "Barcode:CODE_128" &&
+            !normalized.contains("GLS") &&
+            !normalized.contains("SHIPIT")
+        ) return null
         val candidates = if (source == "Barcode:CODE_128") {
             listOf(ParcelCodeNormalizer.normalize(normalized))
         } else {
