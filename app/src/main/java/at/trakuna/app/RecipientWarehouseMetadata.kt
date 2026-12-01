@@ -99,7 +99,8 @@ object RecipientWarehouseMetadataCodec {
                 record.recipientGroupId.length <= MAX_GROUP_ID_LENGTH &&
                 record.recipientGroupId.none(Char::isISOControl)))
         require(record.recipientLastName == null ||
-            (record.recipientLastName.length <= MAX_SURNAME_LENGTH &&
+            (record.recipientLastName.isNotBlank() &&
+                record.recipientLastName.length <= MAX_SURNAME_LENGTH &&
                 record.recipientLastName.none(Char::isISOControl)))
         require(record.acceptedAtEpochMillis == null || record.acceptedAtEpochMillis >= 0L)
     }
