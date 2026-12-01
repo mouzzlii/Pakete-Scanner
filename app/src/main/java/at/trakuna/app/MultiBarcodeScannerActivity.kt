@@ -55,7 +55,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     private val barcodeScanner by barcodeScannerDelegate
     @ExperimentalGetImage
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && !isFinishing && !isDestroyed) startCamera()
+        if (isFinishing || isDestroyed) return@registerForActivityResult
+        if (granted) startCamera()
         else status.text = "Kamerazugriff verweigert. Du kannst die Nummer manuell eingeben."
     }
     private var cameraProvider: ProcessCameraProvider? = null
@@ -129,60 +130,75 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         providerFuture.addListener({
             // Camera provider initialization may finish after the user has left the scanner.
             if (isFinishing || isDestroyed) return@addListener
-            val provider = providerFuture.get()
-            cameraProvider = provider
-            val preview = Preview.Builder().build().also {
-                it.setSurfaceProvider(previewView.surfaceProvider)
+            val provider = try {
+                providerFuture.get()
+            } catch (_: Exception) {
+                if (!isFinishing && !isDestroyed) {
+                    status.text = "Kamera konnte nicht initialisiert werden. Bitte erneut versuchen oder manuell eingeben."
+                }
+                return@addListener
             }
-            val analysis = ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .build()
-            analysis.setAnalyzer(cameraExecutor) { proxy ->
-                val mediaImage = proxy.image
-                if (mediaImage == null) {
-                    proxy.close()
-                } else {
-                    try {
-                        val sourceTransform = imageTransformFactory.getOutputTransform(proxy)
-                        val input = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
-                        barcodeScanner.process(input)
-                            .addOnSuccessListener { barcodes ->
-                                val candidates = barcodes.mapNotNull { barcode ->
-                                    val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                                    val bounds = barcode.boundingBox
-                                    val previewBounds = bounds?.let { RectF(it) }?.also { rect ->
-                                        previewView.outputTransform?.let { target ->
-                                            CoordinateTransform(sourceTransform, target).mapRect(rect)
-                                        } ?: rect.setEmpty()
-                                    }
-                                    val source = sourceFor(barcode.format)
-                                    val providerHint = CarrierCodeMatcher.resolvePayload(raw, source)?.carrier
-                                        ?: CarrierCodeMatcher.suggest(raw)
-                                    Candidate(raw, source, providerHint, previewBounds)
-                                }.distinctBy { "${it.source}|${it.raw}" }
-                                runOnUiThread {
-                                    if (!isFinishing && !isDestroyed) showCandidates(candidates)
-                                }
-                            }
-                            .addOnFailureListener {
-                                runOnUiThread {
-                                    if (!isFinishing && !isDestroyed) {
-                                        status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam."
-                                    }
-                                }
-                            }
-                            .addOnCompleteListener { proxy.close() }
-                    } catch (_: Exception) {
+            if (isFinishing || isDestroyed) return@addListener
+            cameraProvider = provider
+            try {
+                val preview = Preview.Builder().build().also {
+                    it.setSurfaceProvider(previewView.surfaceProvider)
+                }
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                analysis.setAnalyzer(cameraExecutor) { proxy ->
+                    val mediaImage = proxy.image
+                    if (mediaImage == null) {
                         proxy.close()
-                        runOnUiThread {
-                            if (!isFinishing && !isDestroyed) {
-                                status.text = "Kamerabild nicht lesbar. Bitte erneut ausrichten."
+                    } else {
+                        try {
+                            val sourceTransform = imageTransformFactory.getOutputTransform(proxy)
+                            val input = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
+                            barcodeScanner.process(input)
+                                .addOnSuccessListener { barcodes ->
+                                    val candidates = barcodes.mapNotNull { barcode ->
+                                        val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                                        val bounds = barcode.boundingBox
+                                        val previewBounds = bounds?.let { RectF(it) }?.also { rect ->
+                                            previewView.outputTransform?.let { target ->
+                                                CoordinateTransform(sourceTransform, target).mapRect(rect)
+                                            } ?: rect.setEmpty()
+                                        }
+                                        val source = sourceFor(barcode.format)
+                                        val providerHint = CarrierCodeMatcher.resolvePayload(raw, source)?.carrier
+                                            ?: CarrierCodeMatcher.suggest(raw)
+                                        Candidate(raw, source, providerHint, previewBounds)
+                                    }.distinctBy { "${it.source}|${it.raw}" }
+                                    runOnUiThread {
+                                        if (!isFinishing && !isDestroyed) showCandidates(candidates)
+                                    }
+                                }
+                                .addOnFailureListener {
+                                    runOnUiThread {
+                                        if (!isFinishing && !isDestroyed) {
+                                            status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam."
+                                        }
+                                    }
+                                }
+                                .addOnCompleteListener { proxy.close() }
+                        } catch (_: Exception) {
+                            proxy.close()
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    status.text = "Kamerabild nicht lesbar. Bitte erneut ausrichten."
+                                }
                             }
                         }
                     }
                 }
+                bindCameraUseCases(provider, preview, analysis)
+            } catch (_: Exception) {
+                runCatching { provider.unbindAll() }
+                if (!isFinishing && !isDestroyed) {
+                    status.text = "Kamera konnte nicht gestartet werden. Prüfe die Kameraberechtigung oder gib die Nummer manuell ein."
+                }
             }
-            bindCameraUseCases(provider, preview, analysis)
         }, ContextCompat.getMainExecutor(this))
     }
 
@@ -233,8 +249,14 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
             .addUseCase(preview)
             .addUseCase(analysis)
             .build()
-        provider.unbindAll()
-        provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group)
+        try {
+            provider.unbindAll()
+            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group)
+        } catch (_: Exception) {
+            if (!isFinishing && !isDestroyed) {
+                status.text = "Kameravorschau konnte nicht gestartet werden. Bitte erneut versuchen oder manuell eingeben."
+            }
+        }
     }
 
     private fun showCandidates(candidates: List<Candidate>) {
