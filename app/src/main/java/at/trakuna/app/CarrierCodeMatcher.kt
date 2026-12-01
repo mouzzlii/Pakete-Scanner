@@ -125,7 +125,10 @@ object CarrierCodeMatcher {
             if (code128Value == "8721335813708") {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
-            if (Regex("^[0-9]{11}$").matches(code128Value)) {
+            // Numeric GLS Primary1D examples confirmed in this project are
+            // accepted individually. Do not turn one observed 11-digit value
+            // into a blanket rule that could misroute unrelated carriers.
+            if (code128Value in setOf("31220879741", "38217720195")) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
             // Confirmed Austrian GLS shipment-number format from a real label.
