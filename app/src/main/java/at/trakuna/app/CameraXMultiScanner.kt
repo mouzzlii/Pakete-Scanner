@@ -3,6 +3,7 @@ package at.trakuna.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Handler
+import android.os.SystemClock
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -131,6 +132,7 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     DisposableEffect(previewView, lifecycleOwner) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         var cameraProvider: ProcessCameraProvider? = null
+        var imageAnalysis: ImageAnalysis? = null
         val disposed = AtomicBoolean(false)
         val mainHandler = Handler(Looper.getMainLooper())
         val deduplicator = LiveBarcodeDeduplicator()
@@ -145,6 +147,7 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
+                imageAnalysis = analysis
                 analysis.setAnalyzer(cameraExecutor) { imageProxy ->
                     val mediaImage = imageProxy.image
                     if (mediaImage == null) {
@@ -153,7 +156,7 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
                         val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
                         scanner.process(input)
                             .addOnSuccessListener { barcodes ->
-                                val now = System.currentTimeMillis()
+                                val now = SystemClock.elapsedRealtime()
                                 val candidates = barcodes.mapNotNull { barcode ->
                                     val value = barcode.rawValue?.trim().orEmpty()
                                     if (value.isBlank()) return@mapNotNull null
@@ -191,6 +194,7 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
 
         onDispose {
             disposed.set(true)
+            imageAnalysis?.clearAnalyzer()
             runCatching { cameraProvider?.unbindAll() }
             scanner.close()
             cameraExecutor.shutdown()
