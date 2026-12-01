@@ -25,6 +25,7 @@ class RecipientWarehouseSortingRulesTest {
         assertEquals(1, result.size)
         assertEquals(listOf("older", "newer"), result.single().parcels.map { it.parcelId })
         assertTrue(result.single().identityConfirmed)
+        assertFalse(result.single().recipientNameConflict)
     }
 
     @Test
@@ -52,6 +53,36 @@ class RecipientWarehouseSortingRulesTest {
         assertEquals(2, result.size)
         assertTrue(result.all { !it.identityConfirmed })
         assertEquals(setOf("a", "b"), result.flatMap { it.parcels }.map { it.parcelId }.toSet())
+    }
+
+    @Test
+    fun unknownIdentityRecordsRemainSeparateEvenWhenParcelIdsAreDuplicated() {
+        val result = RecipientWarehouseSortingRules.groupAndSort(
+            listOf(
+                parcel("duplicate", null, "Mayer", 100L),
+                parcel("duplicate", null, "Mayer", 200L)
+            )
+        )
+
+        assertEquals(2, result.size)
+        assertEquals(2, result.map { it.identityKey }.distinct().size)
+        assertTrue(result.all { !it.identityConfirmed })
+    }
+
+    @Test
+    fun conflictingSurnamesForOneVerifiedIdentityAreFlaggedAndNotArbitrarilyDisplayed() {
+        val result = RecipientWarehouseSortingRules.groupAndSort(
+            listOf(
+                parcel("a", "recipient-42", "Müller", 100L),
+                parcel("b", "recipient-42", "Huber", 200L)
+            )
+        )
+
+        assertEquals(1, result.size)
+        assertTrue(result.single().identityConfirmed)
+        assertTrue(result.single().recipientNameConflict)
+        assertEquals("", result.single().recipientLastName)
+        assertEquals(2, result.single().parcels.size)
     }
 
     @Test
@@ -98,7 +129,7 @@ class RecipientWarehouseSortingRulesTest {
     fun verifiedIdentityCannotCollideWithSyntheticUnknownIdentityKey() {
         val result = RecipientWarehouseSortingRules.groupAndSort(
             listOf(
-                parcel("same-id", "UNMATCHED:same-id", "Muster", 1L),
+                parcel("same-id", "UNMATCHED:1:same-id", "Muster", 1L),
                 parcel("same-id", null, "Muster", 2L)
             )
         )
