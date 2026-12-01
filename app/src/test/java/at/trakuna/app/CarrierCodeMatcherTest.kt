@@ -319,9 +319,10 @@ class CarrierCodeMatcherTest {
         assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("UNKNOWN-CODE-123", "Barcode"))
     }
 
-    @Test fun preservesSourceWhenCheckingResolvedTwoDimensionalPayloads() {
-        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "QR-Code"))
-        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "DataMatrix"))
+    @Test fun preservesSourceAndRequiresGlsContextForTwoDimensionalTrackIds() {
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("GLS SHIPIT Z4EIOR5P", "QR-Code"))
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("GLS SHIPIT Z4EIOR5P", "DataMatrix"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "QR-Code"))
         assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("opaque-token-12345", "Aztec"))
         assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("T3ST1234", "Aztec"))
     }
