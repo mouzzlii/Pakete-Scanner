@@ -13,13 +13,13 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -37,6 +37,10 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     private lateinit var candidateList: LinearLayout
     private lateinit var cameraExecutor: ExecutorService
     private val barcodeScanner by lazy { BarcodeScanning.getClient() }
+    private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCamera()
+        else status.text = "Kamerazugriff verweigert. Du kannst die Nummer manuell eingeben."
+    }
     private var cameraProvider: ProcessCameraProvider? = null
     private var lastSignature = ""
 
@@ -87,20 +91,10 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
             PackageManager.PERMISSION_GRANTED) {
             startCamera()
         } else {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CAMERA && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            startCamera()
-        } else if (requestCode == REQUEST_CAMERA) {
-            status.text = "Kamerazugriff verweigert. Du kannst die Nummer manuell eingeben."
-        }
-    }
-
-    @OptIn(ExperimentalGetImage::class)
     private fun startCamera() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
@@ -208,6 +202,5 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     companion object {
         const val EXTRA_RAW = "trakuna.multi_scan.raw"
         const val EXTRA_SOURCE = "trakuna.multi_scan.source"
-        private const val REQUEST_CAMERA = 731
     }
 }
