@@ -29,6 +29,7 @@ internal object IppPrintJobSender {
         port: Int,
         resourcePath: String,
         secure: Boolean,
+        mediaKeyword: String,
         pdfBytes: ByteArray,
         connectTimeoutMs: Int = 5000,
         readTimeoutMs: Int = 15000
@@ -59,6 +60,7 @@ internal object IppPrintJobSender {
             printerUri = printerUri,
             documentFormat = "application/pdf",
             jobName = "TRAKUNA Versandetikett",
+            mediaKeyword = mediaKeyword,
             requestId = requestId
         )
         val bodyLength = ippRequest.size.toLong() + pdfBytes.size
