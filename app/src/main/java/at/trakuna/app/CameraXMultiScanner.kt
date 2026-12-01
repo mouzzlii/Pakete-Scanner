@@ -79,7 +79,7 @@ internal class LiveBarcodeDeduplicator(
     }
 }
 
-@OptIn(ExperimentalGetImage::class)
+@ExperimentalGetImage
 @Composable
 internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     val context = LocalContext.current
