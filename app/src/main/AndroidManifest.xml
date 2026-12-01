@@ -2,15 +2,16 @@
     <queries>
         <package android:name="at.itpro.doorman" />
     </queries>
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
     <application
         android:allowBackup="false"
         android:label="TRAKUNA V4 TEST ONLY"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <meta-data
-            android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="barcode_ui" />
+        <activity android:name=".GoogleBarcodeScannerActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

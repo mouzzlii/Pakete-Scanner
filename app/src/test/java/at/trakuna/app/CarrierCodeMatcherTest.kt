@@ -53,13 +53,55 @@ class CarrierCodeMatcherTest {
         ))
     }
 
+    @Test fun recognizesObservedZPrefixedGlsTrackIdsOnlyWithScannerSymbology() {
+        assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
+        assertNull(CarrierCodeMatcher.suggest("Z7M8FBSZ"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z4EIOR5P"),
+            CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "Barcode:CODE_128")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z7M8FBSZ"),
+            CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
+    }
+
+    @Test fun recognizesGlsPrimary1dOnCommonLinearBarcodeSymbologies() {
+        listOf("Barcode:CODE_128", "Barcode:CODE_39", "Barcode:ITF").forEach { source ->
+            assertEquals(
+                CarrierPayloadMatch("GLS", "38217720195"),
+                CarrierCodeMatcher.resolvePayload("38217720195", source)
+            )
+        }
+    }
+
+    @Test fun acceptsGlsPrimary2dWithGroupSeparatorFieldBoundaries() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "AAT\u001D520AT\u001D3201234567890040rrd554\u001DZ7M8FBSZAAe\u001D0\u001D04018970\u001D02320001001"
+        )
+        assertEquals(CarrierPayloadMatch("GLS", "Z7M8FBSZ"), result)
+    }
+
+    @Test fun stripsAIMPrefixBeforeParsingDpdCode128() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "]C0%007110601632532948375179276",
+            "Barcode:CODE_128"
+        )
+        assertEquals(CarrierPayloadMatch("DPD", "01632532948375"), result)
+    }
+
     @Test fun extractsGlsParcelNumberFromShipItPrimary1dCode128() {
         assertNull(CarrierCodeMatcher.suggest("38217720195"))
         assertEquals(
             CarrierPayloadMatch("GLS", "38217720195"),
             CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
         )
-        assertNull(CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z7M8FBSZ"),
+            CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128")
+        )
     }
 
     @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
@@ -187,6 +229,34 @@ class CarrierCodeMatcherTest {
         )
         assertEquals("06425410147007", CarrierCodeMatcher.parcelNumberFor(encodedBarcode, "DPD"))
         assertNull(CarrierCodeMatcher.resolvePayload("06425410147007"))
+    }
+
+    @Test fun ocrAcceptsOnlyUnambiguousCarrierContextAndRejectsProductNoise() {
+        assertEquals(
+            CarrierPayloadMatch("Hermes", "1041606105947440140304"),
+            CarrierCodeMatcher.resolvePayload(
+                "HERMES SHOP2SHOP 1041606105947440140304",
+                "OCR-Text"
+            )
+        )
+        // A bare 14-digit OCR line overlaps multiple carriers and must not be assigned.
+        assertNull(CarrierCodeMatcher.resolvePayload("06425410147007", "OCR-Text"))
+        assertNull(CarrierCodeMatcher.resolvePayload("12345678901234", "OCR-Text"))
+        assertNull(CarrierCodeMatcher.resolvePayload("PRODUCT 4006381333931", "OCR-Text"))
+    }
+
+    @Test fun recognizesGlsShipItTrackIdFromExplicitOcrContextOnly() {
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z4EIOR5P"),
+            CarrierCodeMatcher.resolvePayload("GLS ShipIT TrackID Z4EIOR5P", "OCR-Text")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z7M8FBSZ"),
+            CarrierCodeMatcher.resolvePayload("GLS TrackID Z7M8FBSZ", "OCR-Text")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "OCR-Text"))
+        assertNull(CarrierCodeMatcher.resolvePayload("GLS TrackID Z4EIOR5P Z7M8FBSZ", "OCR-Text"))
+        assertNull(CarrierCodeMatcher.resolvePayload("GLS TrackID T3ST1234", "OCR-Text"))
     }
 
     @Test fun recognizesObservedHermesShop2ShopLabelNumber() {
