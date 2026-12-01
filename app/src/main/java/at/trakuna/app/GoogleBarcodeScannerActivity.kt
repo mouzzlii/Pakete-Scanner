@@ -304,30 +304,44 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
     }
 
     private fun showCandidates(candidates: List<Candidate>) {
-        overlayView.setBoxes(candidates.mapIndexedNotNull { index, candidate ->
+        // ML Kit may omit a code in one frame and detect it again in the next.
+        // Keep every code found during this scan session and refresh its latest
+        // bounds; otherwise the list flickers and user checkbox choices get reset.
+        val mergedByKey = linkedMapOf<String, Candidate>()
+        currentCandidates.forEach { mergedByKey[candidateKey(it)] = it }
+        candidates.forEach { mergedByKey[candidateKey(it)] = it }
+        val merged = mergedByKey.values.sortedWith(
+            compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
+                .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
+                .thenBy { it.raw }
+        )
+        overlayView.setBoxes(merged.mapIndexedNotNull { index, candidate ->
             candidate.previewBounds?.takeUnless(RectF::isEmpty)?.let { (index + 1) to it }
         })
-        val signature = candidates.joinToString("||") { "${it.source}|${it.raw}" }
+        val signature = merged.joinToString("||") { "${it.source}|${it.raw}" }
         if (signature == lastSignature) return
+        val previousKeys = currentCandidates.map(::candidateKey).toSet()
+        currentCandidates = merged
+        // Only newly discovered codes start selected. Existing manual choices
+        // remain intact even when ML Kit's per-frame detections fluctuate.
+        merged.filter { candidateKey(it) !in previousKeys }
+            .forEach { selectedCandidateKeys.add(candidateKey(it)) }
         lastSignature = signature
-        currentCandidates = candidates
-        selectedCandidateKeys.clear()
-        selectedCandidateKeys.addAll(candidates.map(::candidateKey))
-        status.text = if (candidates.isEmpty()) {
+        status.text = if (merged.isEmpty()) {
             "Kein Code erkannt. Etikett vollständig, scharf und gut beleuchtet halten; bei Strichcodes näher herangehen."
         } else {
-            "${candidates.size} Code(s) erkannt. Alle sind vorausgewählt; entferne bei Bedarf Häkchen."
+            "${merged.size} Code(s) in dieser Scan-Sitzung erkannt. Alle neuen Codes sind vorausgewählt; entferne bei Bedarf Häkchen."
         }
         candidateList.removeAllViews()
-        candidates.forEachIndexed { index, candidate ->
+        merged.forEachIndexed { index, candidate ->
             val format = candidate.source.removePrefix("Barcode:")
             val hint = candidate.providerHint?.let { " · $it" } ?: " · Anbieter offen"
+            val key = candidateKey(candidate)
             val checkBox = CheckBox(this).apply {
                 text = "${index + 1}. $format$hint\n${candidate.raw.take(80)}"
                 setTextColor(Color.WHITE)
-                isChecked = true
+                isChecked = key in selectedCandidateKeys
                 setOnCheckedChangeListener { _, checked ->
-                    val key = candidateKey(candidate)
                     if (checked) selectedCandidateKeys.add(key) else selectedCandidateKeys.remove(key)
                     updateAcceptButton()
                 }
