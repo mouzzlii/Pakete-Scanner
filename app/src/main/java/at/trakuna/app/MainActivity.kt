@@ -874,7 +874,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (incomingLabel != null) {
                             OutlinedButton(onClick = { activePage = "DRUCKEN" }, modifier = Modifier.fillMaxWidth()) {
-                                Text("▤  IMPORTIERTES ETIKETT SIMULIEREN")
+                                Text("▤  IMPORTIERTES ETIKETT DRUCKEN")
                             }
                         }
                         Text("Sendungsliste und Einstellungen findest du in der Navigation.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
@@ -998,15 +998,23 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "DRUCKEN") {
-                    Button(onClick = {
-                        if (incomingLabel != null) {
-                            if (selectedParcels.isNotEmpty()) printSelectionConfirmVisible = true
-                            else printConfirmVisible = true
-                        } else printMessage = "Bitte zuerst das PDF-/Bildetikett im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
-                    }, modifier = Modifier.fillMaxWidth()
-                        .background(Gold, RoundedCornerShape(12.dp)),
+                    Button(
+                        onClick = {
+                            if (incomingLabel != null) {
+                                if (selectedParcels.isNotEmpty()) printSelectionConfirmVisible = true
+                                else printConfirmVisible = true
+                            } else printMessage = "Bitte zuerst ein PDF-/Bildetikett aus dem Geschäftskundenportal importieren."
+                        },
+                        enabled = incomingLabel != null && printerPdfSupported && printerAcceptingJobs == true && !printerBusy,
+                        modifier = Modifier.fillMaxWidth().background(Gold, RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
-                    ) { Text("DRUCKSIMULATION STARTEN", fontWeight = FontWeight.Bold) }
+                    ) { Text(if (printerBusy) "DRUCKAUFTRAG LÄUFT …" else "ETIKETT DIREKT DRUCKEN", fontWeight = FontWeight.Bold) }
+                    if (incomingLabel != null && (!printerPdfSupported || printerAcceptingJobs != true)) {
+                        TextButton(onClick = { activePage = "MEHR" }, modifier = Modifier.fillMaxWidth()) {
+                            Text("ZUERST DRUCKER IN DEN EINSTELLUNGEN EINRICHTEN", color = ElectricBlue)
+                        }
+                    }
+                    if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
                     }
                     if (activePage == "MEHR") {
                     Text("EINSTELLUNGEN", color = Gold, fontWeight = FontWeight.Bold)
@@ -1355,8 +1363,6 @@ class MainActivity : ComponentActivity() {
                     }
                     if (activePage == "DRUCKEN") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
-                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE (IN TESTVERSION DEAKTIVIERT)", color = ElectricBlue) }
-                        if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
                     }
                     if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
                     if (selectedConfirmVisible) {
@@ -1514,15 +1520,15 @@ class MainActivity : ComponentActivity() {
                     if (printSelectionConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { printSelectionConfirmVisible = false },
-                            title = { Text("MEHRERE DRUCKAUFTRÄGE PRÜFEN") },
+                            title = { Text("ETIKETTENDRUCK BESTÄTIGEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("${selectedParcels.size} Paket(e) wurden für die Drucksimulation ausgewählt:")
+                                    Text("${selectedParcels.size} Paket(e) sind ausgewählt. Das importierte PDF wird einmal an den ausgewählten Drucker gesendet:")
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
                                     Text("Importiertes Testdokument: $incomingLabelName")
-                                    Text("Die Etiketten werden vor der Simulation auf ein einheitliches Format von ca. 100 × 150 mm skaliert, ohne das Seitenverhältnis zu verzerren. Die Simulation prüft Dateisignatur und PDF-Seitenzahl. Anbieterzuordnung, Druckerverbindung und reale Ausgabe bleiben UNKNOWN, solange sie nicht belegt sind.")
+                                    Text("Das Etikett wurde vor dem Import auf ca. 100 × 150 mm normalisiert. Der Druckauftrag wird direkt per IPP/IPPS gesendet. Eine Annahmebestätigung des Druckers ist noch keine Bestätigung des physischen Ausdrucks.")
                                 }
                             },
                             confirmButton = {
@@ -1531,8 +1537,8 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
                                     }
-                                    printLabel(selectedParcels)
-                                }) { Text("SIMULATION STARTEN") }
+                                    submitDirectPrint(selectedParcels)
+                                }, enabled = printerPdfSupported && printerAcceptingJobs == true && !printerBusy) { Text("JETZT DRUCKEN") }
                             },
                             dismissButton = {
                                 Row {
@@ -1545,18 +1551,18 @@ class MainActivity : ComponentActivity() {
                     if (printConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { printConfirmVisible = false },
-                            title = { Text("DRUCKSIMULATION PRÜFEN") },
+                            title = { Text("ETIKETTENDRUCK BESTÄTIGEN") },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Die Etikettdatei wird lokal geprüft. Es wird kein Druckauftrag gestartet.")
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Das Etikett wird direkt an den ausgewählten IPP-/IPPS-Netzwerkdrucker gesendet.")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
-                                    Text("Es wird kein Android-Druckdialog geöffnet und kein Druckauftrag gestartet.")
+                                    Text("Der Drucker muss PDF unterstützen und Druckaufträge annehmen. Ein physischer Ausdruck wird nicht automatisch zurückgemeldet.")
                                 }
                             },
                             confirmButton = {
                                 TextButton(onClick = {
                                     printConfirmVisible = false
-                                    printLabel(selectedParcels)
-                                }) { Text("SIMULATION STARTEN") }
+                                    submitDirectPrint(selectedParcels)
+                                }, enabled = printerPdfSupported && printerAcceptingJobs == true && !printerBusy) { Text("JETZT DRUCKEN") }
                             },
                             dismissButton = {
                                 Row {
