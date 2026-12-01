@@ -17,6 +17,17 @@ internal object StandardLabelFormat {
         val height: Float
     )
 
+    /**
+     * Finds an IPP media keyword that explicitly represents 100 × 150 mm / 4 × 6 in.
+     * Unknown or generic media names are deliberately not accepted.
+     */
+    fun findSupportedMedia(supported: List<String>): String? =
+        supported.firstOrNull { value ->
+            value.length <= 128 &&
+                value.matches(Regex("[A-Za-z0-9._-]+")) &&
+                Regex("(?i).*(100.?x.?150|4.?x.?6).*").matches(value)
+        }
+
     /** Fit without cropping or stretching; unused space is centered. */
     fun fit(sourceWidth: Float, sourceHeight: Float): Fit? {
         if (!sourceWidth.isFinite() || !sourceHeight.isFinite() ||
