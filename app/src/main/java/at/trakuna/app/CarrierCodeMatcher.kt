@@ -118,13 +118,6 @@ object CarrierCodeMatcher {
         if (source == "Barcode:CODE_128") {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
 
-            // GLS ShipIT Primary1D is the printed ParcelNumber. Accept the
-            // user's previously misrouted 13-digit GLS sample only when the
-            // scanner confirms Code 128. Do not generalize one observed value
-            // into a carrier-wide 13-digit rule without a format specification.
-            if (code128Value == "8721335813708") {
-                return CarrierPayloadMatch("GLS", code128Value)
-            }
             // Numeric GLS Primary1D examples confirmed in this project are
             // accepted individually. Do not turn one observed 11-digit value
             // into a blanket rule that could misroute unrelated carriers.
