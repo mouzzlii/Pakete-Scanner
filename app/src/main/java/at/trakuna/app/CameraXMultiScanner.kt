@@ -80,43 +80,6 @@ private fun androidx.camera.core.ImageProxy.toMlKitInputImageOrNull(): InputImag
     return InputImage.fromMediaImage(mediaImage, imageInfo.rotationDegrees)
 }
 
-/** Filters repeated frame results without conflating equal values from different barcode formats. */
-internal class LiveBarcodeDeduplicator(
-    private val duplicateWindowMillis: Long = 1800L,
-    private val maxEntries: Int = 200
-) {
-    private val lastSeen = LinkedHashMap<String, Long>()
-
-    @Synchronized
-    fun filter(candidates: List<LiveBarcode>, nowMillis: Long): List<LiveBarcode> {
-        val fresh = candidates.filter { item ->
-            val key = "${item.source}|${item.rawValue}"
-            val previous = lastSeen[key]
-            if (previous != null && nowMillis - previous < duplicateWindowMillis) {
-                false
-            } else {
-                lastSeen[key] = nowMillis
-                true
-            }
-        }
-        if (lastSeen.size > maxEntries) {
-            val cutoff = nowMillis - 10_000L
-            val iterator = lastSeen.entries.iterator()
-            while (iterator.hasNext()) {
-                if (iterator.next().value < cutoff) iterator.remove()
-            }
-            while (lastSeen.size > maxEntries) {
-                val oldest = lastSeen.entries.iterator()
-                if (oldest.hasNext()) {
-                    oldest.next()
-                    oldest.remove()
-                }
-            }
-        }
-        return fresh
-    }
-}
-
 @androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
 @Composable
 internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
