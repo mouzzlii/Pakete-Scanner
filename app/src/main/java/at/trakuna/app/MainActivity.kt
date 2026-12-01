@@ -56,9 +56,9 @@ private val ElectricBlue = Color(0xFF1677D2)
 private val Copper = Color(0xFFAD704B)
 private val SteelGray = Color(0xFF71808D)
 private val Night = Forest
-private val Panel = Forest
+private val Panel = Gold.copy(alpha = 0.10f)
 private val TextMain = Gold
-private val TextMuted = Gold.copy(alpha = 0.78f)
+private val TextMuted = Gold
 private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
@@ -663,7 +663,7 @@ class MainActivity : ComponentActivity() {
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("TRAKUNA ${BuildConfig.VERSION_NAME}", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
-                                Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
+                                Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Gold)
                             }
                         }
                         Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
@@ -715,13 +715,13 @@ class MainActivity : ComponentActivity() {
                             border = androidx.compose.foundation.BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.7f))
                         ) {
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("＋", color = ElectricBlue, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                                Text("＋", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.width(14.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("VERSANDLABEL ERSTELLEN", color = Gold, fontWeight = FontWeight.Bold)
                                     Text("Anbieter auswählen und Label im Geschäftskundenportal erstellen.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Text("›", color = ElectricBlue, fontSize = 28.sp)
+                                Text("›", color = Gold, fontSize = 28.sp)
                             }
                         }
                         if (incomingLabel != null) {
@@ -732,7 +732,7 @@ class MainActivity : ComponentActivity() {
                         Text("Sendungsliste und Einstellungen findest du in der Navigation.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     if (activePage == "ANNAHME") {
-                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = Gold) }
                         Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
@@ -817,7 +817,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "LABEL") {
-                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = Gold) }
                         Text("＋  VERSANDLABEL ERSTELLEN", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("TEST ONLY: Wähle einen Paketdienst, um den Portalablauf nur zu simulieren. Es wird kein echtes Geschäftskundenportal geöffnet und kein Versandauftrag erstellt.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         ExposedDropdownMenuBox(expanded = labelMenu, onExpandedChange = { labelMenu = !labelMenu }) {
@@ -845,7 +845,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("ETIKETT ZURÜCK IN TRAKUNA", color = Gold, fontWeight = FontWeight.SemiBold)
                                 Text("Ein vorhandenes PDF oder Bild kann lokal über Android „Teilen → TRAKUNA“ für die Simulation importiert werden. Es wird nicht an einen Druckdienst übergeben.", color = TextMain, style = MaterialTheme.typography.bodySmall)
-                                Text("Keine Live-Portalaktion, keine API-Aufrufe, keine Buchung und kein Druckauftrag in dieser Testversion.", color = Copper, style = MaterialTheme.typography.bodySmall)
+                                Text("Keine Live-Portalaktion, keine API-Aufrufe, keine Buchung und kein Druckauftrag in dieser Testversion.", color = Gold, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -925,7 +925,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (activePage == "LAGER" && warehouseEnabled) {
                         TextButton(onClick = { activePage = "MEHR" }) {
-                            Text("← ZURÜCK ZU EINSTELLUNGEN", color = ElectricBlue)
+                            Text("← ZURÜCK ZU EINSTELLUNGEN", color = Gold)
                         }
                         Text("PAKETLAGER", color = Gold, fontWeight = FontWeight.Bold)
                         Text("Nur lokal auf diesem Gerät gespeichert · keine automatische Übergabe an externe Systeme.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
@@ -939,7 +939,7 @@ class MainActivity : ComponentActivity() {
                         val warehouseVisible = batch.filter { parcel ->
                             ParcelSearchRules.matches(parcel, searchQuery, warehouseEntries[parcel.id]?.location.orEmpty())
                         }
-                        Text("${warehouseVisible.size} / ${batch.size} Sendungen", color = SteelGray)
+                        Text("${warehouseVisible.size} / ${batch.size} Sendungen", color = Gold)
                         if (batch.isEmpty()) {
                             Text("Noch keine Sendungen vorhanden. Zuerst Pakete über Kundenannahme erfassen.", color = TextMuted)
                         } else if (warehouseVisible.isEmpty()) {
@@ -958,7 +958,7 @@ class MainActivity : ComponentActivity() {
                                         ) {
                                             Column(Modifier.weight(1f)) {
                                                 Text(parcel.code, fontWeight = FontWeight.SemiBold, color = TextMain)
-                                                Text(parcel.carrier, color = SteelGray, style = MaterialTheme.typography.bodySmall)
+                                                Text(parcel.carrier, color = Gold, style = MaterialTheme.typography.bodySmall)
                                                 Text(
                                                     if (entry == null) "NICHT EINGELAGERT" else "${entry.location.ifBlank { "OHNE PLATZ" }} · ${entry.status}",
                                                     color = if (entry == null) Copper else Gold,
@@ -1053,7 +1053,7 @@ class MainActivity : ComponentActivity() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Gold)
                         Spacer(Modifier.weight(1f))
-                        Text("${visibleBatch.size} / ${batch.size} Pakete", color = SteelGray, fontWeight = FontWeight.SemiBold)
+                        Text("${visibleBatch.size} / ${batch.size} Pakete", color = Gold, fontWeight = FontWeight.SemiBold)
                     }
                     val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
                     OutlinedButton(onClick = {
@@ -1076,7 +1076,7 @@ class MainActivity : ComponentActivity() {
                                     ) {
                                         Text(partner.uppercase(Locale.ROOT), fontWeight = FontWeight.Bold, color = Gold)
                                         Spacer(Modifier.weight(1f))
-                                        Text("${parcels.size}", color = SteelGray, style = MaterialTheme.typography.bodySmall)
+                                        Text("${parcels.size}", color = Gold, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                                 items(parcels, key = { it.id }) { item ->
@@ -1144,7 +1144,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "PORTAL") {
-                        TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
+                        TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = Gold) }
                         Text("ANBIETERPORTAL", color = Gold, fontWeight = FontWeight.Bold)
                         Text("TEST ONLY: Der Portalablauf wird nur simuliert. Keine Sendungsnummer wird kopiert, kein Geschäftskundenportal geöffnet und keine Buchung ausgeführt.", color = TextMain)
                         if (selectedParcels.isEmpty()) {
@@ -1167,11 +1167,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "DRUCKEN") {
-                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
-                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE (IN TESTVERSION DEAKTIVIERT)", color = ElectricBlue) }
-                        if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = Gold) }
+                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE (IN TESTVERSION DEAKTIVIERT)", color = Gold) }
+                        if (printMessage.isNotBlank()) Text(printMessage, color = Gold)
                     }
-                    if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
+                    if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Gold) }
                     if (selectedConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { selectedConfirmVisible = false },
@@ -1266,7 +1266,7 @@ class MainActivity : ComponentActivity() {
                                         Text(
                                             "Mehrdeutiges Nummernformat. Mögliche Anbieter: ${orderedCandidates.joinToString(", ")}. Bitte den Anbieter anhand des Paketlabels auswählen.",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Copper
+                                            color = Gold
                                         )
                                     } else if (reviewCarrier.isBlank()) {
                                         Text(
