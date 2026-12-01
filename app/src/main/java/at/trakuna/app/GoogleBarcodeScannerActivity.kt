@@ -39,6 +39,9 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.android.gms.tasks.Tasks
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -75,6 +78,10 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         BarcodeScanning.getClient(options)
     }
     private val barcodeScanner by barcodeScannerDelegate
+    private val textRecognizerDelegate = lazy {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
+    private val textRecognizer by textRecognizerDelegate
     @ExperimentalGetImage
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (isFinishing || isDestroyed) return@registerForActivityResult
@@ -195,46 +202,66 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                         try {
                             val sourceTransform = imageTransformFactory.getOutputTransform(proxy)
                             val input = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
-                            barcodeScanner.process(input)
-                                .addOnSuccessListener { barcodes ->
-                                    val candidates = barcodes.mapNotNull { barcode ->
-                                        val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                                        val source = sourceFor(barcode.format) ?: return@mapNotNull null
-                                        // Do not display arbitrary label text encoded in a barcode.
-                                        // A 1D/QR candidate must yield a supported shipment identifier.
+                            // Barcode and full-label OCR analyze the same camera frame in parallel.
+                            // Keep ImageProxy open until both on-device ML Kit tasks have completed.
+                            val barcodeTask = barcodeScanner.process(input)
+                            val textTask = textRecognizer.process(input)
+                            Tasks.whenAllComplete(barcodeTask, textTask).addOnCompleteListener {
+                                val candidates = mutableListOf<Candidate>()
+                                if (barcodeTask.isSuccessful) {
+                                    barcodeTask.result.orEmpty().mapNotNullTo(candidates) { barcode ->
+                                        val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNullTo null
+                                        val source = sourceFor(barcode.format) ?: return@mapNotNullTo null
+                                        // A machine-readable code must match a supported shipment format.
                                         val match = CarrierCodeMatcher.resolvePayload(raw, source)
-                                            ?: return@mapNotNull null
-                                        val bounds = barcode.boundingBox
-                                        val previewBounds = bounds?.let { RectF(it) }?.also { rect ->
+                                            ?: return@mapNotNullTo null
+                                        val previewBounds = barcode.boundingBox?.let { RectF(it) }?.also { rect ->
                                             previewView.outputTransform?.let { target ->
                                                 CoordinateTransform(sourceTransform, target).mapRect(rect)
                                             } ?: rect.setEmpty()
                                         }
                                         Candidate(raw, source, match.carrier, previewBounds)
-                                    }.distinctBy { "${it.source}|${it.raw}" }
-                                        .sortedWith(
-                                            compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
-                                                .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
-                                                .thenBy { it.raw }
-                                        )
-                                    // Feed empty frames too: candidates expire after a short
-                                    // grace period instead of leaking into the next parcel scan.
-                                    runOnUiThread {
-                                        if (!isFinishing && !isDestroyed) showCandidates(candidates)
                                     }
-                                    proxy.close()
                                 }
-                                .addOnFailureListener {
-                                    runOnUiThread {
-                                        if (!isFinishing && !isDestroyed) {
-                                            // Failed frames must also age out old results; otherwise
-                                            // a persistent ML Kit error could leave a stale parcel selected.
+                                if (textTask.isSuccessful) {
+                                    textTask.result?.textBlocks.orEmpty()
+                                        .flatMap { it.lines }
+                                        .mapNotNullTo(candidates) { line ->
+                                            val raw = line.text.trim()
+                                            if (raw.length !in 7..128) return@mapNotNullTo null
+                                            // OCR is evidence only when the complete recognized line
+                                            // independently resolves to one known carrier identifier.
+                                            // Arbitrary product numbers and ambiguous digit strings are rejected.
+                                            val match = CarrierCodeMatcher.resolvePayload(raw, "OCR-Text")
+                                                ?: return@mapNotNullTo null
+                                            val previewBounds = line.boundingBox?.let { RectF(it) }?.also { rect ->
+                                                previewView.outputTransform?.let { target ->
+                                                    CoordinateTransform(sourceTransform, target).mapRect(rect)
+                                                } ?: rect.setEmpty()
+                                            }
+                                            Candidate(match.code, "OCR-Text", match.carrier, previewBounds)
+                                        }
+                                }
+                                val distinctCandidates = candidates
+                                    .distinctBy { "${it.source}|${it.raw}" }
+                                    .sortedWith(
+                                        compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
+                                            .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
+                                            .thenBy { priorityFor(it.source) }
+                                            .thenBy { it.raw }
+                                    )
+                                runOnUiThread {
+                                    if (!isFinishing && !isDestroyed) {
+                                        if (barcodeTask.isSuccessful || textTask.isSuccessful) {
+                                            showCandidates(distinctCandidates)
+                                        } else {
                                             showCandidates(emptyList())
-                                            status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam."
+                                            status.text = "Etikett konnte nicht gelesen werden. Bitte ruhiger halten oder manuell eingeben."
                                         }
                                     }
-                                    proxy.close()
                                 }
+                                proxy.close()
+                            }
                         } catch (_: Exception) {
                             proxy.close()
                             runOnUiThread {
@@ -413,6 +440,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         cameraProvider?.unbindAll()
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
         if (barcodeScannerDelegate.isInitialized()) barcodeScanner.close()
+        if (textRecognizerDelegate.isInitialized()) textRecognizer.close()
         super.onDestroy()
     }
 
