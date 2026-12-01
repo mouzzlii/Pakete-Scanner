@@ -180,6 +180,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         val viewPort = previewView.viewPort
         if (viewPort == null) {
             status.text = "Kameravorschau wird vorbereitet …"
+            var waitingForViewPort = true
             val listener = object : View.OnLayoutChangeListener {
                 override fun onLayoutChange(
                     view: View,
@@ -192,7 +193,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                     oldRight: Int,
                     oldBottom: Int
                 ) {
-                    if (previewView.viewPort != null) {
+                    if (waitingForViewPort && previewView.viewPort != null) {
+                        waitingForViewPort = false
                         previewView.removeOnLayoutChangeListener(this)
                         bindCameraUseCases(provider, preview, analysis)
                     }
@@ -200,7 +202,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
             }
             previewView.addOnLayoutChangeListener(listener)
             previewView.post {
-                if (previewView.viewPort != null) {
+                if (waitingForViewPort && previewView.viewPort != null) {
+                    waitingForViewPort = false
                     previewView.removeOnLayoutChangeListener(listener)
                     bindCameraUseCases(provider, preview, analysis)
                 }
