@@ -1,15 +1,20 @@
 package at.trakuna.app
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Path
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.AtomicFile
+import android.view.PointerIcon
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -125,6 +130,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyTrakunaMousePointer()
         val savedLabel = getSharedPreferences("trakuna-print", MODE_PRIVATE)
             .getString("incoming-label-path", null)?.let(::File)
         if (savedLabel?.isFile == true) {
@@ -135,6 +141,44 @@ class MainActivity : ComponentActivity() {
         receivePartnerPrintJob(intent)
         sanitizeLegacyAuditLog()
         setContent { BatchScanScreen() }
+    }
+
+    /**
+     * Applies a branded mouse pointer while this Android activity is active.
+     * Android 7.0+ supports app-scoped pointer icons; this does not change the
+     * Windows/system pointer outside TRAKUNA.
+     */
+    private fun applyTrakunaMousePointer() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val cursor = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(cursor)
+        val arrow = Path().apply {
+            moveTo(4f, 3f)
+            lineTo(4f, 37f)
+            lineTo(13f, 28f)
+            lineTo(20f, 42f)
+            lineTo(27f, 38f)
+            lineTo(20f, 25f)
+            lineTo(35f, 25f)
+            close()
+        }
+        canvas.drawPath(
+            arrow,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.rgb(11, 61, 36)
+                style = Paint.Style.FILL
+            }
+        )
+        canvas.drawPath(
+            arrow,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.rgb(214, 165, 58)
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f
+                strokeJoin = Paint.Join.ROUND
+            }
+        )
+        window.decorView.pointerIcon = PointerIcon.create(cursor, 4f, 3f)
     }
 
     override fun onNewIntent(intent: Intent) {
