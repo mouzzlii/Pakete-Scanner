@@ -23,8 +23,13 @@ Eine moderne, einfache und schnelle Paketshop-App. Die Oberfläche unterstützt 
 - Keine technischen Protokollnamen im normalen Arbeitsablauf.
 - Kurze Beschriftungen, gut lesbare Sendungsnummern, ausreichende Touch-Ziele.
 - Status direkt bei der betroffenen Aktion; keine unnötigen Dialoge.
-- Grün/Waldgrün als Grundton, Gold als gezielter Akzent; bestehendes W-Signatur-Branding und Logo nicht verändern.
-- Barrierearme Kontraste und dynamische Schriftgrößen berücksichtigen.
+- **Verbindlicher TRAKUNA-Farbkodex:** ausschließlich Waldgrün `#0B3D24` und Gold `#D6A53A`. Keine zusätzlichen Farben für Schrift, Hintergründe, Flächen, Symbole, Rahmen, Status, Warnungen oder Bedienelemente.
+- Helligkeitsabstufungen sind ausschließlich über Transparenz derselben beiden Markenfarben zulässig; keine neuen Farbtöne oder neutralen Ersatzfarben.
+- Waldgrün bildet die Grundfläche; Gold trägt Schrift, Symbole und gezielte Hervorhebungen. Auf Goldflächen wird Waldgrün verwendet.
+- Originales W-Signatur-Logo unverändert und proportional verwenden; Logo-Assets nicht umfärben oder nachzeichnen.
+- Anbieteretiketten und importierte Dokumente bleiben in ihren Originalfarben, damit Barcodes und Versandinformationen nicht verfälscht werden. Diese Dokumente sind Inhalte, keine TRAKUNA-Oberflächenelemente.
+- Auf Geräten mit Mausbedienung muss die Interaktion dieselbe Markenoptik verwenden. Ein systemweiter Desktop-Mauszeiger ist nur in einer dafür unterstützten Desktop-Ausgabe anzupassen; Android kann ihn nicht plattformübergreifend für Windows ersetzen.
+- Lesbarkeit und Kontrast ausschließlich durch die Kombination Waldgrün/Gold sicherstellen; dynamische Schriftgrößen berücksichtigen.
 
 ## Sicherheits- und Funktionsgrenzen
 - Keine automatische Versandbuchung und keine Behauptung einer API-Übergabe ohne echte Anbieterintegration.
@@ -38,3 +43,11 @@ Eine moderne, einfache und schnelle Paketshop-App. Die Oberfläche unterstützt 
 - Der normale Paketablauf benötigt keine Navigation durch Druckerdiagnose oder technische Einstellungen.
 - Falsche oder mehrdeutige Anbieterzuordnung kann nicht unbemerkt übergeben werden.
 - Jede Änderung wird auf dem Integrationszweig gebaut und getestet; reale Geräte-, Portal- und Druckertests werden separat ausgewiesen.
+
+
+## Verbindlicher Marken-Check vor jeder Freigabe
+- Keine UI-Farbdefinition außerhalb von Waldgrün `#0B3D24` und Gold `#D6A53A`.
+- Keine Standard-Fehlerfarben oder automatisch eingefärbten Komponenten außerhalb des Kodex.
+- Logo unverändert; importierte Partneretiketten bleiben unverändert.
+- Android-Touch- und Mausbedienung sowie eine spätere Desktop-Ausgabe müssen dieselbe Markenführung einhalten.
+- Abweichungen sind ein Freigabefehler und dürfen nicht stillschweigend eingeführt werden.
