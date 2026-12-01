@@ -543,10 +543,10 @@ class MainActivity : ComponentActivity() {
         var warehouseStatus by remember { mutableStateOf("EINGELAGERT") }
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
-        var printerHost by remember { mutableStateOf("") }
-        var printerPort by remember { mutableStateOf("631") }
-        var printerResourcePath by remember { mutableStateOf("/ipp/print") }
-        var printerSecure by remember { mutableStateOf(false) }
+        var printerHost by remember { mutableStateOf(getSharedPreferences("trakuna-printer", MODE_PRIVATE).getString("host", "") ?: "") }
+        var printerPort by remember { mutableStateOf(getSharedPreferences("trakuna-printer", MODE_PRIVATE).getString("port", "631") ?: "631") }
+        var printerResourcePath by remember { mutableStateOf(getSharedPreferences("trakuna-printer", MODE_PRIVATE).getString("path", "/ipp/print") ?: "/ipp/print") }
+        var printerSecure by remember { mutableStateOf(getSharedPreferences("trakuna-printer", MODE_PRIVATE).getBoolean("secure", false)) }
         var printerStatus by remember { mutableStateOf("Noch kein Drucker ausgewählt.") }
         var printerPdfSupported by remember { mutableStateOf(false) }
         var printerMediaKeyword by remember { mutableStateOf<String?>(null) }
@@ -566,6 +566,17 @@ class MainActivity : ComponentActivity() {
         DisposableEffect(printerDiscovery) {
             onDispose { printerDiscovery.close() }
         }
+
+        LaunchedEffect(printerHost, printerPort, printerResourcePath, printerSecure) {
+            getSharedPreferences("trakuna-printer", MODE_PRIVATE).edit()
+                .putString("host", printerHost)
+                .putString("port", printerPort)
+                .putString("path", printerResourcePath)
+                .putBoolean("secure", printerSecure)
+                .apply()
+        }
+
+
 
         fun probeSelectedPrinter() {
             val host = printerHost.trim()
