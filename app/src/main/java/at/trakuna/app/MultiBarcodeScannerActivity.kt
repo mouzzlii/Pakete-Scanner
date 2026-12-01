@@ -41,12 +41,12 @@ import java.util.concurrent.Executors
  * On-device multi-barcode camera. Nothing is transmitted or stored.
  * A candidate is returned only after the user taps its own selection row.
  */
-@TransformExperimental
 class MultiBarcodeScannerActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var overlayView: BarcodeOverlayView
     // ML Kit returns boxes in the rotation-adjusted input-image coordinate space.
     // Keep the transform factory's rotation/crop flags false to avoid double rotation/cropping.
+    @TransformExperimental
     private val imageTransformFactory = ImageProxyTransformFactory()
     private lateinit var status: TextView
     private lateinit var candidateList: LinearLayout
@@ -120,6 +120,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     }
 
     @ExperimentalGetImage
+    @TransformExperimental
     private fun startCamera() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
@@ -171,6 +172,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     }
 
 
+    @TransformExperimental
     private fun bindCameraUseCases(
         provider: ProcessCameraProvider,
         preview: Preview,
