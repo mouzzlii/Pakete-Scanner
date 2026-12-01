@@ -231,6 +231,20 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.resolvePayload("06425410147007"))
     }
 
+    @Test fun ocrAcceptsOnlyUnambiguousCarrierContextAndRejectsProductNoise() {
+        assertEquals(
+            CarrierPayloadMatch("Hermes", "1041606105947440140304"),
+            CarrierCodeMatcher.resolvePayload(
+                "HERMES SHOP2SHOP 1041606105947440140304",
+                "OCR-Text"
+            )
+        )
+        // A bare 14-digit OCR line overlaps multiple carriers and must not be assigned.
+        assertNull(CarrierCodeMatcher.resolvePayload("06425410147007", "OCR-Text"))
+        assertNull(CarrierCodeMatcher.resolvePayload("12345678901234", "OCR-Text"))
+        assertNull(CarrierCodeMatcher.resolvePayload("PRODUCT 4006381333931", "OCR-Text"))
+    }
+
     @Test fun recognizesObservedHermesShop2ShopLabelNumber() {
         val code = "1041606103891350140300"
         assertEquals(setOf("Hermes"), CarrierCodeMatcher.candidates(code))
