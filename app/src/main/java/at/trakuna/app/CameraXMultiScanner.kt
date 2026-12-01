@@ -87,7 +87,6 @@ internal class LiveBarcodeDeduplicator(
 internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val detectedCount = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val cameraStatus = remember { androidx.compose.runtime.mutableStateOf("Kamera wird gestartet …") }
     val permissionGranted = remember {
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -183,7 +182,6 @@ internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
                                         mainHandler.post {
                                             if (!disposed.get()) {
                                                 cameraStatus.value = "Erkannt: ${match.carrier} · halte das Label kurz ruhig …"
-                                                detectedCount.value = 1
                                             }
                                         }
                                         if (stableFrames >= 2 && (key != emittedKey || now - emittedAt > 5000L)) {
@@ -200,7 +198,6 @@ internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
                                         stableFrames = 0
                                         mainHandler.post {
                                             if (!disposed.get()) {
-                                                detectedCount.value = candidates.size
                                                 cameraStatus.value = "Mehrere Sendungen erkannt · bitte nur ein Paketlabel ins Kamerabild halten."
                                             }
                                         }
@@ -210,7 +207,6 @@ internal fun CameraXMultiScanner(onDetected: (String, String) -> Unit) {
                                         stableFrames = 0
                                         mainHandler.post {
                                             if (!disposed.get()) {
-                                                detectedCount.value = 0
                                                 cameraStatus.value = "Suche Sendungsbarcode … Anbieter wird automatisch geprüft."
                                             }
                                         }
