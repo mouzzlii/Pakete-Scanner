@@ -121,7 +121,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                             val candidates = barcodes.mapNotNull { barcode ->
                                 val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                                 val bounds = barcode.boundingBox
-                                Candidate(raw, sourceFor(barcode.format), barcode.format, bounds?.left ?: -1, bounds?.top ?: -1)
+                                Candidate(raw, sourceFor(barcode.format), bounds?.left ?: -1, bounds?.top ?: -1)
                             }.distinctBy { "${it.source}|${it.raw}" }
                             if (candidates.isNotEmpty()) runOnUiThread { showCandidates(candidates) }
                         }
@@ -165,14 +165,13 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     override fun onDestroy() {
         cameraProvider?.unbindAll()
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
-        if (::barcodeScanner.isInitialized) barcodeScanner.close()
+        barcodeScanner.close()
         super.onDestroy()
     }
 
     private data class Candidate(
         val raw: String,
         val source: String,
-        val format: Int,
         val left: Int,
         val top: Int
     )
