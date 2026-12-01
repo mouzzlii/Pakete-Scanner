@@ -188,6 +188,9 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                     val mediaImage = proxy.image
                     if (mediaImage == null) {
                         proxy.close()
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) showCandidates(emptyList())
+                        }
                     } else {
                         try {
                             val sourceTransform = imageTransformFactory.getOutputTransform(proxy)
@@ -224,6 +227,9 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                                 .addOnFailureListener {
                                     runOnUiThread {
                                         if (!isFinishing && !isDestroyed) {
+                                            // Failed frames must also age out old results; otherwise
+                                            // a persistent ML Kit error could leave a stale parcel selected.
+                                            showCandidates(emptyList())
                                             status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam."
                                         }
                                     }
@@ -233,6 +239,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                             proxy.close()
                             runOnUiThread {
                                 if (!isFinishing && !isDestroyed) {
+                                    showCandidates(emptyList())
                                     status.text = "Kamerabild nicht lesbar. Bitte erneut ausrichten."
                                 }
                             }
