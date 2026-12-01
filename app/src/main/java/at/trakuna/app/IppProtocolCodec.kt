@@ -81,6 +81,7 @@ internal object IppProtocolCodec {
         printerUri: String,
         documentFormat: String,
         jobName: String,
+        mediaKeyword: String,
         requestId: Int = 1
     ): ByteArray {
         require(requestId > 0) { "IPP request id must be positive." }
@@ -89,6 +90,10 @@ internal object IppProtocolCodec {
         require(uri.host != null && uri.userInfo == null && uri.fragment == null)
         require(uri.rawPath.orEmpty().isNotEmpty() && !uri.rawPath.contains(".."))
         require(documentFormat == "application/pdf") { "Only verified PDF Print-Job requests are supported." }
+        require(mediaKeyword.matches(Regex("[A-Za-z0-9._-]{1,128}"))) { "IPP media keyword is invalid." }
+        require(StandardLabelFormat.findSupportedMedia(listOf(mediaKeyword)) != null) {
+            "Only explicitly supported 100 × 150 mm / 4 × 6 in media are allowed."
+        }
         val safeJobName = jobName.filter { it.isLetterOrDigit() || it in " ._-" }.take(80).ifBlank { "TRAKUNA Versandetikett" }
 
         val out = ByteArrayOutputStream()
@@ -101,6 +106,7 @@ internal object IppProtocolCodec {
         writeAttribute(out, 0x45, "printer-uri", printerUri)
         writeAttribute(out, 0x42, "requesting-user-name", "TRAKUNA")
         writeAttribute(out, 0x49, "document-format", documentFormat)
+        writeAttribute(out, 0x44, "media", mediaKeyword)
         writeAttribute(out, 0x42, "job-name", safeJobName)
         out.write(0x03) // end-of-attributes-tag; PDF bytes follow in the HTTP body.
         return out.toByteArray()
