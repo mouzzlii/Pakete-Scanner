@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -38,6 +39,9 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -63,20 +67,21 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
             .setBarcodeFormats(
                 Barcode.FORMAT_CODE_128,
                 Barcode.FORMAT_CODE_39,
-                Barcode.FORMAT_CODE_93,
-                Barcode.FORMAT_CODABAR,
                 Barcode.FORMAT_ITF,
                 Barcode.FORMAT_EAN_13,
                 Barcode.FORMAT_EAN_8,
-                Barcode.FORMAT_QR_CODE,
-                Barcode.FORMAT_DATA_MATRIX,
-                Barcode.FORMAT_PDF417,
-                Barcode.FORMAT_AZTEC
+                Barcode.FORMAT_UPC_A,
+                Barcode.FORMAT_UPC_E,
+                Barcode.FORMAT_QR_CODE
             )
             .build()
         BarcodeScanning.getClient(options)
     }
     private val barcodeScanner by barcodeScannerDelegate
+    private val textRecognizerDelegate = lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val textRecognizer by textRecognizerDelegate
+    private val ocrInFlight = AtomicBoolean(false)
+    @Volatile private var lastOcrAt = 0L
     @ExperimentalGetImage
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (isFinishing || isDestroyed) return@registerForActivityResult
@@ -198,24 +203,57 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                                 .addOnSuccessListener { barcodes ->
                                     val candidates = barcodes.mapNotNull { barcode ->
                                         val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                                        val source = sourceFor(barcode.format) ?: return@mapNotNull null
+                                        // Do not display arbitrary label text encoded in a barcode.
+                                        // A 1D/QR candidate must yield a supported shipment identifier.
+                                        val match = CarrierCodeMatcher.resolvePayload(raw, source)
+                                            ?: return@mapNotNull null
                                         val bounds = barcode.boundingBox
                                         val previewBounds = bounds?.let { RectF(it) }?.also { rect ->
                                             previewView.outputTransform?.let { target ->
                                                 CoordinateTransform(sourceTransform, target).mapRect(rect)
                                             } ?: rect.setEmpty()
                                         }
-                                        val source = sourceFor(barcode.format)
-                                        val providerHint = CarrierCodeMatcher.resolvePayload(raw, source)?.carrier
-                                            ?: CarrierCodeMatcher.suggest(raw)
-                                        Candidate(raw, source, providerHint, previewBounds)
+                                        Candidate(raw, source, match.carrier, previewBounds)
                                     }.distinctBy { "${it.source}|${it.raw}" }
                                         .sortedWith(
                                             compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
                                                 .thenBy { it.previewBounds?.left ?: Float.MAX_VALUE }
                                                 .thenBy { it.raw }
                                         )
-                                    runOnUiThread {
-                                        if (!isFinishing && !isDestroyed) showCandidates(candidates)
+                                    if (candidates.isNotEmpty()) {
+                                        runOnUiThread {
+                                            if (!isFinishing && !isDestroyed) showCandidates(candidates)
+                                        }
+                                        proxy.close()
+                                    } else if (ocrInFlight.compareAndSet(false, true) &&
+                                        SystemClock.elapsedRealtime() - lastOcrAt >= 900L) {
+                                        lastOcrAt = SystemClock.elapsedRealtime()
+                                        textRecognizer.process(input)
+                                            .addOnSuccessListener { visionText ->
+                                                val ocrCandidates = TrackingNumberOcrExtractor.extract(visionText.text)
+                                                    .map { number ->
+                                                        Candidate(number, "OCR-Text", CarrierCodeMatcher.suggest(number), null)
+                                                    }
+                                                if (ocrCandidates.isNotEmpty()) {
+                                                    runOnUiThread {
+                                                        if (!isFinishing && !isDestroyed) showCandidates(ocrCandidates)
+                                                    }
+                                                }
+                                            }
+                                            .addOnFailureListener {
+                                                runOnUiThread {
+                                                    if (!isFinishing && !isDestroyed) {
+                                                        status.text = "Keine passende Sendungsnummer erkannt. Etikett scharf halten oder manuell eingeben."
+                                                    }
+                                                }
+                                            }
+                                            .addOnCompleteListener {
+                                                ocrInFlight.set(false)
+                                                proxy.close()
+                                            }
+                                    } else {
+                                        proxy.close()
                                     }
                                 }
                                 .addOnFailureListener {
@@ -224,8 +262,8 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                                             status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam."
                                         }
                                     }
+                                    proxy.close()
                                 }
-                                .addOnCompleteListener { proxy.close() }
                         } catch (_: Exception) {
                             proxy.close()
                             runOnUiThread {
@@ -304,11 +342,16 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
     }
 
     private fun showCandidates(candidates: List<Candidate>) {
-        // ML Kit may omit a code in one frame and detect it again in the next.
-        // Keep every code found during this scan session and refresh its latest
-        // bounds; otherwise the list flickers and user checkbox choices get reset.
+        if (candidates.isEmpty()) return
+        // Strict priority: confirmed linear barcode > confirmed QR payload > OCR fallback.
+        // A newly discovered higher-priority source replaces lower-priority results;
+        // lower-priority noise can never be added beside a better shipment identifier.
+        val incomingPriority = candidates.minOf { priorityFor(it.source) }
+        val currentPriority = currentCandidates.minOfOrNull { priorityFor(it.source) } ?: Int.MAX_VALUE
+        if (incomingPriority > currentPriority) return
+        val replaceLowerPriority = incomingPriority < currentPriority
         val mergedByKey = linkedMapOf<String, Candidate>()
-        currentCandidates.forEach { mergedByKey[candidateKey(it)] = it }
+        if (!replaceLowerPriority) currentCandidates.forEach { mergedByKey[candidateKey(it)] = it }
         candidates.forEach { mergedByKey[candidateKey(it)] = it }
         val merged = mergedByKey.values.sortedWith(
             compareBy<Candidate> { it.previewBounds?.top ?: Float.MAX_VALUE }
@@ -320,18 +363,20 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         })
         val signature = merged.joinToString("||") { "${it.source}|${it.raw}" }
         if (signature == lastSignature) return
-        val previousKeys = currentCandidates.map(::candidateKey).toSet()
+        val previousKeys = if (replaceLowerPriority) emptySet() else currentCandidates.map(::candidateKey).toSet()
+        if (replaceLowerPriority) selectedCandidateKeys.clear()
         currentCandidates = merged
         // Only newly discovered codes start selected. Existing manual choices
         // remain intact even when ML Kit's per-frame detections fluctuate.
         merged.filter { candidateKey(it) !in previousKeys }
             .forEach { selectedCandidateKeys.add(candidateKey(it)) }
         lastSignature = signature
-        status.text = if (merged.isEmpty()) {
-            "Kein Code erkannt. Etikett vollständig, scharf und gut beleuchtet halten; bei Strichcodes näher herangehen."
-        } else {
-            "${merged.size} Code(s) in dieser Scan-Sitzung erkannt. Alle neuen Codes sind vorausgewählt; entferne bei Bedarf Häkchen."
+        val tierLabel = when (priorityFor(merged.first().source)) {
+            0 -> "Strichcode"
+            1 -> "QR-Code"
+            else -> "gedruckte Sendungsnummer"
         }
+        status.text = "$tierLabel priorisiert · ${merged.size} passende Kennung(en). Andere Erkennungsarten werden nur bei Bedarf verwendet."
         candidateList.removeAllViews()
         merged.forEachIndexed { index, candidate ->
             val format = candidate.source.removePrefix("Barcode:")
@@ -351,6 +396,13 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
             ))
         }
         updateAcceptButton()
+    }
+
+    private fun priorityFor(source: String): Int = when {
+        source.startsWith("Barcode:") -> 0
+        source == "QR-Code" -> 1
+        source == "OCR-Text" -> 2
+        else -> 99
     }
 
     private fun candidateKey(candidate: Candidate): String = "${candidate.source}|${candidate.raw}"
@@ -375,6 +427,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         cameraProvider?.unbindAll()
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
         if (barcodeScannerDelegate.isInitialized()) barcodeScanner.close()
+        if (textRecognizerDelegate.isInitialized()) textRecognizer.close()
         super.onDestroy()
     }
 
@@ -385,21 +438,16 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         val previewBounds: RectF?
     )
 
-    private fun sourceFor(format: Int): String = when (format) {
+    private fun sourceFor(format: Int): String? = when (format) {
         Barcode.FORMAT_QR_CODE -> "QR-Code"
-        Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-        Barcode.FORMAT_PDF417 -> "PDF417"
-        Barcode.FORMAT_AZTEC -> "Aztec"
         Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
         Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-        Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-        Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+        Barcode.FORMAT_ITF -> "Barcode:ITF"
         Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
         Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-        Barcode.FORMAT_ITF -> "Barcode:ITF"
         Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
         Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-        else -> "Barcode:OTHER"
+        else -> null // Ignore DataMatrix, PDF417, Aztec and non-priority symbologies.
     }
 
     companion object {
