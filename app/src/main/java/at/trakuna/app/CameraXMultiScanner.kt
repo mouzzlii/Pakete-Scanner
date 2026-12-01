@@ -40,6 +40,43 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class LiveBarcode(val rawValue: String, val source: String)
 
+/** Filters repeated frame results without conflating equal values from different barcode formats. */
+internal class LiveBarcodeDeduplicator(
+    private val duplicateWindowMillis: Long = 1800L,
+    private val maxEntries: Int = 200
+) {
+    private val lastSeen = LinkedHashMap<String, Long>()
+
+    @Synchronized
+    fun filter(candidates: List<LiveBarcode>, nowMillis: Long): List<LiveBarcode> {
+        val fresh = candidates.filter { item ->
+            val key = "${item.source}|${item.rawValue}"
+            val previous = lastSeen[key]
+            if (previous != null && nowMillis - previous < duplicateWindowMillis) {
+                false
+            } else {
+                lastSeen[key] = nowMillis
+                true
+            }
+        }
+        if (lastSeen.size > maxEntries) {
+            val cutoff = nowMillis - 10_000L
+            val iterator = lastSeen.entries.iterator()
+            while (iterator.hasNext()) {
+                if (iterator.next().value < cutoff) iterator.remove()
+            }
+            while (lastSeen.size > maxEntries) {
+                val oldest = lastSeen.entries.iterator()
+                if (oldest.hasNext()) {
+                    oldest.next()
+                    oldest.remove()
+                }
+            }
+        }
+        return fresh
+    }
+}
+
 @Composable
 internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
     val context = LocalContext.current
@@ -95,7 +132,7 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
         var cameraProvider: ProcessCameraProvider? = null
         val disposed = AtomicBoolean(false)
         val mainHandler = Handler(Looper.getMainLooper())
-        val lastEmitted = mutableMapOf<String, Long>()
+        val deduplicator = LiveBarcodeDeduplicator()
         cameraProviderFuture.addListener({
             runCatching {
                 cameraProvider = cameraProviderFuture.get()
@@ -116,22 +153,12 @@ internal fun CameraXMultiScanner(onSelect: (String, String) -> Unit) {
                         scanner.process(input)
                             .addOnSuccessListener { barcodes ->
                                 val now = System.currentTimeMillis()
-                                val fresh = barcodes.mapNotNull { barcode ->
+                                val candidates = barcodes.mapNotNull { barcode ->
                                     val value = barcode.rawValue?.trim().orEmpty()
                                     if (value.isBlank()) return@mapNotNull null
-                                    val source = barcode.format.toSourceLabel()
-                                    val key = "$source|$value"
-                                    val previous = lastEmitted[key]
-                                    if (previous != null && now - previous < 1800L) null
-                                    else {
-                                        lastEmitted[key] = now
-                                        LiveBarcode(value, source)
-                                    }
+                                    LiveBarcode(value, barcode.format.toSourceLabel())
                                 }
-                                if (lastEmitted.size > 200) {
-                                    val cutoff = now - 10_000L
-                                    lastEmitted.entries.removeAll { it.value < cutoff }
-                                }
+                                val fresh = deduplicator.filter(candidates, now)
                                 if (fresh.isNotEmpty()) mainHandler.post {
                                     if (disposed.get()) return@post
                                     fresh.forEach { item ->
