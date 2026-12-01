@@ -44,15 +44,17 @@ import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 
-private val Forest = Color(0xFF103B2E)
-private val Gold = Color(0xFFD7B56D)
-private val ElectricBlue = Color(0xFF4A9BCB)
-private val Copper = Color(0xFFB87955)
-private val SteelGray = Color(0xFF82919A)
-private val Night = Color(0xFF0D141A)
-private val Panel = Color(0xFF202C34)
-private val TextMain = Color(0xFFE8EDF0)
-private val TextMuted = Color(0xFFA8B4BA)
+// TRAKUNA brand system: only the approved forest green and gold are used.
+private val Forest = Color(0xFF0B3D24)
+private val Gold = Color(0xFFD6A53A)
+// Semantic aliases deliberately resolve to the two brand colors only.
+private val ElectricBlue = Gold
+private val Copper = Gold
+private val SteelGray = Gold
+private val Night = Forest
+private val Panel = Forest
+private val TextMain = Gold
+private val TextMuted = Gold.copy(alpha = 0.78f)
 private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
@@ -579,15 +581,18 @@ class MainActivity : ComponentActivity() {
         }
 
         MaterialTheme(colorScheme = darkColorScheme(
-            primary = Gold, onPrimary = Night, secondary = Forest, onSecondary = TextMain,
-            tertiary = ElectricBlue, background = Night, onBackground = TextMain,
-            surface = Panel, onSurface = TextMain, surfaceVariant = Forest.copy(alpha = 0.72f),
-            onSurfaceVariant = Copper, outline = SteelGray
+            primary = Gold, onPrimary = Forest, secondary = Forest, onSecondary = Gold,
+            tertiary = Gold, background = Forest, onBackground = Gold,
+            surface = Forest, onSurface = Gold, surfaceVariant = Forest.copy(alpha = 0.88f),
+            onSurfaceVariant = Gold, outline = Gold, outlineVariant = Gold.copy(alpha = 0.72f),
+            error = Gold, onError = Forest, errorContainer = Forest, onErrorContainer = Gold,
+            inversePrimary = Gold, inverseSurface = Gold, inverseOnSurface = Forest,
+            surfaceTint = Gold
         )) {
             Surface(Modifier.fillMaxSize(), color = Night) {
                 Column(
                     Modifier.fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF111A21), Color(0xFF25323A), Color(0xFF0B1116))))
+                        .background(Brush.verticalGradient(listOf(Forest, Forest.copy(alpha = 0.92f), Forest)))
                         .verticalScroll(rememberScrollState())
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -595,7 +600,7 @@ class MainActivity : ComponentActivity() {
                     Column(
                         Modifier.fillMaxWidth()
                             .background(
-                                Brush.linearGradient(listOf(Color(0xFF103B2E), Color(0xFF35434A), Color(0xFF18252C))),
+                                Brush.linearGradient(listOf(Forest, Forest.copy(alpha = 0.88f), Forest)),
                                 RoundedCornerShape(18.dp)
                             )
                             .padding(16.dp),
