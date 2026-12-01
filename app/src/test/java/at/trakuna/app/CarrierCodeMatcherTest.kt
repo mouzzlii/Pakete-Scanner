@@ -23,6 +23,14 @@ class CarrierCodeMatcherTest {
         assertFalse(sanitized.joinToString("\n").contains("8721335813708"))
     }
 
+    @Test fun recognizesConfirmedFourteenDigitGlsShipmentNumberAsCode128() {
+        assertEquals(
+            CarrierPayloadMatch("GLS", "38217720161559"),
+            CarrierCodeMatcher.resolvePayload("38217720161559", "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("38217720161559", ""))
+    }
+
     @Test fun recognizesGlsAlphanumericTrackIdsOnlyWithScannerSymbology() {
         assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
         assertEquals(
