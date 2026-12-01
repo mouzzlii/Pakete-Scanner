@@ -53,6 +53,30 @@ class CarrierCodeMatcherTest {
         ))
     }
 
+    @Test fun recognizesGlsPrimary1dOnCommonLinearBarcodeSymbologies() {
+        listOf("Barcode:CODE_128", "Barcode:CODE_39", "Barcode:ITF").forEach { source ->
+            assertEquals(
+                CarrierPayloadMatch("GLS", "38217720195"),
+                CarrierCodeMatcher.resolvePayload("38217720195", source)
+            )
+        }
+    }
+
+    @Test fun acceptsGlsPrimary2dWithGroupSeparatorFieldBoundaries() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "AAT\\u001D520AT\\u001D3201234567890040rrd554\\u001DZ7M8FBSZAAe\\u001D0\\u001D04018970\\u001D02320001001"
+        )
+        assertEquals(CarrierPayloadMatch("GLS", "Z7M8FBSZ"), result)
+    }
+
+    @Test fun stripsAIMPrefixBeforeParsingDpdCode128() {
+        val result = CarrierCodeMatcher.resolvePayload(
+            "]C0%007110601632532948375179276",
+            "Barcode:CODE_128"
+        )
+        assertEquals(CarrierPayloadMatch("DPD", "01632532948375"), result)
+    }
+
     @Test fun extractsGlsParcelNumberFromShipItPrimary1dCode128() {
         assertNull(CarrierCodeMatcher.suggest("38217720195"))
         assertEquals(
