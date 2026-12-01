@@ -1,0 +1,202 @@
+package at.trakuna.app
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/**
+ * On-device multi-barcode camera. Nothing is transmitted or stored.
+ * A candidate is returned only after the user taps its own selection row.
+ */
+class MultiBarcodeScannerActivity : ComponentActivity() {
+    private lateinit var previewView: PreviewView
+    private lateinit var status: TextView
+    private lateinit var candidateList: LinearLayout
+    private lateinit var cameraExecutor: ExecutorService
+    private val barcodeScanner by lazy { BarcodeScanning.getClient() }
+    private var cameraProvider: ProcessCameraProvider? = null
+    private var lastSignature = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        cameraExecutor = Executors.newSingleThreadExecutor()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(13, 20, 26))
+            setPadding(16, 16, 16, 16)
+        }
+        val heading = TextView(this).apply {
+            text = "TRAKUNA · GANZES ETIKETT SCANNEN"
+            setTextColor(Color.rgb(214, 165, 58))
+            textSize = 18f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, 12)
+        }
+        previewView = PreviewView(this).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+        status = TextView(this).apply {
+            text = "Richte die Kamera auf das vollständige Etikett."
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(0, 12, 0, 8)
+        }
+        candidateList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { addView(candidateList) }
+        val cancel = Button(this).apply {
+            text = "ABBRECHEN"
+            setOnClickListener { setResult(Activity.RESULT_CANCELED); finish() }
+        }
+        root.addView(heading)
+        root.addView(previewView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(status)
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.8f
+        ))
+        root.addView(cancel)
+        setContentView(root)
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED) {
+            startCamera()
+        } else {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_CAMERA && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            startCamera()
+        } else if (requestCode == REQUEST_CAMERA) {
+            status.text = "Kamerazugriff verweigert. Du kannst die Nummer manuell eingeben."
+        }
+    }
+
+    private fun startCamera() {
+        val providerFuture = ProcessCameraProvider.getInstance(this)
+        providerFuture.addListener({
+            val provider = providerFuture.get()
+            cameraProvider = provider
+            val preview = Preview.Builder().build().also {
+                it.setSurfaceProvider(previewView.surfaceProvider)
+            }
+            val analysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+            analysis.setAnalyzer(cameraExecutor) { proxy ->
+                val mediaImage = proxy.image
+                if (mediaImage == null) {
+                    proxy.close()
+                } else {
+                    val input = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
+                    barcodeScanner.process(input)
+                        .addOnSuccessListener { barcodes ->
+                            val candidates = barcodes.mapNotNull { barcode ->
+                                val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                                val bounds = barcode.boundingBox
+                                Candidate(raw, sourceFor(barcode.format), barcode.format, bounds?.left ?: -1, bounds?.top ?: -1)
+                            }.distinctBy { "${it.source}|${it.raw}" }
+                            if (candidates.isNotEmpty()) runOnUiThread { showCandidates(candidates) }
+                        }
+                        .addOnFailureListener {
+                            runOnUiThread { status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam." }
+                        }
+                        .addOnCompleteListener { proxy.close() }
+                }
+            }
+            provider.unbindAll()
+            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun showCandidates(candidates: List<Candidate>) {
+        val signature = candidates.joinToString("||") { "${it.source}|${it.raw}|${it.left}|${it.top}" }
+        if (signature == lastSignature) return
+        lastSignature = signature
+        status.text = "${candidates.size} Code(s) erkannt. Wähle den gewünschten Code ausdrücklich aus:"
+        candidateList.removeAllViews()
+        candidates.forEachIndexed { index, candidate ->
+            val format = candidate.source.removePrefix("Barcode:")
+            val position = if (candidate.left >= 0) " · Bildposition x=${candidate.left}, y=${candidate.top}" else ""
+            val button = Button(this).apply {
+                text = "${index + 1}. $format$position\n${candidate.raw.take(64)}"
+                isAllCaps = false
+                setOnClickListener {
+                    setResult(Activity.RESULT_OK, Intent().apply {
+                        putExtra(EXTRA_RAW, candidate.raw)
+                        putExtra(EXTRA_SOURCE, candidate.source)
+                    })
+                    finish()
+                }
+            }
+            candidateList.addView(button, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+    }
+
+    override fun onDestroy() {
+        cameraProvider?.unbindAll()
+        if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
+        if (::barcodeScanner.isInitialized) barcodeScanner.close()
+        super.onDestroy()
+    }
+
+    private data class Candidate(
+        val raw: String,
+        val source: String,
+        val format: Int,
+        val left: Int,
+        val top: Int
+    )
+
+    private fun sourceFor(format: Int): String = when (format) {
+        Barcode.FORMAT_QR_CODE -> "QR-Code"
+        Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+        Barcode.FORMAT_PDF417 -> "PDF417"
+        Barcode.FORMAT_AZTEC -> "Aztec"
+        Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
+        Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+        Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+        Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+        Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+        Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+        Barcode.FORMAT_ITF -> "Barcode:ITF"
+        Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+        Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
+        else -> "Barcode:OTHER"
+    }
+
+    companion object {
+        const val EXTRA_RAW = "trakuna.multi_scan.raw"
+        const val EXTRA_SOURCE = "trakuna.multi_scan.source"
+        private const val REQUEST_CAMERA = 731
+    }
+}
