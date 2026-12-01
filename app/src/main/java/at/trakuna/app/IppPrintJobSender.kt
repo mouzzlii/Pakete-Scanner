@@ -106,8 +106,8 @@ internal object IppPrintJobSender {
             }
             val response = IppProtocolCodec.parseResponse(http.body)
             require(response.requestId == requestId) { "IPP-Antwort gehört nicht zu diesem Druckauftrag." }
-            require(response.statusCode < 0x0400) {
-                "Drucker hat den Auftrag abgelehnt (IPP-Status 0x%04X).".format(response.statusCode)
+            require(response.statusCode == 0x0000) {
+                "Drucker hat Attribute ignoriert, angepasst oder den Auftrag abgelehnt (IPP-Status 0x%04X).".format(response.statusCode)
             }
             val jobId = response.firstInteger("job-id")
             require(jobId != null && jobId > 0) {
