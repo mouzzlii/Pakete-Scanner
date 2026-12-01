@@ -117,7 +117,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
             ))
         }
         status = TextView(this).apply {
-            text = "Richte die Kamera auf das vollständige Etikett."
+            text = "Halte das vollständige Etikett ruhig und scharf im Bild. Bei schmalen Strichcodes näher herangehen."
             setTextColor(Color.WHITE)
             textSize = 14f
             setPadding(0, 12, 0, 8)
@@ -314,7 +314,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         selectedCandidateKeys.clear()
         selectedCandidateKeys.addAll(candidates.map(::candidateKey))
         status.text = if (candidates.isEmpty()) {
-            "Kein Code erkannt. Richte das vollständige Etikett erneut aus."
+            "Kein Code erkannt. Etikett vollständig, scharf und gut beleuchtet halten; bei Strichcodes näher herangehen."
         } else {
             "${candidates.size} Code(s) erkannt. Alle sind vorausgewählt; entferne bei Bedarf Häkchen."
         }
