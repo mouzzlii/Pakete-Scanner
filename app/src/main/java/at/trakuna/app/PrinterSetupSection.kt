@@ -121,7 +121,7 @@ internal fun PrinterSetupSection(
             Spacer(Modifier.height(2.dp))
             Text("BLUETOOTH", color = Color(0xFFD7B56D), fontWeight = FontWeight.SemiBold)
             Text(
-                "Bluetooth-SPP kann in TRAKUNA geprüft werden. Der eigentliche Druck hängt von der Druckersprache (z. B. ZPL oder CPCL) ab; ohne bestätigtes Modell wird kein inkompatibler Druckauftrag gesendet.",
+                "Bluetooth-Kopplung wird über Android gestartet. SPP-Verbindung und Etikettendruck sind noch nicht integriert; dafür muss zuerst das Druckermodell und seine Druckersprache bestätigt werden.",
                 color = Color(0xFFE8EDF0),
                 fontSize = 11.sp
             )
