@@ -570,7 +570,7 @@ class MainActivity : ComponentActivity() {
             val host = printerHost.trim()
             val port = printerPort.toIntOrNull()
             val path = printerResourcePath.trim()
-            if (host.isBlank() || port !in 1..65535 || !path.startsWith("/") ||
+            if (host.isBlank() || port == null || port !in 1..65535 || !path.startsWith("/") ||
                 path.length > 200 || path.contains("..") || path.contains('\\') ||
                 path.contains('?') || path.contains('#') || path.any { it.isISOControl() }) {
                 printerStatus = "Bitte IP-Adresse, gültigen IPP-Port und sicheren Ressourcenpfad prüfen."
