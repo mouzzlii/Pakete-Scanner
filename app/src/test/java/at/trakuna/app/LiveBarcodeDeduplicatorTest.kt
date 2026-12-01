@@ -1,44 +1,41 @@
 package at.trakuna.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LiveBarcodeDeduplicatorTest {
-    @Test
-    fun suppressesRepeatedFramesWithinDebounceWindow() {
-        val deduplicator = LiveBarcodeDeduplicator()
-        val code = LiveBarcode("38217720161559", "Barcode:CODE_128")
+    private val gate = LiveCarrierScanGate()
 
-        assertEquals(listOf(code), deduplicator.filter(listOf(code), 1_000L))
-        assertEquals(emptyList<LiveBarcode>(), deduplicator.filter(listOf(code), 2_000L))
+    @Test fun requiresStableRecognitionAcrossTwoFrames() {
+        val match = CarrierPayloadMatch("Hermes", "1041606105947440140304")
+        assertNull(gate.observe(listOf(match), 1000))
+        assertEquals(match, gate.observe(listOf(match), 1100))
     }
 
-    @Test
-    fun acceptsSameValueWhenBarcodeSymbologyDiffers() {
-        val deduplicator = LiveBarcodeDeduplicator()
-        val code128 = LiveBarcode("123456789", "Barcode:CODE_128")
-        val qr = LiveBarcode("123456789", "QR-Code")
-
-        assertEquals(listOf(code128, qr), deduplicator.filter(listOf(code128, qr), 1_000L))
+    @Test fun multipleRecognizedShipmentsNeverTriggerAutomaticSelection() {
+        val first = CarrierPayloadMatch("Hermes", "1041606105947440140304")
+        val second = CarrierPayloadMatch("GLS", "Z4EIOR5P")
+        assertNull(gate.observe(listOf(first), 1000))
+        assertNull(gate.observe(listOf(first, second), 1100))
+        assertNull(gate.observe(listOf(first), 1200))
+        assertEquals(first, gate.observe(listOf(first), 1300))
     }
 
-    @Test
-    fun acceptsCodeAgainAfterDebounceWindow() {
-        val deduplicator = LiveBarcodeDeduplicator()
-        val code = LiveBarcode("Z4EIOR5P", "Barcode:CODE_128")
-
-        assertEquals(listOf(code), deduplicator.filter(listOf(code), 1_000L))
-        assertEquals(listOf(code), deduplicator.filter(listOf(code), 2_801L))
+    @Test fun throttlesRepeatedFramesForSameShipment() {
+        val match = CarrierPayloadMatch("GLS", "Z4EIOR5P")
+        assertNull(gate.observe(listOf(match), 1000))
+        assertEquals(match, gate.observe(listOf(match), 1100))
+        assertNull(gate.observe(listOf(match), 1200))
+        assertNull(gate.observe(listOf(match), 6100))
+        assertEquals(match, gate.observe(listOf(match), 6201))
     }
 
-    @Test
-    fun keepsDistinctBarcodesFromOneCameraFrame() {
-        val deduplicator = LiveBarcodeDeduplicator()
-        val codes = listOf(
-            LiveBarcode("38217720161559", "Barcode:CODE_128"),
-            LiveBarcode("Z4EIOR5P", "Barcode:CODE_128")
-        )
-
-        assertEquals(codes, deduplicator.filter(codes, 1_000L))
+    @Test fun resetsWhenNoVerifiedCarrierIdentifierIsFound() {
+        val match = CarrierPayloadMatch("DPD", "01632532948375")
+        assertNull(gate.observe(listOf(match), 1000))
+        assertNull(gate.observe(emptyList(), 1050))
+        assertNull(gate.observe(listOf(match), 1100))
+        assertEquals(match, gate.observe(listOf(match), 1150))
     }
 }
