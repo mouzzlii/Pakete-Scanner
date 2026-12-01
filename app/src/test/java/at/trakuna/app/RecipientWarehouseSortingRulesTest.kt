@@ -2,6 +2,7 @@ package at.trakuna.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,7 +39,7 @@ class RecipientWarehouseSortingRulesTest {
         )
 
         assertEquals(2, result.size)
-        assertEquals(setOf("identity-a", "identity-b"), result.map { it.identityKey }.toSet())
+        assertEquals(setOf("identity-a", "identity-b"), result.mapNotNull { it.identityKey }.toSet())
     }
 
     @Test
@@ -52,6 +53,7 @@ class RecipientWarehouseSortingRulesTest {
 
         assertEquals(2, result.size)
         assertTrue(result.all { !it.identityConfirmed })
+        assertTrue(result.all { it.identityKey == null })
         assertEquals(setOf("a", "b"), result.flatMap { it.parcels }.map { it.parcelId }.toSet())
     }
 
@@ -65,7 +67,7 @@ class RecipientWarehouseSortingRulesTest {
         )
 
         assertEquals(2, result.size)
-        assertEquals(2, result.map { it.identityKey }.distinct().size)
+        assertTrue(result.all { it.identityKey == null })
         assertTrue(result.all { !it.identityConfirmed })
     }
 
@@ -126,15 +128,17 @@ class RecipientWarehouseSortingRulesTest {
     }
 
     @Test
-    fun verifiedIdentityCannotCollideWithSyntheticUnknownIdentityKey() {
+    fun verifiedIdentityCannotCollideWithUnverifiedParcelGroup() {
         val result = RecipientWarehouseSortingRules.groupAndSort(
             listOf(
-                parcel("same-id", "UNMATCHED:1:same-id", "Muster", 1L),
+                parcel("same-id", "UNMATCHED:same-id", "Muster", 1L),
                 parcel("same-id", null, "Muster", 2L)
             )
         )
 
         assertEquals(2, result.size)
         assertEquals(1, result.count { it.identityConfirmed })
+        assertEquals(1, result.count { it.identityKey == null })
+        assertNull(result.single { !it.identityConfirmed }.identityKey)
     }
 }
