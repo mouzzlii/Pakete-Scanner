@@ -23,11 +23,20 @@ class CarrierCodeMatcherTest {
         assertFalse(sanitized.joinToString("\n").contains("8721335813708"))
     }
 
-    @Test fun doesNotAssignAnIsolatedEightCharacterTokenToGls() {
+    @Test fun recognizesGlsAlphanumericTrackIdsOnlyWithScannerSymbology() {
         assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
-        assertNull(CarrierCodeMatcher.suggest("T3ST1234"))
-        assertNull(CarrierCodeMatcher.suggest("ABCDEFGH"))
-        assertNull(CarrierCodeMatcher.suggest("81234567"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z4EIOR5P"),
+            CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "Barcode:CODE_128")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z4EIOR5P"),
+            CarrierCodeMatcher.resolvePayload("https://gls-group.com/AT/de/sendungsverfolgung?match=Z4EIOR5P", "QR-Code")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("81234567", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", ""))
     }
 
     @Test fun doesNotAssignIsolatedGlsParcelNumberLengthsToGls() {
@@ -59,7 +68,10 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("GLS", "38217720195"),
             CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
         )
-        assertNull(CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "Z7M8FBSZ"),
+            CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128")
+        )
     }
 
     @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
@@ -296,9 +308,11 @@ class CarrierCodeMatcherTest {
         assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("UNKNOWN-CODE-123", "Barcode"))
     }
 
-    @Test fun rejectsOpaqueAztecPayloadLikeOtherTwoDimensionalCodes() {
+    @Test fun preservesSourceWhenCheckingResolvedTwoDimensionalPayloads() {
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "QR-Code"))
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "DataMatrix"))
         assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("opaque-token-12345", "Aztec"))
-        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("Z4EIOR5P", "Aztec"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("T3ST1234", "Aztec"))
     }
 
 }
