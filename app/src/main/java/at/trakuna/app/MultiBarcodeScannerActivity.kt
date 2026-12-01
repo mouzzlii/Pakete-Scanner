@@ -95,6 +95,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         }
     }
 
+    @ExperimentalGetImage
     private fun startCamera() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
