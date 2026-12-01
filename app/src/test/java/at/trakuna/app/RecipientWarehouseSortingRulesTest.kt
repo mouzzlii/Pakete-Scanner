@@ -93,4 +93,17 @@ class RecipientWarehouseSortingRulesTest {
         assertEquals("Aigner", result.first().recipientLastName)
         assertFalse(result.last().recipientLastName.isNotBlank())
     }
+
+    @Test
+    fun verifiedIdentityCannotCollideWithSyntheticUnknownIdentityKey() {
+        val result = RecipientWarehouseSortingRules.groupAndSort(
+            listOf(
+                parcel("same-id", "UNMATCHED:same-id", "Muster", 1L),
+                parcel("same-id", null, "Muster", 2L)
+            )
+        )
+
+        assertEquals(2, result.size)
+        assertEquals(1, result.count { it.identityConfirmed })
+    }
 }
