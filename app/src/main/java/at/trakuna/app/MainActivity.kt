@@ -38,8 +38,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -444,6 +442,7 @@ class MainActivity : ComponentActivity() {
         var reviewCode by remember { mutableStateOf("") }
         var reviewCarrier by remember { mutableStateOf("") }
         var reviewSource by remember { mutableStateOf("Scan") }
+        var pendingScans by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
         var printSelectionConfirmVisible by remember { mutableStateOf(false) }
@@ -521,17 +520,28 @@ class MainActivity : ComponentActivity() {
             status = ""
         }
 
-        val multiBarcodeLauncher = rememberLauncherForActivityResult(
+        fun openNextScannedCandidate() {
+            val next = pendingScans.firstOrNull() ?: return
+            pendingScans = pendingScans.drop(1)
+            reviewParcel(next.first, source = next.second)
+        }
+
+        val barcodeScannerLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
             if (result.resultCode == RESULT_OK) {
                 val data = result.data
-                val raw = data?.getStringExtra(MultiBarcodeScannerActivity.EXTRA_RAW).orEmpty()
-                val source = data?.getStringExtra(MultiBarcodeScannerActivity.EXTRA_SOURCE).orEmpty()
-                if (raw.isNotBlank() && source.isNotBlank()) {
-                    reviewParcel(raw, source = source)
+                val raws = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_RAWS).orEmpty()
+                val sources = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_SOURCES).orEmpty()
+                val scans = raws.zip(sources).filter { (raw, source) ->
+                    raw.isNotBlank() && source.isNotBlank() &&
+                        !CarrierCodeMatcher.isUnresolved2dPayload(raw, source)
+                }
+                pendingScans = scans
+                if (scans.isEmpty()) {
+                    status = "Keine eindeutig nutzbare Sendungsnummer erkannt. Bitte näher herangehen oder manuell eingeben."
                 } else {
-                    status = "Kein eindeutiger Barcode ausgewählt. Bitte erneut scannen oder manuell eingeben."
+                    openNextScannedCandidate()
                 }
             }
         }
@@ -589,7 +599,12 @@ class MainActivity : ComponentActivity() {
                 carrier = ""
                 confirmed = false
                 reviewVisible = false
-                status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
+                status = "Paket hinzugefügt · $finalCarrier."
+                if (pendingScans.isNotEmpty()) {
+                    openNextScannedCandidate()
+                } else {
+                    status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
+                }
             } catch (_: Exception) {
                 status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
             }
@@ -706,62 +721,18 @@ class MainActivity : ComponentActivity() {
                         Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         Button(
                             onClick = {
-                                multiBarcodeLauncher.launch(Intent(this@MainActivity, MultiBarcodeScannerActivity::class.java))
+                                barcodeScannerLauncher.launch(
+                                    Intent(this@MainActivity, GoogleBarcodeScannerActivity::class.java)
+                                )
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("MEHRFACH-SCAN · GANZES ETIKETT", fontWeight = FontWeight.Bold) }
+                        ) { Text("GOOGLE SCANNER · ETIKETT SCANNEN", fontWeight = FontWeight.Bold) }
                         Text(
-                            "Alle erkannten Codes werden einzeln angezeigt. Bei mehreren Codes musst du den passenden ausdrücklich auswählen; TRAKUNA wählt niemals automatisch den mittleren Code.",
+                            "Ein Google-Scanner für das ganze Etikett: erkannte Codes werden gesammelt und einzeln geprüft. Mehrere Sendungen kannst du nacheinander bestätigen.",
                             color = TextMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Button(onClick = {
-                            try {
-                                val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                                    .setBarcodeFormats(
-                                        Barcode.FORMAT_CODE_128,
-                                        Barcode.FORMAT_CODE_39,
-                                        Barcode.FORMAT_CODE_93,
-                                        Barcode.FORMAT_CODABAR,
-                                        Barcode.FORMAT_EAN_13,
-                                        Barcode.FORMAT_EAN_8,
-                                        Barcode.FORMAT_ITF,
-                                        Barcode.FORMAT_UPC_A,
-                                        Barcode.FORMAT_UPC_E,
-                                        Barcode.FORMAT_QR_CODE,
-                                        Barcode.FORMAT_DATA_MATRIX,
-                                        Barcode.FORMAT_PDF417,
-                                        Barcode.FORMAT_AZTEC
-                                    )
-                                    .enableAutoZoom()
-                                    .build()
-                                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
-                                    .addOnSuccessListener { result ->
-                                        val scanned = result.rawValue.orEmpty()
-                                        val scanSource = when (result.format) {
-                                            Barcode.FORMAT_QR_CODE -> "QR-Code"
-                                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-                                            Barcode.FORMAT_PDF417 -> "PDF417"
-                                            Barcode.FORMAT_AZTEC -> "Aztec"
-                                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
-                                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-                                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-                                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
-                                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
-                                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-                                            Barcode.FORMAT_ITF -> "Barcode:ITF"
-                                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
-                                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-                                            else -> "Barcode:OTHER"
-                                        }
-                                        if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
-                                    }
-                                    .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                            } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                        }, modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("ALTERNATIVE · GOOGLE QUICK SCAN", fontWeight = FontWeight.Bold) }
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
@@ -1233,7 +1204,7 @@ class MainActivity : ComponentActivity() {
                         val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
                         val providerOptions = orderedCandidates + providers.filterNot { it in orderedCandidates }
                         AlertDialog(
-                            onDismissRequest = { reviewVisible = false },
+                            onDismissRequest = { reviewVisible = false; pendingScans = emptyList() },
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1300,6 +1271,7 @@ class MainActivity : ComponentActivity() {
                             dismissButton = {
                                 TextButton(onClick = {
                                     reviewVisible = false
+                                    pendingScans = emptyList()
                                     status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
                                 }) { Text("ABBRECHEN") }
                             }
