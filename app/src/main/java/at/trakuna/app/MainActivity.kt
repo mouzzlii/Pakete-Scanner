@@ -623,6 +623,11 @@ class MainActivity : ComponentActivity() {
         }
 
         fun submitDirectPrint(parcels: List<ParcelEntry>) {
+            val selectedCarriers = parcels.map { it.carrier }.distinct()
+            if (selectedCarriers.size > 1) {
+                printMessage = "Ein Druckauftrag darf nur Sendungen eines Paketdienstes enthalten. Bitte Anbieter trennen, damit kein falsches Etikett gedruckt wird."
+                return
+            }
             val file = incomingLabel
             if (file == null || !file.isFile || !printerPdfSupported || printerMediaKeyword == null || printerAcceptingJobs != true ||
                 printerHost.isBlank() || printerBusy) {
@@ -1553,8 +1558,10 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text("Importiertes Testdokument: $incomingLabelName")
-                                    Text("Das Etikett wurde vor dem Import auf ca. 100 × 150 mm normalisiert. Der Druckauftrag wird direkt per IPP/IPPS gesendet. Eine Annahmebestätigung des Druckers ist noch keine Bestätigung des physischen Ausdrucks.")
+                                    Text("Importiertes Etikett: $incomingLabelName")
+                                    Text("Anbieter: ${selectedParcels.map { it.carrier }.distinct().singleOrNull() ?: "nicht eindeutig"}")
+                                    Text("Bitte vor dem Senden prüfen, dass das importierte Etikett genau zu diesem Anbieter und den ausgewählten Sendungen gehört. TRAKUNA kann die Zuordnung des PDF-Inhalts noch nicht automatisch beweisen.")
+                                    Text("Das Etikett wurde auf ca. 100 × 150 mm normalisiert. Eine Druckerannahme bestätigt noch nicht den physischen Ausdruck.")
                                 }
                             },
                             confirmButton = {
@@ -1564,7 +1571,7 @@ class MainActivity : ComponentActivity() {
                                         audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
                                     }
                                     submitDirectPrint(selectedParcels)
-                                }, enabled = printerPdfSupported && printerMediaKeyword != null && printerAcceptingJobs == true && !printerBusy) { Text("JETZT DRUCKEN") }
+                                }, enabled = printerPdfSupported && printerMediaKeyword != null && printerAcceptingJobs == true && !printerBusy && selectedParcels.map { it.carrier }.distinct().size <= 1) { Text("JETZT DRUCKEN") }
                             },
                             dismissButton = {
                                 Row {
