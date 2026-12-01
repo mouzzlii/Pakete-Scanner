@@ -3,6 +3,7 @@
         <package android:name="at.itpro.doorman" />
     </queries>
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <application
         android:allowBackup="false"
