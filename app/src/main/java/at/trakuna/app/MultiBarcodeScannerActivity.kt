@@ -4,11 +4,17 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -20,6 +26,8 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.camera.view.transform.CoordinateTransform
+import androidx.camera.view.transform.ImageProxyTransformFactory
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -33,6 +41,11 @@ import java.util.concurrent.Executors
  */
 class MultiBarcodeScannerActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
+    private lateinit var overlayView: BarcodeOverlayView
+    private val imageTransformFactory = ImageProxyTransformFactory().apply {
+        setUsingCropRect(true)
+        setUsingRotationDegrees(true)
+    }
     private lateinit var status: TextView
     private lateinit var candidateList: LinearLayout
     private lateinit var cameraExecutor: ExecutorService
@@ -64,6 +77,15 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
             scaleType = PreviewView.ScaleType.FILL_CENTER
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
+        overlayView = BarcodeOverlayView(this)
+        val cameraFrame = FrameLayout(this).apply {
+            addView(previewView, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+            addView(overlayView, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
         status = TextView(this).apply {
             text = "Richte die Kamera auf das vollständige Etikett."
             setTextColor(Color.WHITE)
@@ -77,7 +99,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
             setOnClickListener { setResult(Activity.RESULT_CANCELED); finish() }
         }
         root.addView(heading)
-        root.addView(previewView, LinearLayout.LayoutParams(
+        root.addView(cameraFrame, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(status)
@@ -113,18 +135,24 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                     proxy.close()
                 } else {
                     try {
+                        val sourceTransform = imageTransformFactory.getOutputTransform(proxy)
                         val input = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
                         barcodeScanner.process(input)
                             .addOnSuccessListener { barcodes ->
                                 val candidates = barcodes.mapNotNull { barcode ->
                                     val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                                     val bounds = barcode.boundingBox
+                                    val previewBounds = bounds?.let { RectF(it) }?.also { rect ->
+                                        previewView.outputTransform?.let { target ->
+                                            CoordinateTransform(sourceTransform, target).mapRect(rect)
+                                        } ?: rect.setEmpty()
+                                    }
                                     val source = sourceFor(barcode.format)
                                     val providerHint = CarrierCodeMatcher.resolvePayload(raw, source)?.carrier
                                         ?: CarrierCodeMatcher.suggest(raw)
-                                    Candidate(raw, source, bounds?.left ?: -1, bounds?.top ?: -1, providerHint)
+                                    Candidate(raw, source, bounds?.left ?: -1, bounds?.top ?: -1, providerHint, previewBounds)
                                 }.distinctBy { "${it.source}|${it.raw}" }
-                                if (candidates.isNotEmpty()) runOnUiThread { showCandidates(candidates) }
+                                runOnUiThread { showCandidates(candidates) }
                             }
                             .addOnFailureListener {
                                 runOnUiThread { status.text = "Barcode konnte nicht gelesen werden. Bewege das Etikett langsam." }
@@ -145,7 +173,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         val signature = candidates.joinToString("||") { "${it.source}|${it.raw}|${it.left}|${it.top}" }
         if (signature == lastSignature) return
         lastSignature = signature
-        status.text = "${candidates.size} Code(s) erkannt. Wähle den gewünschten Code ausdrücklich aus:"
+        overlayView.setBoxes(candidates.mapNotNull { it.previewBounds?.takeUnless(RectF::isEmpty) })
+        status.text = if (candidates.isEmpty()) "Kein Code erkannt. Richte das vollständige Etikett erneut aus." else "${candidates.size} Code(s) erkannt. Wähle den gewünschten Code ausdrücklich aus:"
         candidateList.removeAllViews()
         candidates.forEachIndexed { index, candidate ->
             val format = candidate.source.removePrefix("Barcode:")
@@ -180,7 +209,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         val source: String,
         val left: Int,
         val top: Int,
-        val providerHint: String?
+        val providerHint: String?,
+        val previewBounds: RectF?
     )
 
     private fun sourceFor(format: Int): String = when (format) {
@@ -203,5 +233,32 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
     companion object {
         const val EXTRA_RAW = "trakuna.multi_scan.raw"
         const val EXTRA_SOURCE = "trakuna.multi_scan.source"
+    }
+}
+
+private class BarcodeOverlayView(context: Context) : View(context) {
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(214, 165, 58)
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+    }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(214, 165, 58)
+        textSize = 30f
+        style = Paint.Style.FILL
+    }
+    private var boxes: List<RectF> = emptyList()
+
+    fun setBoxes(value: List<RectF>) {
+        boxes = value.map(::RectF)
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        boxes.forEachIndexed { index, rect ->
+            canvas.drawRect(rect, outline)
+            canvas.drawText("${index + 1}", rect.left + 8f, rect.top + 32f, label)
+        }
     }
 }
