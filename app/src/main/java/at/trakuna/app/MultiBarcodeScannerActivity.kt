@@ -124,7 +124,10 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                                 val candidates = barcodes.mapNotNull { barcode ->
                                     val raw = barcode.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                                     val bounds = barcode.boundingBox
-                                    Candidate(raw, sourceFor(barcode.format), bounds?.left ?: -1, bounds?.top ?: -1)
+                                    val source = sourceFor(barcode.format)
+                                    val providerHint = CarrierCodeMatcher.resolvePayload(raw, source)?.carrier
+                                        ?: CarrierCodeMatcher.suggest(raw)
+                                    Candidate(raw, source, bounds?.left ?: -1, bounds?.top ?: -1, providerHint)
                                 }.distinctBy { "${it.source}|${it.raw}" }
                                 if (candidates.isNotEmpty()) runOnUiThread { showCandidates(candidates) }
                             }
@@ -152,8 +155,9 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         candidates.forEachIndexed { index, candidate ->
             val format = candidate.source.removePrefix("Barcode:")
             val position = if (candidate.left >= 0) " · Bildposition x=${candidate.left}, y=${candidate.top}" else ""
+            val hint = candidate.providerHint?.let { " · Anbieter-Hinweis: $it" } ?: " · Anbieter nicht eindeutig"
             val button = Button(this).apply {
-                text = "${index + 1}. $format$position\n${candidate.raw.take(64)}"
+                text = "${index + 1}. $format$hint$position\n${candidate.raw.take(64)}"
                 isAllCaps = false
                 setOnClickListener {
                     setResult(Activity.RESULT_OK, Intent().apply {
@@ -180,7 +184,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         val raw: String,
         val source: String,
         val left: Int,
-        val top: Int
+        val top: Int,
+        val providerHint: String?
     )
 
     private fun sourceFor(format: Int): String = when (format) {
