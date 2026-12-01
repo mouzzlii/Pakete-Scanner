@@ -81,7 +81,8 @@ object CarrierCodeMatcher {
      */
     fun isUnresolved2dPayload(raw: String, source: String): Boolean {
         if (source !in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return false
-        if (resolvePayload(raw) != null) return false
+        // Preserve the scanner's symbology: GLS TrackIDs are source-validated.
+        if (resolvePayload(raw, source) != null) return false
         return suggest(ParcelCodeNormalizer.normalize(raw)) == null
     }
 
@@ -100,6 +101,14 @@ object CarrierCodeMatcher {
             val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
                 ?: return null
             return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
+        }
+
+        // GLS ShipIT TrackIDs are eight-character alphanumeric identifiers
+        // beginning with Z. Require a real scanner symbology (Code 128 or a
+        // supported 2D code); never infer GLS from a manually typed bare token.
+        if (source == "Barcode:CODE_128" || source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
+            val glsTrackId = glsTrackIdFromPayload(raw, source)
+            if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
         }
 
         // DPD Code 128 must be confirmed by scanner symbology as well as
@@ -161,6 +170,23 @@ object CarrierCodeMatcher {
             CarrierPayloadMatch(carrier, parcelNumberFor(token, carrier))
         }.distinctBy { "${it.carrier}|${it.code}" }.toList()
         return matches.singleOrNull()
+    }
+
+    private fun glsTrackIdFromPayload(raw: String, source: String): String? {
+        val normalized = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
+        val candidates = if (source == "Barcode:CODE_128") {
+            listOf(ParcelCodeNormalizer.normalize(normalized))
+        } else {
+            Regex("(?<![A-Z0-9])Z[A-Z0-9]{7}(?![A-Z0-9])")
+                .findAll(normalized)
+                .map { it.value }
+                .distinct()
+                .toList()
+        }
+        return candidates.singleOrNull()?.takeIf { candidate ->
+            Regex("^Z[A-Z0-9]{7}$").matches(candidate) &&
+                candidate.any(Char::isLetter) && candidate.any(Char::isDigit)
+        }
     }
 
     private fun hermesIdFromQr(raw: String): String? {
