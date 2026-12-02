@@ -48,11 +48,11 @@ Das Neon-/Backend-Dokument ist eine Planungsentscheidung, kein Nachweis eines er
 ## Scanner-Abnahme
 
 - Nur Paketlabel-Symbologien gelangen in die Kandidatenliste; Retail-EAN/UPC werden bereits beim Scan ausgeschlossen.
-- Mehrdeutige lineare Nummern können nur durch einen kompatiblen Codeformat-Kandidaten plus eindeutige räumliche OCR-Evidenz aufgelöst werden.
+- Mehrdeutige lineare Nummern können nur durch einen kompatiblen Codeformat-Kandidaten plus eindeutige räumliche OCR-Evidenz aufgelöst werden. Ein achtstelliges GLS-TrackID-Format mit Buchstaben und Ziffern wird nur zusammen mit einem räumlich verbundenen GLS-Marker und Versandhinweis akzeptiert; die Form allein genügt nicht.
 - Paketdienstmarker und Versandhinweis müssen räumlich zum Barcode passen. Widersprüchliche oder zu weit entfernte Marker bleiben UNKNOWN.
 - QR-/DataMatrix-/PDF417-/Aztec-Payloads benötigen weiterhin einen carrier-spezifischen Parser; OCR allein darf keine Kunden-/Retourencodes als Sendung übernehmen.
 - Jeder Vorschlag bleibt vor der Speicherung manuell zu bestätigen.
-- CI deckt die Evidence-Regeln und den Build ab, nicht die tatsächliche Kamera-/OCR-Leistung auf einem Pixel. Testetiketten und überlagerte Labels benötigen weiterhin einen realen Gerätetest.
+- Unit-Tests für die Evidence-Regeln sind committed. Ein separater lokaler Kotlin-Test des OCR-Evidence-Analyzers bestand 8/8 Prüffälle. Ein Android-Gradle-Test, Android-Lint und APK-Build für den aktuellen PR-Head sind noch nicht ausgeführt; der ältere erfolgreiche CI-Lauf betrifft einen früheren Commit. Die tatsächliche Kamera-/OCR-Leistung auf einem Pixel und Testetiketten müssen weiterhin auf einem realen Gerät geprüft werden.
 
 ## Nächste technische Reihenfolge
 

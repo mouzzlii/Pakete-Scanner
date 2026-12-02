@@ -424,6 +424,18 @@ class CarrierCodeMatcherTest {
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("ORDER=123456789012", "QR-Code", "UPS"))
     }
 
+    @Test fun spatialGlsLabelEvidenceCanResolveAnUnverifiedEightCharacterTrackIdShape() {
+        // GLS ShipIT TrackIDs contain eight alphanumeric characters. The shape
+        // alone is insufficient; the live OCR analyzer must also find a nearby
+        // GLS marker and shipping cue on the same label.
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("P3L11002", "Barcode:CODE_128"))
+        assertTrue(CarrierCodeMatcher.isSupportedParcelLabel("P3L11002", "Barcode:CODE_128", "GLS"))
+        assertTrue(CarrierCodeMatcher.isSupportedParcelLabel("P3L11002", "Barcode:CODE_39", "GLS"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("P3L11002", "Barcode:CODE_128", "UPS"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("ABCDEFGH", "Barcode:CODE_128", "GLS"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("P3L11002", "QR-Code", "GLS"))
+    }
+
     @Test fun scannerDoesNotTreatRetailOrUnsupportedFormatsAsParcelLabels() {
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("5901234123457", "Barcode:EAN_13"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("96385074", "Barcode:EAN_8"))

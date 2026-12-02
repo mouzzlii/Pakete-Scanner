@@ -127,9 +127,16 @@ object CarrierCodeMatcher {
         if (normalized.isBlank() || normalized.length !in 8..28) return false
 
         // A complete parser match is strongest. Otherwise nearby OCR may resolve
-        // only a carrier already compatible with this code's known format family.
+        // only a carrier compatible with the code's known format family.
         if (resolvePayload(raw, source) != null) return true
-        return evidenceCarrier != null && evidenceCarrier in candidates(normalized)
+        val existingCandidates = candidates(normalized)
+        val isGlsTrackIdShape =
+            evidenceCarrier == "GLS" &&
+                Regex("^[A-Z0-9]{8}$").matches(normalized) &&
+                normalized.any(Char::isLetter) &&
+                normalized.any(Char::isDigit)
+        return evidenceCarrier != null &&
+            (evidenceCarrier in existingCandidates || isGlsTrackIdShape)
     }
 
     /**
