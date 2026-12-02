@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - trakuna-2.0-hardening
+      - trakuna-2.0-unified-2026-12-02
   pull_request:
     branches:
       - main
