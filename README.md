@@ -47,7 +47,7 @@ Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) a
 ## Testbuild
 - Paket-ID: `at.trakuna.app.test`
 - Versionsname: `2.0-test`
-- versionCode: `10`
+- versionCode: `11`
 - Google Code Scanner über Google Play-Dienste; die App fordert keine CAMERA-Berechtigung an.
 - Scanner-Konfiguration: Code 128, Code 39, QR, Data Matrix, PDF417, Aztec; EAN/UPC, ITF, Codabar, Code 93 und GS1-128-Referenzen werden ausgeschlossen.
 - GLS: offizielle ShipIT-Primary2D-Strukturen aus deutschen, österreichischen, schweizerischen und niederländischen Beispielen; numerische ParcelNumbers und isolierte achtstellige Codes bleiben bei Mehrdeutigkeit manuell.
