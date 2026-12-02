@@ -62,7 +62,7 @@ internal data class LabelOcrRegion(
  * fail closed. The operator still confirms every parcel before it is stored.
  */
 internal object CarrierLabelTextEvidenceAnalyzer {
-    private const val MAX_MARKER_TO_CUE_GAP = 0.22f
+    private const val MAX_MARKER_TO_CUE_GAP = 0.16f
     private const val MAX_LABEL_TO_BARCODE_GAP = 0.30f
 
     private val markerPatterns = mapOf(
