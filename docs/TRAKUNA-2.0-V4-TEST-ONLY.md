@@ -2,7 +2,8 @@
 
 **Produktlinie:** TRAKUNA 2.0  
 **Testbuild-Kennzeichnung:** V4 TEST ONLY  
-**Android package:** `at.trakuna.app`  
+**Android package (Debug-Testbuild):** `at.trakuna.app.test`  
+**Produktiv-Package (Basis):** `at.trakuna.app`  
 **Android versionName:** `2.0`  
 **Android versionCode:** `39` (monotoner interner Update-Zähler; nicht die Produktversion)  
 **Kanonisches Repository:** `mouzzlii/Pakete-Scanner`  
@@ -11,7 +12,7 @@
 
 ## Zweck
 
-Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist ausdrücklich keine produktive Versand-, Portal- oder Druckversion. Der Zusatz V4 TEST ONLY bezeichnet die Testgeneration und ersetzt nicht die Produktlinie TRAKUNA 2.0.
+Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist ausdrücklich keine produktive Versand-, Portal- oder Druckversion. Der Zusatz V4 TEST ONLY bezeichnet die Testgeneration und ersetzt nicht die Produktlinie TRAKUNA 2.0. Der Debug-Testbuild verwendet bewusst die Paketkennung `at.trakuna.app.test`, damit er neben einer bereits installierten Produkt-/Altversion bestehen kann und deren lokale Daten nicht überschreibt.
 
 ## Scan und Übernahme
 

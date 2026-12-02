@@ -78,6 +78,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          grep -Fq 'applicationId = "at.trakuna.app"' app/build.gradle.kts
+          grep -Fq 'applicationIdSuffix = ".test"' app/build.gradle.kts
           grep -Fq 'versionName = "2.0"' app/build.gradle.kts
           grep -Fq 'versionCode = 39' app/build.gradle.kts
           grep -Fq 'android:label="TRAKUNA V4 TEST ONLY"' app/src/main/AndroidManifest.xml
