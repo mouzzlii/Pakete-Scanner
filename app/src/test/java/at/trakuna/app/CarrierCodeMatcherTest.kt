@@ -83,6 +83,24 @@ class CarrierCodeMatcherTest {
         )
     }
 
+    @Test fun recognizesDocumentedEightCharacterGlsTrackIdsWithLettersAndDigits() {
+        assertEquals(
+            CarrierPayloadMatch("GLS", "P3L11002"),
+            CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_128")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "T3ST1234"),
+            CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("12345678", "Barcode:CODE_128"))
+    }
+
+    @Test fun keepsTwelveDigitGlsParcelNumberAmbiguousWithoutGlsLabelContext() {
+        assertNull(CarrierCodeMatcher.resolvePayload("123456789012", "Barcode:CODE_128"))
+        assertEquals(setOf("FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
+    }
+
     @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
         val result = CarrierCodeMatcher.resolvePayload(
             "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001 "
