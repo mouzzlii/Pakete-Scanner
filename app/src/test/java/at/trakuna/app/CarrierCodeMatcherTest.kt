@@ -87,6 +87,8 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("P3L11002"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("T3ST1234"))
+        assertNull(CarrierCodeMatcher.suggest("P3L11002"))
+        assertNull(CarrierCodeMatcher.suggest("T3ST1234"))
         assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("12345678", "Barcode:CODE_128"))
         assertTrue(CarrierCodeMatcher.candidates("ABCDEFGH").isEmpty())
