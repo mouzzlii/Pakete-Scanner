@@ -4,6 +4,9 @@ import android.content.Intent
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.common.InputImage
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.RectF
@@ -14,6 +17,8 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -516,6 +521,19 @@ class MainActivity : ComponentActivity() {
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
         var scannerBusy by remember { mutableStateOf(false) }
+        var multiScanCandidates by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+        var multiScanDialogVisible by remember { mutableStateOf(false) }
+        var multiScanBusy by remember { mutableStateOf(false) }
+        val multiBarcodeOptions = remember {
+            BarcodeScannerOptions.Builder().setBarcodeFormats(
+                Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39, Barcode.FORMAT_CODE_93,
+                Barcode.FORMAT_CODABAR, Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8,
+                Barcode.FORMAT_ITF, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
+                Barcode.FORMAT_QR_CODE, Barcode.FORMAT_DATA_MATRIX,
+                Barcode.FORMAT_PDF417, Barcode.FORMAT_AZTEC
+            ).build()
+        }
+
         val codeScanner = remember {
             val options = GmsBarcodeScannerOptions.Builder()
                 .setBarcodeFormats(
@@ -703,6 +721,43 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val labelImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri == null) {
+                status = "Etikettenauswahl abgebrochen."
+            } else {
+                multiScanBusy = true
+                status = "Etikett wird auf mehrere Barcodes und QR-Codes untersucht …"
+                try {
+                    val image = InputImage.fromFilePath(this@MainActivity, uri)
+                    val scanner = BarcodeScanning.getClient(multiBarcodeOptions)
+                    scanner.process(image)
+                        .addOnSuccessListener { barcodes ->
+                            val found = barcodes.mapNotNull { barcode ->
+                                val value = barcode.rawValue ?: barcode.displayValue
+                                if (value.isNullOrBlank()) null else value to barcode.format.toSourceLabel()
+                            }.distinctBy { it.second + "|" + it.first }
+                            multiScanCandidates = found
+                            if (found.isEmpty()) {
+                                status = "Auf diesem Bild wurde kein lesbarer Barcode erkannt. Bitte ein scharfes, vollständiges Etikettenfoto auswählen."
+                            } else {
+                                multiScanDialogVisible = true
+                                status = "${found.size} Code(s) auf dem Etikett gefunden. Bitte den tatsächlichen Sendungscode auswählen."
+                            }
+                        }
+                        .addOnFailureListener {
+                            status = "Etikett konnte nicht zuverlässig gelesen werden. Bitte ein schärferes Bild versuchen."
+                        }
+                        .addOnCompleteListener {
+                            multiScanBusy = false
+                            scanner.close()
+                        }
+                } catch (_: Exception) {
+                    multiScanBusy = false
+                    status = "Bild konnte nicht geöffnet werden. Bitte ein anderes Etikettenfoto auswählen."
+                }
+            }
+        }
+
         fun startBarcodeScan() {
             if (scannerBusy) return
             scannerBusy = true
@@ -717,7 +772,39 @@ class MainActivity : ComponentActivity() {
                         } else {
                             val source = result.format.toSourceLabel()
                             reviewParcel(raw, source = source)
-                            if (reviewVisible) {
+                            if (multiScanDialogVisible) {
+                        AlertDialog(
+                            onDismissRequest = { multiScanDialogVisible = false },
+                            title = { Text("CODES AUF ETIKETT") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Mehrere Codes können zu Kunden-, Auftrags- oder Versanddaten gehören. Wähle nur die echte Sendungsnummer.", style = MaterialTheme.typography.bodySmall, color = Copper)
+                                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(multiScanCandidates) { candidate ->
+                                            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Text(candidate.second, style = MaterialTheme.typography.labelSmall, color = Gold)
+                                                    Text(candidate.first, style = MaterialTheme.typography.bodyMedium, color = TextMain)
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            multiScanDialogVisible = false
+                                                            reviewParcel(candidate.first, source = candidate.second)
+                                                            if (reviewVisible) status = "Code aus Etikettenfoto zur Prüfung vorgemerkt. Noch nicht übernommen."
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) { Text("DIESEN CODE PRÜFEN") }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { multiScanDialogVisible = false }) { Text("SCHLIESSEN") }
+                            }
+                        )
+                    }
+                    if (reviewVisible) {
                                 status = if (reviewCarrier in providers) {
                                     "Scan vorgemerkt · $reviewCarrier erkannt. Noch NICHT übernommen. Bitte Nummer und Paketlabel prüfen und ausdrücklich bestätigen."
                                 } else {
@@ -858,6 +945,14 @@ class MainActivity : ComponentActivity() {
                             Text(if (scannerBusy) "SCANNER WIRD GEÖFFNET …" else "BARCODE / QR-CODE SCANNEN", fontWeight = FontWeight.Bold)
                         }
                         Text("Google Code Scanner · automatischer Zoom · QR, DataMatrix, PDF417, Aztec und lineare Paketbarcodes.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = { labelImagePicker.launch("image/*") },
+                            enabled = !scannerBusy && !multiScanBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (multiScanBusy) "ETIKETT WIRD ANALYSIERT …" else "ETIKETTENFOTO · ALLE CODES ERKENNEN")
+                        }
+                        Text("Mehrfachscan aus einem Etikettenfoto · zeigt jeden gefundenen Code einzeln zur Prüfung. Kein automatisches Übernehmen.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
