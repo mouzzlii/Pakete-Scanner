@@ -98,9 +98,18 @@ object CarrierAssignmentRules {
         // never sufficient for automatic provider assignment. Code 128 is
         // the only supported linear format for automatic shape-based rules.
         val allowsAutomaticShapeInference = source == null || source == "Barcode:CODE_128"
-        val detected = parsed?.carrier ?: if (!is2d && allowsAutomaticShapeInference) {
+        val detected = parsed?.carrier?.takeIf { it != "GLS" } ?: if (!is2d && allowsAutomaticShapeInference) {
             CarrierCodeMatcher.suggest(canonicalCode)
         } else null
+        if (manualCarrier == "GLS") {
+            return CarrierAssignmentResult(
+                CarrierAssignmentStatus.INVALID,
+                canonicalCode,
+                selectedCarrier = "GLS",
+                message = "GLS-Erkennung und -Zuordnung werden neu aufgebaut und sind vorübergehend deaktiviert."
+            )
+        }
+
         val selected = manualCarrier?.takeIf { it in allowedCarriers }
 
         // A scanned code may only be manually assigned when its symbology and
@@ -156,8 +165,6 @@ object CarrierAssignmentRules {
                 )
             }
             val message = when {
-                "GLS" in candidates ->
-                    "GLS ist ein möglicher Paketpartner. Erkannte Kandidaten: ${candidates.joinToString(", ")}. Die Nummer allein beweist den Anbieter nicht. Bitte GLS am Etikett bestätigen."
                 candidates.isNotEmpty() ->
                     "Barcode gelesen. Mögliche Paketpartner: ${candidates.joinToString(", ")}. Bitte den Dienst anhand des Versandetiketts bestätigen."
                 else ->
