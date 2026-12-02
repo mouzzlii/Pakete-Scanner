@@ -18,7 +18,7 @@ Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist a
 
 - Google Play services Code Scanner 16.1.0 mit automatischem Zoom; ein Code je Scan.
 - Unterstützte lineare und 2D-Formate sind in der Scannerkonfiguration begrenzt festgelegt.
-- Optionaler Foto-Mehrfachscan mit ML Kit: erkannte Codes behalten ihre relative Position im Quellbild. Die Kandidatenliste ist top-down/left-right sortiert und zeigt eine grobe Bildposition samt Prozentkoordinaten. Fehlt die ML-Kit-Geometrie, bleibt die Position unbekannt; Position und Barcodeformat lösen niemals eine Paketdienst-Zuordnung aus.
+- Optionaler Foto-Mehrfachscan mit ML Kit: erkannte Codes behalten ihre relative Position im Quellbild. ML Kit erkennt pro Bild allerdings nur einen Data-Matrix-Code; mehrere Data-Matrix-Etiketten müssen getrennt fotografiert werden. Die Kandidatenliste ist top-down/left-right sortiert und zeigt eine grobe Bildposition samt Prozentkoordinaten. Fehlt die ML-Kit-Geometrie, bleibt die Position unbekannt; Position und Barcodeformat lösen niemals eine Paketdienst-Zuordnung aus.
 - Die Positionsangabe dient der manuellen Orientierung. Sie ersetzt keine Bildvorschau und beweist bei überlagerten Etiketten nicht, zu welchem Paket ein Code gehört. Die Position wird auch während der individuellen Codeprüfung erneut angezeigt.
 - Jeder Scan öffnet zuerst eine Prüfansicht. Sendungsnummer und Paketpartner werden nicht automatisch in die Sammelliste übernommen.
 - Erst nach ausdrücklicher Bestätigung wird ein Eintrag lokal gespeichert.
