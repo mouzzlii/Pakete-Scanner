@@ -48,6 +48,7 @@ class CarrierCodeMatcherTest {
         assertTrue(CarrierCodeMatcher.candidatesForScan("1234567890", "Barcode:CODE_128").isEmpty())
         assertTrue(CarrierCodeMatcher.candidatesForScan("12345678901234", "Barcode:CODE_128").isEmpty())
         assertTrue(CarrierCodeMatcher.candidatesForScan("]C1%0004030" + "0".repeat(20), "Barcode:CODE_128").isEmpty())
+        assertEquals(setOf("GLS"), CarrierCodeMatcher.candidatesForScan("]C1Z4EIOR5P", "Barcode:CODE_128"))
         assertEquals(setOf("UPS"), CarrierCodeMatcher.candidatesForScan("1Z9999999999999999", "Barcode:CODE_128"))
     }
 
