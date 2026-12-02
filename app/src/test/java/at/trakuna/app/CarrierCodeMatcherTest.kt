@@ -6,25 +6,50 @@ import org.junit.Test
 
 class CarrierCodeMatcherTest {
     @Test
-    fun glsZTrackIdRequiresLettersAndDigitsAndLinearBarcodeSymbology() {
-        val good = CarrierAssignmentRules.resolve(
-            "Z1A2B3C4", "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
-        )
-        assertTrue(good.status == CarrierAssignmentStatus.AUTOMATIC)
-        assertTrue(good.carrier == "GLS")
+    fun isolatedEightCharacterTrackIdShapeNeedsManualConfirmationRegardlessOfPrefix() {
+        // GLS TrackID is eight alphanumeric characters, but the form alone
+        // does not prove that a linear barcode belongs to GLS.
+        listOf("Z1A2B3C4", "ZABCDEFG", "ABCDEFGH", "12345678").forEach { value ->
+            val result = CarrierAssignmentRules.resolve(
+                value, "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
+            )
+            assertTrue("$value was assigned automatically", result.status == CarrierAssignmentStatus.NEEDS_MANUAL)
+            assertFalse(result.carrier == "GLS")
+            assertTrue("$value did not retain GLS as a candidate", result.message.contains("GLS"))
+        }
+    }
 
-        // ShipIT TrackID is documented as eight-character alphanumeric;
-        // it does not have to contain a digit.
-        val lettersOnly = CarrierAssignmentRules.resolve(
-            "ZABCDEFG", "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
+    @Test
+    fun glsTextAndEightCharacterTokenWithoutShipItPrimary2dStructureIsRejected() {
+        val result = CarrierAssignmentRules.resolve(
+            "GLS SHIPIT TRACKID Z1A2B3C4",
+            "DataMatrix",
+            allowedCarriers = setOf("GLS", "DPD")
         )
-        assertTrue(lettersOnly.status == CarrierAssignmentStatus.AUTOMATIC)
-        assertTrue(lettersOnly.carrier == "GLS")
+        assertTrue(result.status == CarrierAssignmentStatus.INVALID)
+    }
 
-        val numericOnly = CarrierAssignmentRules.resolve(
-            "12345678", "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
+    @Test
+    fun glsPrimary2dTrackIdMarkerMustTerminateItsField() {
+        val result = CarrierAssignmentRules.resolve(
+            "ADE 777DE 7771234567890 TEST1234AAEXTRA 3esa123465760 02320001001",
+            "DataMatrix",
+            allowedCarriers = setOf("GLS", "DPD")
         )
-        assertFalse(numericOnly.carrier == "GLS")
+        assertTrue(result.status == CarrierAssignmentStatus.INVALID)
+    }
+
+    @Test
+    fun glsPrimary2dUnsupportedInternationalLayoutFailsClosed() {
+        // Officially documented Germany-to-Argentina Primary2D sample. Its
+        // service-specific structure has no proven TrackID extraction grammar
+        // in TRAKUNA yet, so it must not be guessed from substrings.
+        val result = CarrierAssignmentRules.resolve(
+            "ADE 500DEEFDX27602208452769995N0EZD1DC06CQQ 0NST B1406 0010000100153237",
+            "DataMatrix",
+            allowedCarriers = setOf("GLS", "DPD")
+        )
+        assertTrue(result.status == CarrierAssignmentStatus.INVALID)
     }
 
     @Test
