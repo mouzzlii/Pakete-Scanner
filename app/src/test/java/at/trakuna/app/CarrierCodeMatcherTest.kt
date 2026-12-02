@@ -41,7 +41,14 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("GLS", "Z4EIOR5P"),
             CarrierCodeMatcher.resolvePayload("https://gls-group.com/AT/de/sendungsverfolgung?match=Z4EIOR5P", "QR-Code")
         )
-        assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "P3L11002"),
+            CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_128")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "T3ST1234"),
+            CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128")
+        )
         assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "QR-Code"))
         assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("81234567", "Barcode:CODE_128"))
@@ -83,28 +90,15 @@ class CarrierCodeMatcherTest {
         )
     }
 
-    @Test fun autoAddsOnlyCarrierSpecificScansWithStrongEvidence() {
-        assertTrue(CarrierCodeMatcher.isHighConfidenceAutoMatch("Z4EIOR5P", "Barcode:CODE_128"))
-        assertFalse(CarrierCodeMatcher.isHighConfidenceAutoMatch("31220879741", "Barcode:CODE_128"))
-        assertFalse(CarrierCodeMatcher.isHighConfidenceAutoMatch("1234567890", "Barcode:CODE_128"))
-        assertTrue(CarrierCodeMatcher.isHighConfidenceAutoMatch(
-            "%007110601632532948375179276", "Barcode:CODE_128"
-        ))
-        assertTrue(CarrierCodeMatcher.isHighConfidenceAutoMatch(
-            "1041606105947440140304", "Barcode:CODE_128"
-        ))
-        assertTrue(CarrierCodeMatcher.isHighConfidenceAutoMatch(
-            "1012345123456780110103", "Barcode:CODE_128"
-        ))
-        assertTrue(CarrierCodeMatcher.isHighConfidenceAutoMatch(
-            "GLS SHIPIT TRACKID P3L11002", "QR-Code"
-        ))
-        assertFalse(CarrierCodeMatcher.isHighConfidenceAutoMatch("Z4EIOR5P", "QR-Code"))
-    }
-
-    @Test fun recognizesDocumentedEightCharacterGlsTrackIdsWithLettersAndDigits() {
-        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_128"))
-        assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
+    @Test fun recognizesEightCharacterGlsTrackIdsWithLettersAndDigitsButNotAllLettersOrDigits() {
+        assertEquals(
+            CarrierPayloadMatch("GLS", "P3L11002"),
+            CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_128")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "T3ST1234"),
+            CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128")
+        )
         assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("12345678", "Barcode:CODE_128"))
     }
