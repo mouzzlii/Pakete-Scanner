@@ -36,6 +36,8 @@ TRAKUNA bietet keine Live-Sendungsverfolgung. Ein **optionales lokales Paketlage
 | DHL | https://www.dhl.com/at-de/home/anmelden.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
+Für GLS wird standardmäßig YourGLS als österreichisches Geschäftskundenportal verwendet. GLS beschreibt ShipIT als professionelle Lösung für regelmäßige Versandmengen über 30 Pakete pro Tag; ein Wechsel zu ShipIT benötigt eine eigene Freischaltung und wird daher nicht automatisch angenommen. GLS-ONE bleibt eine getrennte Kleinversender-Alternative. [GLS Österreich – Versandsysteme und Anbindungen](https://gls-group.eu/AT/de/pakete-versenden/versendinfos/versandsysteme-anbindungen/)
+
 Die aufgeführten URLs sind Referenzziele für eine spätere, separat freizugebende Produktivversion. Der V4-TEST-ONLY-Build öffnet sie nicht. Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt und kann in der Sammelliste korrigiert werden. Nummernformate sind nicht zuverlässig genug, um die Partnerzugehörigkeit ohne Bestätigung festzulegen.
 
 ## Etikettendruck
