@@ -19,9 +19,9 @@ Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Ber
 | Österreichische Post | https://plc.post.at/ |
 | Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
 | DPD | https://business.dpd.at/ |
-| GLS | https://gls-group.eu/AT/de/home |
+| GLS | https://gls-group.eu/authenticate?allowed_locales=en-AT,de-AT&locale=de-AT |
 | UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
-| DHL | https://www.dhl.com/at-de/home/anmelden.html |
+| DHL | https://www.dhl.com/at-de/home/login.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
 Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt und kann in der Sammelliste korrigiert werden. Nummernformate sind nicht zuverlässig genug, um die Partnerzugehörigkeit ohne Bestätigung festzulegen. DHL und FedEx sind als zusätzliche Geschäftskunden-Einstiege enthalten; ihre Zuordnung erfolgt ebenfalls manuell.
@@ -53,8 +53,12 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus. Der Workflow enthält keine eingebetteten App-Quelldateien mehr.
 
 
-## TRAKUNA 2.0 scanner update
+## Versionierte Anbietermatrix
 
-- Google Code Scanner now accepts QR Code, Data Matrix, PDF417 and Aztec in addition to the existing linear barcode formats.
-- Carrier assignment remains conservative: unrecognized or ambiguous QR payloads are retained for manual partner selection.
-- The observed Hermes 22-digit business-label family beginning `104160` is prioritized over the Austrian Post checksum heuristic; this is based on the user's real test sample and requires validation against additional labels.
+Maßgeblich ist ausschließlich die unveränderliche Datei **[TRAKUNA 2.0 – Anbietermatrix v1.1.0](docs/TRAKUNA-2.0-ANBIETERMATRIX-v1.1.0.md)**. Ältere Matrixdateien bleiben als historische Fassungen erhalten. Die frühere, unversionierte Matching-Notiz ist archiviert und nicht mehr normativ.
+
+Die Erkennung zeigt Formatkandidaten im Prüfdialog. Ein Kandidat ist kein sicherer Identitätsnachweis: 11 Ziffern können GLS oder DHL sein; 12 Ziffern GLS, UPS oder FedEx; 14 Ziffern DPD oder FedEx. Die beobachtete 22-stellige Hermes-Nummer kann zugleich die österreichische Post-Prüfzifferregel erfüllen. In diesen Fällen muss der Mitarbeiter anhand des gesamten Etiketts entscheiden.
+
+Bekannte vollständige Strukturen werden separat geparst: GLS Österreich AAT-Primary2D, die begrenzten lokal belegten DPD-CODE_128-Testvarianten, Hermes' ausdrücklich als beobachtet markierte QR-Familie und UPS 1Z. DPD-Aztec, FedEx-ASTRA/FDX1D/PDF417 und mehrere produktspezifische DHL-Formate sind noch nicht vollständig implementiert.
+
+Der Google-Play-Code-Scanner erfasst Barcodes, liest aber nicht automatisch den gesamten Etikettentext. Die aktuelle TRAKUNA 2.0.2 bleibt deshalb bei mehrdeutigen Nummern bewusst im Prüf-/Manuellmodus. Android-Build und physischer Etikettentest für den aktuellen Branch müssen vor einer Freigabe erfolgreich abgeschlossen werden.

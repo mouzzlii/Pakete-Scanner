@@ -145,9 +145,17 @@ class CarrierCodeMatcherTest {
         assertEquals(setOf("Hermes", "Österreichische Post"), CarrierCodeMatcher.candidates(hermesObserved))
         assertNull(CarrierCodeMatcher.suggest(hermesObserved))
     }
-    @Test fun parserAndBuildUseTheSameVersionedCarrierMatrix() {
+    @Test fun appAndParserVersionsAreConsistent() {
+        assertEquals("2.0.2", BuildConfig.VERSION_NAME)
+        assertEquals(4, BuildConfig.VERSION_CODE)
         assertEquals("1.1.0", CarrierCodeMatcher.MATRIX_VERSION)
         assertEquals(CarrierCodeMatcher.MATRIX_VERSION, BuildConfig.CARRIER_MATRIX_VERSION)
+    }
+
+    @Test fun rawPayloadLimitIsFourKilobytes() {
+        assertEquals(4096, CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES)
+        assertEquals(4096, ParcelCodeNormalizer.normalize("A".repeat(4096)).length)
+        assertTrue(ParcelCodeNormalizer.normalize("A".repeat(4097)).isEmpty())
     }
 
     @Test fun eightNumericCharactersAreNotAGlsTrackIdCandidate() {
