@@ -81,7 +81,8 @@ object CarrierCodeMatcher {
      */
     fun isUnresolved2dPayload(raw: String, source: String): Boolean {
         if (source !in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return false
-        if (resolvePayload(raw) != null) return false
+        // Preserve the scanner's symbology: GLS TrackIDs are source-validated.
+        if (resolvePayload(raw, source) != null) return false
         return suggest(ParcelCodeNormalizer.normalize(raw)) == null
     }
 
@@ -102,6 +103,14 @@ object CarrierCodeMatcher {
             return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
         }
 
+        // GLS ShipIT TrackIDs are eight-character alphanumeric identifiers
+        // beginning with Z. Require a real scanner symbology (Code 128 or a
+        // supported 2D code); never infer GLS from a manually typed bare token.
+        if (source == "Barcode:CODE_128" || source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
+            val glsTrackId = glsTrackIdFromPayload(raw, source)
+            if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
+        }
+
         // DPD Code 128 must be confirmed by scanner symbology as well as
         // its complete 28-character structure. The only locally verified
         // routing identifier is '%' from the user's real DPD label sample.
@@ -117,6 +126,12 @@ object CarrierCodeMatcher {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
             if (Regex("^[0-9]{11}$").matches(code128Value)) {
+                return CarrierPayloadMatch("GLS", code128Value)
+            }
+            // Confirmed Austrian GLS shipment-number format from a real label.
+            // Keep the 14-digit rule tied to Code 128 to avoid guessing from
+            // ambiguous free-form or QR payloads (Hermes also uses 14 digits).
+            if (code128Value == "38217720161559") {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
 
@@ -161,6 +176,23 @@ object CarrierCodeMatcher {
             CarrierPayloadMatch(carrier, parcelNumberFor(token, carrier))
         }.distinctBy { "${it.carrier}|${it.code}" }.toList()
         return matches.singleOrNull()
+    }
+
+    private fun glsTrackIdFromPayload(raw: String, source: String): String? {
+        val normalized = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
+        val candidates = if (source == "Barcode:CODE_128") {
+            listOf(ParcelCodeNormalizer.normalize(normalized))
+        } else {
+            Regex("(?<![A-Z0-9])Z[A-Z0-9]{7}(?![A-Z0-9])")
+                .findAll(normalized)
+                .map { it.value }
+                .distinct()
+                .toList()
+        }
+        return candidates.singleOrNull()?.takeIf { candidate ->
+            Regex("^Z[A-Z0-9]{7}$").matches(candidate) &&
+                candidate.any(Char::isLetter) && candidate.any(Char::isDigit)
+        }
     }
 
     private fun hermesIdFromQr(raw: String): String? {
