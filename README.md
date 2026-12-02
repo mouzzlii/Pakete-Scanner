@@ -2,7 +2,7 @@
 
 Aktueller Entwicklungsstand: [V4 TEST ONLY](docs/TRAKUNA-2.0-V4-TEST-ONLY.md). Architektur: [TRAKUNA 3.0](docs/TRAKUNA-3.0-ARCHITECTURE.md) · [Mehrbenutzerbetrieb](docs/TRAKUNA-3.0-MULTIUSER.md) · [Backend-Entscheidung](docs/TRAKUNA-3.0-BACKEND-DECISION.md).
 
-TRAKUNA 3.0 führt die vorhandenen Paketshop-Funktionen aus 3.2.1.3 mit der modularen 3.0-Domainarchitektur zusammen. Dieser Build bleibt ausdrücklich ein TEST ONLY-Build. TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für Kundenannahme und Versandlabelerstellung.
+Die Entwicklungsbasis führt die operativen Paketshop-Funktionen aus 3.2.1.3 mit den Domain- und Mehrbenutzergrundlagen aus TRAKUNA 3.0 zusammen. Die Domainmodelle sind ergänzt, aber noch nicht vollständig mit UI, Persistenz und Backend verbunden. Dieser Build bleibt ausdrücklich ein TEST ONLY-Build. [Zusammengeführter Entwicklungsstand](docs/TRAKUNA-3.0-INTEGRATION-STATUS.md). TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für Kundenannahme und Versandlabelerstellung.
 
 ## Hauptbereiche
 
