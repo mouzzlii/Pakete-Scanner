@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
@@ -411,7 +412,11 @@ class MainActivity : ComponentActivity() {
                 status = "Barcode ist ungültig oder zu lang."
                 return
             }
-            val payloadMatch = CarrierCodeMatcher.resolvePayload(raw)
+            val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
+            if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
+                status = "Der 2D-Code enthält keine eindeutig extrahierbare Sendungsnummer. Es kann ein Kunden-, Retouren- oder Abgabecode sein. Bitte die Sendungsnummer manuell eingeben oder den Code direkt im Anbieterprogramm verarbeiten."
+                return
+            }
             val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
                 status = "Kein gültiger Barcode-Inhalt."
@@ -535,13 +540,6 @@ class MainActivity : ComponentActivity() {
                                 .setBarcodeFormats(
                                     Barcode.FORMAT_CODE_128,
                                     Barcode.FORMAT_CODE_39,
-                                    Barcode.FORMAT_CODE_93,
-                                    Barcode.FORMAT_CODABAR,
-                                    Barcode.FORMAT_EAN_13,
-                                    Barcode.FORMAT_EAN_8,
-                                    Barcode.FORMAT_ITF,
-                                    Barcode.FORMAT_UPC_A,
-                                    Barcode.FORMAT_UPC_E,
                                     Barcode.FORMAT_QR_CODE,
                                     Barcode.FORMAT_DATA_MATRIX,
                                     Barcode.FORMAT_PDF417,
@@ -552,7 +550,17 @@ class MainActivity : ComponentActivity() {
                             GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
                                 .addOnSuccessListener { result ->
                                     val scanned = result.rawValue.orEmpty()
-                                    if (scanned.isNotBlank()) reviewParcel(scanned, source = "Scan") else status = "Kein Barcode gelesen."
+                                    val scanSource = when (result.format) {
+                                        Barcode.FORMAT_CODE_128 -> "CODE_128"
+                                        Barcode.FORMAT_CODE_39 -> "CODE_39"
+                                        Barcode.FORMAT_QR_CODE -> "QR_CODE"
+                                        Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
+                                        Barcode.FORMAT_PDF417 -> "PDF417"
+                                        Barcode.FORMAT_AZTEC -> "AZTEC"
+                                        else -> "UNKNOWN"
+                                    }
+                                    if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource)
+                                    else status = "Kein Barcode gelesen."
                                 }
                                 .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                         } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
