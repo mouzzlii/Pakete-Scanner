@@ -990,9 +990,9 @@ class MainActivity : ComponentActivity() {
                             enabled = !scannerBusy && !multiScanBusy,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (multiScanBusy) "ETIKETT WIRD ANALYSIERT …" else "ETIKETTENFOTO · ALLE CODES ERKENNEN")
+                            Text(if (multiScanBusy) "ETIKETT WIRD ANALYSIERT …" else "ETIKETTENFOTO · CODES ERKENNEN")
                         }
-                        Text("Mehrfachscan aus einem Etikettenfoto · zeigt jeden gefundenen Code einzeln zur Prüfung. Kein automatisches Übernehmen.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                        Text("Mehrfachscan aus einem Etikettenfoto · zeigt erkannte Codes einzeln zur Prüfung. Data-Matrix: ML Kit erkennt pro Bild nur einen Code; mehrere Data-Matrix-Etiketten bitte einzeln fotografieren. Kein automatisches Übernehmen.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
