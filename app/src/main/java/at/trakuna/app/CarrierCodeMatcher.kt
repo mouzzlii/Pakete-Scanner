@@ -186,10 +186,11 @@ object CarrierCodeMatcher {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
             val isGs1Code128 = raw.trimStart().startsWith("]C1")
 
-            // Keep the historically observed Z-prefixed GLS TrackID path for
-            // plain Code 128 values, but do not infer GLS from Code 39 or
-            // GS1-128 custom references: GLS ShipIT documents both Code 39
-            // and EAN-128 as optional customer-reference barcodes.
+            // Compatibility path for the Z-prefixed GLS Code 128 values
+            // previously observed in this project. The official ShipIT API
+            // describes TrackID as eight alphanumeric characters; it does not
+            // promise that every GLS TrackID begins with Z. Other values must
+            // be resolved from Primary2D structure or confirmed manually.
             if (
                 source == "Barcode:CODE_128" &&
                 !isGs1Code128 &&
@@ -275,17 +276,9 @@ object CarrierCodeMatcher {
         }
         return candidates.singleOrNull()?.takeIf { candidate ->
             val isEightCharacterTrackId = Regex("^[A-Z0-9]{8}$").matches(candidate)
-            if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39")) {
-                // GLS ShipIT TrackID is an eight-character alphanumeric value.
-                // Require both letters and digits. This only proposes GLS:
-                // the operator must confirm the label before adding the parcel.
-                isEightCharacterTrackId
-            } else {
-                // A 2D payload must already have explicit GLS/ShipIT context
-                // (checked above); within that structured context, accept the
-                // documented eight-character alphanumeric TrackID field.
-                isEightCharacterTrackId
-            }
+            // This branch is used only for 2D payloads carrying explicit
+            // GLS/ShipIT context (checked above).
+            isEightCharacterTrackId
         }
     }
 
