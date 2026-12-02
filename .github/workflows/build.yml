@@ -93,7 +93,7 @@ jobs:
             echo "::error::Der Google-Code-Scanner darf keinen eigenen CameraX-Aufrufpfad enthalten."
             exit 1
           fi
-          if grep -Eq 'IppPrinterProbe\.probe|IppPrintJobSender\.sendPdf|printerDiscovery\.start|Settings\.ACTION_BLUETOOTH_SETTINGS' "$activity"; then
+          if grep -R -Eq 'IppPrinterProbe\.probe|IppPrintJobSender\.sendPdf|printerDiscovery\.start|Settings\.ACTION_BLUETOOTH_SETTINGS|PrintManager\.print' app/src/main/java; then
             echo "::error::V4 TEST ONLY enthält einen aktiven Drucker-/Bluetooth-Aufrufpfad."
             exit 1
           fi
