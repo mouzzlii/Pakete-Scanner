@@ -661,15 +661,8 @@ class MainActivity : ComponentActivity() {
                 status = "Kein gültiges Paketlabel erkannt. Produktcodes, fremde QR-Codes und unbekannte Barcodes werden ignoriert. Bitte den vollständigen Paketaufkleber scannen."
                 return
             }
-            val unresolved2d = CarrierCodeMatcher.isUnresolved2dPayload(raw, source)
-            // Keep an unknown but readable QR/2D payload in the review dialog.
-            // Never infer a provider from generic substrings in a 2D payload;
-            // the operator must inspect/edit the value and choose the provider.
+            // Unknown 2D payloads were already rejected by the parcel-label gate.
             val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
-            if (unresolved2d && normalized.length > 120) {
-                status = "Unbekannter 2D-Code erkannt. Der Inhalt ist zu lang für eine sichere manuelle Prüfung; bitte Sendungsnummer am Etikett manuell eingeben."
-                return
-            }
             if (normalized.isBlank() || normalized.length > 120) {
                 status = if (source == "QR-Code" || source == "DataMatrix" || source == "PDF417") {
                     "2D-Code gelesen, aber keine eindeutige Sendungsnummer erkannt. Es wird nichts falsch weitergeleitet."
@@ -679,18 +672,12 @@ class MainActivity : ComponentActivity() {
                 return
             }
             reviewCode = normalized
-            reviewCarrier = if (unresolved2d) {
-                ""
-            } else {
-                explicitlySelectedCarrier.takeIf { it in providers }
-                    ?: payloadMatch?.carrier
-                    ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
-            }
+            reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
+                ?: payloadMatch?.carrier
+                ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
             reviewSource = source
             reviewVisible = true
-            status = if (unresolved2d) {
-                "Unbekannter QR-/2D-Inhalt: bitte Sendungsnummer prüfen oder bearbeiten und Paketpartner selbst auswählen. Keine automatische Zuordnung."
-            } else ""
+            status = ""
         }
 
         fun openNextMultiScanCandidate() {
@@ -1504,7 +1491,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (isTwoDimensionalReview) {
                                         Text(
-                                            "2D-/QR-Inhalt: nicht automatisch zugeordnet. Kunden-, Auftrags- und Retourenreferenzen können wie Trackingnummern aussehen. Bitte nur die echte Sendungsnummer übernehmen und den Paketpartner am Etikett prüfen.",
+                                            "Paketdienstbezogener 2D-Code erkannt. Prüfe die extrahierte Sendungsnummer und vergleiche den Paketpartner mit dem vollständigen Etikett.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Copper
                                         )
