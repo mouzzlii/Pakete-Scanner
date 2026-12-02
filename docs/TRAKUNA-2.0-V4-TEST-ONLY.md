@@ -4,7 +4,7 @@
 **Testbuild-Kennzeichnung:** V4 TEST ONLY  
 **Android package:** `at.trakuna.app`  
 **Android versionName:** `2.0`  
-**Android versionCode:** `38` (monotoner interner Update-Zähler; nicht die Produktversion)  
+**Android versionCode:** `39` (monotoner interner Update-Zähler; nicht die Produktversion)  
 **Kanonisches Repository:** `mouzzlii/Pakete-Scanner`  
 **Arbeits-PR:** [#30 – Google Code Scanner und sichere Paketdienst-Erkennung](https://github.com/mouzzlii/Pakete-Scanner/pull/30)  
 **Stand:** 02.12.2026

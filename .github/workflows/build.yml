@@ -2,10 +2,6 @@
 name: Build TRAKUNA 2.0
 
 on:
-  push:
-    branches:
-      - phoenix-rebuild
-      - feat/trakuna-camerax-multi-scan-2026-12-01
   pull_request:
     branches:
       - feat/trakuna-printer-setup-integration-2026-12-01
@@ -28,6 +24,28 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Stabilen Test-Debug-Schlüssel wiederherstellen
+        id: test-signing-key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: trakuna-v4-test-debug-keystore-v1
+
+      - name: Test-Debug-Schlüssel bei Cache-Miss erstellen
+        if: steps.test-signing-key.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.android
+          keytool -genkeypair -v \
+            -keystore ~/.android/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=TRAKUNA Test Debug,O=TRAKUNA,C=AT" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
 
       - name: Android SDK einrichten
         uses: android-actions/setup-android@v4
@@ -61,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'versionName = "2.0"' app/build.gradle.kts
-          grep -Fq 'versionCode = 38' app/build.gradle.kts
+          grep -Fq 'versionCode = 39' app/build.gradle.kts
           grep -Fq 'android:label="TRAKUNA V4 TEST ONLY"' app/src/main/AndroidManifest.xml
       - name: Unit Tests und Android Lint
         run: gradle testDebugUnitTest lintDebug
