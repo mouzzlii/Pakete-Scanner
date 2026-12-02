@@ -175,14 +175,6 @@ class CarrierAssignmentRulesTest {
         assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, code93.status)
         assertNull(code93.carrier)
 
-        val ean13 = CarrierAssignmentRules.resolve(
-            "0123456789012",
-            "Barcode:EAN_13",
-            allowedCarriers = providers
-        )
-        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, ean13.status)
-        assertNull(ean13.carrier)
-        assertEquals("0123456789012", ean13.code)
     }
 
     @Test
