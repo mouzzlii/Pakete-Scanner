@@ -10,7 +10,7 @@ class CarrierCodeMatcherTest {
     fun mixedEightCharacterGlsTrackIdShapeNeedsManualConfirmation() {
         // The Austrian workflow expects mixed letters and digits for an
         // isolated GLS TrackID candidate; it still needs operator confirmation.
-        listOf("Z1A2B3C4", "Z4EIOR5P", "AB12CD34").forEach { value ->
+        listOf("Z1A2B3C4", "Z4EIOR5P", "Z7M8FBSZ", "AB12CD34").forEach { value ->
             val result = CarrierAssignmentRules.resolve(
                 value, "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
             )
@@ -39,6 +39,14 @@ class CarrierCodeMatcherTest {
         assertEquals(
             setOf("GLS"),
             CarrierCodeMatcher.candidatesForScan("Z4EIOR5P", "Barcode:CODE_39")
+        )
+        assertEquals(
+            setOf("GLS"),
+            CarrierCodeMatcher.candidatesForScan("Z7M8FBSZ", "Barcode:CODE_128")
+        )
+        assertEquals(
+            setOf("GLS"),
+            CarrierCodeMatcher.candidatesForScan("Z7M8FBSZ", "Barcode:CODE_39")
         )
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidatesForScan("206200100109", "Barcode:CODE_128"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidatesForScan("31220879741", "Barcode:CODE_128"))
