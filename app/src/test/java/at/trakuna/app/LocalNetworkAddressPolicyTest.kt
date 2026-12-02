@@ -15,16 +15,19 @@ class LocalNetworkAddressPolicyTest {
         assertTrue(LocalNetworkAddressPolicy.isAllowed(address("192.168.1.50")))
     }
 
-    @Test fun allowsLinkLocalAndLoopbackIpv4() {
+    @Test fun allowsLinkLocalIpv4() {
         assertTrue(LocalNetworkAddressPolicy.isAllowed(address("169.254.1.2")))
-        assertTrue(LocalNetworkAddressPolicy.isAllowed(address("127.0.0.1")))
+    }
+
+    @Test fun rejectsLoopbackIpv4AndIpv6() {
+        assertFalse(LocalNetworkAddressPolicy.isAllowed(address("127.0.0.1")))
+        assertFalse(LocalNetworkAddressPolicy.isAllowed(address("::1")))
     }
 
     @Test fun allowsPrivateIpv6Ranges() {
         assertTrue(LocalNetworkAddressPolicy.isAllowed(address("fc00::1")))
         assertTrue(LocalNetworkAddressPolicy.isAllowed(address("fd12:3456::1")))
         assertTrue(LocalNetworkAddressPolicy.isAllowed(address("fe80::1")))
-        assertTrue(LocalNetworkAddressPolicy.isAllowed(address("::1")))
     }
 
     @Test fun rejectsPublicAndSharedIpv4Addresses() {
