@@ -12,6 +12,17 @@ class CarrierAssignmentRulesTest {
     )
 
     @Test
+    fun glsManualSelectionIsTemporarilyRejectedDuringCleanRestart() {
+        val result = CarrierAssignmentRules.resolve(
+            "Z4EIOR5P", "Barcode:CODE_128",
+            manualCarrier = "GLS", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.INVALID, result.status)
+        assertEquals("GLS", result.selectedCarrier)
+        assertTrue(result.message.contains("vorübergehend deaktiviert"))
+    }
+
+    @Test
     fun recognizesAustrianPostIdentCodeUsingOfficialV63ChecksumExample() {
         // 10 + customer reference + sequential number + PPC 01 + postcode 1010 + check digit 3
         val result = CarrierAssignmentRules.resolve(
