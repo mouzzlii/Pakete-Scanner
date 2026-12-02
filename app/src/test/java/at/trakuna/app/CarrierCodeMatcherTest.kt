@@ -40,10 +40,15 @@ class CarrierCodeMatcherTest {
             setOf("GLS"),
             CarrierCodeMatcher.candidatesForScan("Z4EIOR5P", "Barcode:CODE_39")
         )
-        assertTrue(CarrierCodeMatcher.candidatesForScan("206200100109", "Barcode:CODE_128").contains("GLS"))
-        assertTrue(CarrierCodeMatcher.candidatesForScan("31220879741", "Barcode:CODE_128").contains("GLS"))
+        assertEquals(setOf("GLS"), CarrierCodeMatcher.candidatesForScan("206200100109", "Barcode:CODE_128"))
+        assertEquals(setOf("GLS"), CarrierCodeMatcher.candidatesForScan("31220879741", "Barcode:CODE_128"))
         assertTrue(CarrierCodeMatcher.candidatesForScan("31220879741", "Barcode:CODE_93").isEmpty())
         assertTrue(CarrierCodeMatcher.candidatesForScan("12345678", "Barcode:CODE_128").isEmpty())
+        assertTrue(CarrierCodeMatcher.candidatesForScan("123456789", "Barcode:CODE_128").isEmpty())
+        assertTrue(CarrierCodeMatcher.candidatesForScan("1234567890", "Barcode:CODE_128").isEmpty())
+        assertTrue(CarrierCodeMatcher.candidatesForScan("12345678901234", "Barcode:CODE_128").isEmpty())
+        assertTrue(CarrierCodeMatcher.candidatesForScan("]C1%0004030" + "0".repeat(20), "Barcode:CODE_128").isEmpty())
+        assertEquals(setOf("UPS"), CarrierCodeMatcher.candidatesForScan("1Z9999999999999999", "Barcode:CODE_128"))
     }
 
     @Test
