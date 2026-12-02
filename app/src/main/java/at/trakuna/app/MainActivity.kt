@@ -4,7 +4,6 @@ import android.content.Intent
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import android.provider.Settings
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.RectF
@@ -28,9 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -566,136 +562,6 @@ class MainActivity : ComponentActivity() {
         var warehouseStatus by remember { mutableStateOf("EINGELAGERT") }
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
-        var printerHost by remember { mutableStateOf(getSharedPreferences("trakuna-printer", MODE_PRIVATE).getString("host", "") ?: "") }
-        var printerPort by remember { mutableStateOf(getSharedPreferences("trakuna-printer", MODE_PRIVATE).getString("port", "631") ?: "631") }
-        var printerResourcePath by remember { mutableStateOf(getSharedPreferences("trakuna-printer", MODE_PRIVATE).getString("path", "/ipp/print") ?: "/ipp/print") }
-        var printerSecure by remember { mutableStateOf(getSharedPreferences("trakuna-printer", MODE_PRIVATE).getBoolean("secure", false)) }
-        var printerStatus by remember { mutableStateOf("Noch kein Drucker ausgewählt.") }
-        var printerPdfSupported by remember { mutableStateOf(false) }
-        var printerMediaKeyword by remember { mutableStateOf<String?>(null) }
-        var printerAcceptingJobs by remember { mutableStateOf<Boolean?>(null) }
-        var printerBusy by remember { mutableStateOf(false) }
-        var discoveredPrinters by remember { mutableStateOf(emptyList<DiscoveredPrinter>()) }
-        val printerScope = rememberCoroutineScope()
-        val printerDiscovery = remember {
-            PrinterDiscovery(
-                applicationContext,
-                onPrinterFound = { found ->
-                    discoveredPrinters = (discoveredPrinters.filterNot { it.key == found.key } + found).take(20)
-                },
-                onStatus = { printerStatus = it }
-            )
-        }
-        DisposableEffect(printerDiscovery) {
-            onDispose { printerDiscovery.close() }
-        }
-
-        LaunchedEffect(printerHost, printerPort, printerResourcePath, printerSecure) {
-            getSharedPreferences("trakuna-printer", MODE_PRIVATE).edit()
-                .putString("host", printerHost)
-                .putString("port", printerPort)
-                .putString("path", printerResourcePath)
-                .putBoolean("secure", printerSecure)
-                .apply()
-        }
-
-
-
-        fun probeSelectedPrinter() {
-            val host = printerHost.trim()
-            val port = printerPort.toIntOrNull()
-            val path = printerResourcePath.trim()
-            if (host.isBlank() || port == null || port !in 1..65535 || !path.startsWith("/") ||
-                path.length > 200 || path.contains("..") || path.contains('\\') ||
-                path.contains('?') || path.contains('#') || path.any { it.isISOControl() }) {
-                printerStatus = "Bitte IP-Adresse, gültigen IPP-Port und sicheren Ressourcenpfad prüfen."
-                printerPdfSupported = false
-                printerMediaKeyword = null
-                printerAcceptingJobs = null
-                return
-            }
-            printerBusy = true
-            printerPdfSupported = false
-            printerMediaKeyword = null
-            printerAcceptingJobs = null
-            printerStatus = "Prüfe Drucker und unterstützte Etikettenformate …"
-            printerScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching { IppPrinterProbe.probe(host, port, path, printerSecure) }
-                }
-                printerBusy = false
-                result.fold(
-                    onSuccess = { capabilities ->
-                        printerPdfSupported = capabilities.documentFormats.any { it.equals("application/pdf", true) }
-                        printerMediaKeyword = StandardLabelFormat.findSupportedMedia(capabilities.media)
-                        printerAcceptingJobs = capabilities.acceptingJobs
-                        printerStatus = capabilities.summary()
-                        DiagnosticLog.record(
-                            this@MainActivity,
-                            "INFO",
-                            "Drucker-IPP",
-                            "Druckerfähigkeiten abgefragt; keine Paket- oder Adressdaten protokolliert."
-                        )
-                    },
-                    onFailure = { error ->
-                        printerStatus = "Druckerprüfung fehlgeschlagen: ${error.message ?: "Protokollfehler"}"
-                        DiagnosticLog.record(this@MainActivity, "WARN", "Drucker-IPP", "Druckerfähigkeitsabfrage fehlgeschlagen.")
-                    }
-                )
-            }
-        }
-
-        fun submitDirectPrint(parcels: List<ParcelEntry>) {
-            val selectedCarriers = parcels.map { it.carrier }.distinct()
-            if (selectedCarriers.size > 1) {
-                printMessage = "Ein Druckauftrag darf nur Sendungen eines Paketdienstes enthalten. Bitte Anbieter trennen, damit kein falsches Etikett gedruckt wird."
-                return
-            }
-            val file = incomingLabel
-            if (file == null || !file.isFile || !printerPdfSupported || printerMediaKeyword == null || printerAcceptingJobs != true ||
-                printerHost.isBlank() || printerBusy) {
-                printMessage = "Kein bestätigter, PDF-fähiger und aufnahmebereiter Drucker ausgewählt. Bitte zuerst unter Einstellungen den Drucker prüfen."
-                return
-            }
-            if (file.length() !in 6..(20L * 1024L * 1024L)) {
-                printMessage = "Das Etikett überschreitet die zulässige Dateigröße oder ist leer."
-                return
-            }
-            val host = printerHost.trim()
-            val port = printerPort.toIntOrNull() ?: return
-            val path = printerResourcePath.trim()
-            val secure = printerSecure
-            val mediaKeyword = printerMediaKeyword ?: return
-            printerBusy = true
-            printMessage = "Sende Etikett direkt an den ausgewählten Netzwerkdrucker …"
-            printerScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching {
-                        IppPrintJobSender.sendPdf(
-                            host = host,
-                            port = port,
-                            resourcePath = path,
-                            secure = secure,
-                            mediaKeyword = mediaKeyword,
-                            pdfBytes = file.readBytes()
-                        )
-                    }
-                }
-                printerBusy = false
-                result.fold(
-                    onSuccess = { accepted ->
-                        printMessage = "${accepted.summary()}. Der Drucker hat den Auftrag angenommen; der physische Ausdruck ist damit noch nicht bestätigt."
-                        auditEvent("DRUCKAUFTRAG_ANGENOMMEN", detail = "IPP-Auftrag angenommen · ${parcels.size} zugeordnete Sendung(en).")
-                        DiagnosticLog.record(this@MainActivity, "INFO", "Drucker-IPP", "Druckauftrag vom Drucker angenommen.")
-                    },
-                    onFailure = { error ->
-                        printMessage = "Druckauftrag nicht bestätigt: ${error.message ?: "Verbindungs- oder Protokollfehler"}"
-                        DiagnosticLog.record(this@MainActivity, "WARN", "Drucker-IPP", "Direkter Druckauftrag fehlgeschlagen.")
-                    }
-                )
-            }
-        }
-
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
         var selectedHandoffReady by remember { mutableStateOf(false) }
@@ -1058,89 +924,15 @@ class MainActivity : ComponentActivity() {
                                 else printConfirmVisible = true
                             } else printMessage = "Bitte zuerst ein PDF-/Bildetikett aus dem Geschäftskundenportal importieren."
                         },
-                        enabled = incomingLabel != null && printerPdfSupported && printerMediaKeyword != null && printerAcceptingJobs == true && !printerBusy,
+                        enabled = incomingLabel != null,
                         modifier = Modifier.fillMaxWidth().background(Gold, RoundedCornerShape(12.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
-                    ) { Text(if (printerBusy) "DRUCKAUFTRAG LÄUFT …" else "ETIKETT DIREKT DRUCKEN", fontWeight = FontWeight.Bold) }
-                    if (incomingLabel != null && (!printerPdfSupported || printerAcceptingJobs != true)) {
-                        TextButton(onClick = { activePage = "MEHR" }, modifier = Modifier.fillMaxWidth()) {
-                            Text("ZUERST DRUCKER IN DEN EINSTELLUNGEN EINRICHTEN", color = ElectricBlue)
-                        }
-                    }
+                    ) { Text("DRUCKSIMULATION AUSFÜHREN", fontWeight = FontWeight.Bold) }
                     if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
                     }
                     if (activePage == "MEHR") {
                     Text("EINSTELLUNGEN", color = Gold, fontWeight = FontWeight.Bold)
-                    PrinterSetupSection(
-                        host = printerHost,
-                        port = printerPort,
-                        resourcePath = printerResourcePath,
-                        secure = printerSecure,
-                        status = printerStatus,
-                        discoveredPrinters = discoveredPrinters,
-                        pdfSupported = printerPdfSupported,
-                        standardMedia = printerMediaKeyword,
-                        acceptingJobs = printerAcceptingJobs,
-                        onSearch = {
-                            discoveredPrinters = emptyList()
-                            printerDiscovery.start()
-                        },
-                        onStopSearch = { printerDiscovery.stop() },
-                        onSelect = { found ->
-                            printerPdfSupported = false
-                            printerMediaKeyword = null
-                            printerAcceptingJobs = null
-                            printerStatus = "Drucker ausgewählt. Bitte Fähigkeiten prüfen."
-                            printerHost = found.host
-                            when (found.serviceType.lowercase()) {
-                                "_ipp._tcp." -> {
-                                    printerPort = found.port.toString()
-                                    printerResourcePath = found.metadata.resourcePath ?: "/ipp/print"
-                                    printerSecure = false
-                                }
-                                "_ipps._tcp." -> {
-                                    printerPort = found.port.toString()
-                                    printerResourcePath = found.metadata.resourcePath ?: "/ipp/print"
-                                    printerSecure = true
-                                }
-                                else -> {
-                                    printerStatus = "Dienst erkannt (${found.metadata.protocolLabel}); dieser Anschluss ist kein bestätigter IPP-Druckendpunkt."
-                                    printerPdfSupported = false
-                                    printerAcceptingJobs = null
-                                }
-                            }
-                        },
-                        onHostChange = {
-                            printerHost = it
-                            printerPdfSupported = false
-                            printerMediaKeyword = null
-                            printerAcceptingJobs = null
-                        },
-                        onPortChange = {
-                            printerPort = it.filter(Char::isDigit).take(5)
-                            printerPdfSupported = false
-                            printerMediaKeyword = null
-                            printerAcceptingJobs = null
-                        },
-                        onPathChange = {
-                            printerResourcePath = it
-                            printerPdfSupported = false
-                            printerMediaKeyword = null
-                            printerAcceptingJobs = null
-                        },
-                        onToggleSecure = {
-                            printerSecure = !printerSecure
-                            printerPdfSupported = false
-                            printerMediaKeyword = null
-                            printerAcceptingJobs = null
-                        },
-                        onProbe = { probeSelectedPrinter() },
-                        onPrint = { activePage = "DRUCKEN" },
-                        onBluetoothSettings = {
-                            runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-                                .onFailure { printerStatus = "Bluetooth-Einstellungen konnten nicht geöffnet werden." }
-                        }
-                    )
+                    PrinterSetupSection()
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Panel)
@@ -1585,14 +1377,14 @@ class MainActivity : ComponentActivity() {
                             title = { Text("ETIKETTENDRUCK BESTÄTIGEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("${selectedParcels.size} Paket(e) sind ausgewählt. Das importierte PDF wird einmal an den ausgewählten Drucker gesendet:")
+                                    Text("${selectedParcels.size} Paket(e) sind ausgewählt. TEST ONLY: Es wird kein Druckauftrag gesendet. Die Simulation prüft nur die verfügbaren Testdaten:")
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
                                     Text("Importiertes Etikett: $incomingLabelName")
                                     Text("Anbieter: ${selectedParcels.map { it.carrier }.distinct().singleOrNull() ?: "nicht eindeutig"}")
-                                    Text("Bitte vor dem Senden prüfen, dass das importierte Etikett genau zu diesem Anbieter und den ausgewählten Sendungen gehört. TRAKUNA kann die Zuordnung des PDF-Inhalts noch nicht automatisch beweisen.")
-                                    Text("Das Etikett wurde auf ca. 100 × 150 mm normalisiert. Eine Druckerannahme bestätigt noch nicht den physischen Ausdruck.")
+                                    Text("Bitte prüfen, ob das importierte Etikett zum Anbieter und zur Auswahl gehört. TRAKUNA kann die Zuordnung des PDF-Inhalts noch nicht automatisch beweisen.")
+                                    Text("Das Etikett wurde für den Test auf ca. 100 × 150 mm normalisiert. Es wird kein Drucker angesprochen.")
                                 }
                             },
                             confirmButton = {
@@ -1601,8 +1393,8 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
                                     }
-                                    submitDirectPrint(selectedParcels)
-                                }, enabled = printerPdfSupported && printerMediaKeyword != null && printerAcceptingJobs == true && !printerBusy && selectedParcels.map { it.carrier }.distinct().size <= 1) { Text("JETZT DRUCKEN") }
+                                    printLabel(selectedParcels)
+                                }) { Text("DRUCKSIMULATION AUSFÜHREN") }
                             },
                             dismissButton = {
                                 Row {
@@ -1617,17 +1409,17 @@ class MainActivity : ComponentActivity() {
                             onDismissRequest = { printConfirmVisible = false },
                             title = { Text("ETIKETTENDRUCK BESTÄTIGEN") },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Das Etikett wird direkt an den ausgewählten IPP-/IPPS-Netzwerkdrucker gesendet.")
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("TEST ONLY: Es wird kein Netzwerkdrucker angesprochen und kein Druckauftrag gesendet. Es läuft ausschließlich eine lokale Simulation.")
                                     Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
-                                    Text("Bitte vor dem Senden selbst prüfen, dass das PDF zum gewünschten Paketdienst gehört. Die Anbieterzuordnung des PDF-Inhalts wird noch nicht automatisch erkannt.")
-                                    Text("Der Drucker muss PDF und das Format 100 × 150 mm unterstützen. Eine Annahmebestätigung ist kein Nachweis des physischen Ausdrucks.")
+                                    Text("Bitte selbst prüfen, ob das PDF zum gewünschten Paketdienst gehört. Die Anbieterzuordnung des PDF-Inhalts wird noch nicht automatisch erkannt.")
+                                    Text("Ein realer Drucker, eine Verbindung und ein physischer Ausdruck werden in diesem Testbuild nicht geprüft.")
                                 }
                             },
                             confirmButton = {
                                 TextButton(onClick = {
                                     printConfirmVisible = false
-                                    submitDirectPrint(selectedParcels)
-                                }, enabled = printerPdfSupported && printerAcceptingJobs == true && !printerBusy) { Text("JETZT DRUCKEN") }
+                                    printLabel(selectedParcels)
+                                }) { Text("DRUCKSIMULATION AUSFÜHREN") }
                             },
                             dismissButton = {
                                 Row {
