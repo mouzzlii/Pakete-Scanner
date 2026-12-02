@@ -153,15 +153,26 @@ object CarrierCodeMatcher {
      * Only complete tokens that independently match a known carrier format are accepted.
      */
     fun resolvePayload(raw: String, source: String = ""): CarrierPayloadMatch? {
-        // A ShipIT country-prefixed 2D payload is a structured label, not a
-        // bag of carrier-like tokens. Accept the verified Austrian matrix only;
-        // reject malformed/foreign variants without generic fallback matching.
-        val normalizedPayload = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
-        if (Regex("^A[A-Z]{2}\\s").containsMatchIn(normalizedPayload)) {
-            if (!Regex("^AAT\\s").containsMatchIn(normalizedPayload)) return null
-            val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
-                ?: return null
-            return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
+        // DPD prints its official Aztec payload as an ISO/IEC 15434 message.
+        // Parse the structured ParcelNumber field before rejecting unknown
+        // two-dimensional payloads or normalizing their control separators.
+        if (source == "Aztec") {
+            val dpdParcelNumber = dpdParcelNumberFromAztec(raw)
+            if (dpdParcelNumber != null) return CarrierPayloadMatch("DPD", dpdParcelNumber)
+        }
+
+        // GLS ShipIT Primary2D differs by origin/destination/service. Official
+        // examples include both Austrian labels with a separate TrackID field
+        // and German labels where the TrackID is appended to the third field.
+        // Use the documented A+country / routing-code prefix and extract the
+        // unique eight-character TrackID followed by the GLS "AA" marker.
+        val normalizedPayload = withoutAimIdentifier(raw).uppercase(java.util.Locale.ROOT)
+        if (
+            source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec") &&
+            Regex("^A[A-Z]{2}\\s").containsMatchIn(normalizedPayload)
+        ) {
+            val glsTrackId = glsTrackIdFromPrimary2d(raw) ?: return null
+            return CarrierPayloadMatch("GLS", glsTrackId)
         }
 
         // An isolated eight-character TrackID shape is not unique to GLS.
@@ -257,10 +268,7 @@ object CarrierCodeMatcher {
                 .toList()
         }
         return candidates.singleOrNull()?.takeIf { candidate ->
-            val isEightCharacterTrackId =
-                Regex("^[A-Z0-9]{8}$").matches(candidate) &&
-                    candidate.any(Char::isLetter) &&
-                    candidate.any(Char::isDigit)
+            val isEightCharacterTrackId = Regex("^[A-Z0-9]{8}$").matches(candidate)
             if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39")) {
                 // GLS ShipIT TrackID is an eight-character alphanumeric value.
                 // Require both letters and digits. This only proposes GLS:
@@ -287,27 +295,54 @@ object CarrierCodeMatcher {
     }
 
     /**
-     * Parses the seven-field Austrian GLS ShipIT Primary2D sample layout.
-     *
-     * The country marker must be AAT and the TrackID must occupy its own
-     * complete field immediately before the AA marker. Numeric ParcelNumber
-     * and Primary1D values are intentionally not interpreted as TrackIDs.
+     * Extracts the GLS TrackID from official ShipIT Primary2D payloads.
+     * GLS documents this as an eight-character alphanumeric parcel identifier.
+     * The Primary2D field layout varies with shipment origin, destination and
+     * services, so do not hard-code the Austrian seven-token sample layout.
      */
-    private fun glsTrackIdFromAustrianPrimary2d(raw: String): String? {
-        val payload = raw.trim().removePrefix("]Q3").trim().uppercase(java.util.Locale.ROOT)
-        val fields = payload.split(Regex("\\s+"))
-        if (fields.size != 7) return null
-        if (fields[0] != "AAT") return null
-        if (!Regex("^[0-9]{3}AT$").matches(fields[1])) return null
-        if (!Regex("^[A-Z0-9]+$").matches(fields[2])) return null
+    private fun glsTrackIdFromPrimary2d(raw: String): String? {
+        val payload = withoutAimIdentifier(raw)
+            .replace('\u001d', ' ')
+            .replace('\u001f', ' ')
+            .trim()
+            .uppercase(java.util.Locale.ROOT)
+        val fields = payload.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (fields.size < 5) return null
+        if (!Regex("^A[A-Z]{2}$").matches(fields[0])) return null
+        if (!Regex("^[0-9]{3}[A-Z]{2}$").matches(fields[1])) return null
 
-        val trackIdMatch = Regex("^([A-Z0-9]{8})AA[A-Z]?$").matchEntire(fields[3])
-            ?: return null
-        if (!fields[4].all(Char::isDigit)) return null
-        if (!fields[5].all(Char::isDigit)) return null
-        if (!fields[6].all(Char::isDigit)) return null
-        return trackIdMatch.groupValues[1]
+        val candidates = Regex("([A-Z0-9]{8})AA[A-Z]?")
+            .findAll(fields.drop(2).joinToString(""))
+            .map { it.groupValues[1] }
+            .distinct()
+            .toList()
+        return candidates.singleOrNull()
     }
+
+    /**
+     * DPD's official Aztec label payload uses ISO/IEC 15434:
+     * message header ]> + RS, format 01, version 02, then GS-separated
+     * fields. Field 6 (after destination ZIP, country and service) is the
+     * 14-character ParcelNumber. Control characters are structural here.
+     */
+    private fun dpdParcelNumberFromAztec(raw: String): String? {
+        val payload = withoutAimIdentifier(raw)
+        if (!payload.startsWith("]>\u001e")) return null
+        val body = payload.substring(3)
+        val formatTrailer = body.indexOf('\u001e')
+        if (formatTrailer < 0) return null
+
+        val fields = body.substring(0, formatTrailer).split('\u001d')
+        if (fields.size < 6) return null
+        if (fields[0] != "01" || fields[1] != "02") return null
+        if (!Regex("^[0-9]{3}$").matches(fields[3])) return null
+        if (!Regex("^[A-Z0-9]{3}$").matches(fields[4])) return null
+        return fields[5].takeIf { Regex("^[A-Z0-9]{14}$").matches(it) }
+    }
+
+    /** Removes known AIM symbology identifiers returned by some scanners. */
+    private fun withoutAimIdentifier(raw: String): String =
+        raw.trim().replace(Regex("^\\](?:Q3|d2|z0|L3|C1|C0|D2)"), "")
 
     /**
      * Extract the actual DPD tracking number from its complete 28-character
@@ -320,15 +355,16 @@ object CarrierCodeMatcher {
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
         if (code.length != 28) return null
-        // DPD requires the identification tag to come from its routing
-        // database. Without that table, accept only the two tags observed in
-        // the user's real label samples; unknown alphanumeric tags fail closed.
-        if (code.first() !in setOf('%', 'A')) return null
+        // The first character is DPD's routing-database identification tag;
+        // its value is not a universal constant, so do not hard-code observed
+        // values. The remaining fields follow the official 1+7+14+3+3 layout.
+        val tag = code.first()
+        if (!(tag.isLetterOrDigit() || tag == '%' || tag == '!')) return null
         if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
-        // DPD defines the tracking field as 4 alphanumeric + 10 numeric characters.
         if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(trackingNumber)) return null
-        if (!Regex("^[0-9]{6}$").matches(code.substring(22, 28))) return null
+        if (!code.substring(22, 25).all(Char::isDigit)) return null
+        if (!code.substring(25, 28).all(Char::isDigit)) return null
         return trackingNumber
     }
 
