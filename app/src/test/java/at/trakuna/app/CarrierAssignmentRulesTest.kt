@@ -10,69 +10,61 @@ class CarrierAssignmentRulesTest {
     )
 
     @Test
-    fun automaticallyAssignsConfirmedGlsNumericAndAlphanumericLabels() {
-        val numeric = CarrierAssignmentRules.resolve(
-            "31220879741", "Barcode:CODE_128", allowedCarriers = providers
-        )
-        assertEquals(CarrierAssignmentStatus.AUTOMATIC, numeric.status)
-        assertEquals("GLS", numeric.carrier)
-        assertEquals("31220879741", numeric.code)
-
-        val alpha = CarrierAssignmentRules.resolve(
-            "Z4EIOR5P", "Barcode:CODE_128", allowedCarriers = providers
-        )
-        assertEquals(CarrierAssignmentStatus.AUTOMATIC, alpha.status)
-        assertEquals("GLS", alpha.carrier)
-        assertEquals("Z4EIOR5P", alpha.code)
-    }
-
-    @Test
-    fun doesNotMisassignUnconfirmedNumberOrAmbiguousNumericLengthsToGls() {
-        val oldFalsePositive = CarrierAssignmentRules.resolve(
-            "8721335813708", "Barcode:CODE_128", allowedCarriers = providers
-        )
-        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, oldFalsePositive.status)
-        assertNull(oldFalsePositive.carrier)
-
-        val overlapping = CarrierAssignmentRules.resolve(
-            "926026658768", "Barcode:CODE_128", allowedCarriers = providers
-        )
-        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, overlapping.status)
-        assertNull(overlapping.carrier)
-    }
-
-    @Test
-    fun automaticallyRecognizesObservedHermesBusinessNumber() {
+    fun automaticallyAssignsZPrefixedAlphanumericGlsTrackId() {
         val result = CarrierAssignmentRules.resolve(
-            "1041606105947440140304", "Barcode:CODE_128", allowedCarriers = providers
+            "Z1A2B3C4", "Barcode:CODE_128", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
+        assertEquals("GLS", result.carrier)
+        assertEquals("Z1A2B3C4", result.code)
+    }
+
+    @Test
+    fun keepsNumericGlsShapeManualAndRejectsUnrelatedThirteenDigitCode() {
+        val numeric = CarrierAssignmentRules.resolve(
+            "31220000001", "Barcode:CODE_128", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, numeric.status)
+        assertNull(numeric.carrier)
+
+        val unrelated = CarrierAssignmentRules.resolve(
+            "8721000000000", "Barcode:CODE_128", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, unrelated.status)
+        assertNull(unrelated.carrier)
+    }
+
+    @Test
+    fun automaticallyRecognizesHermesBusinessNumberFamily() {
+        val result = CarrierAssignmentRules.resolve(
+            "1041600000000000000000", "Barcode:CODE_128", allowedCarriers = providers
         )
         assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
         assertEquals("Hermes", result.carrier)
-        assertEquals("1041606105947440140304", result.code)
+        assertEquals("1041600000000000000000", result.code)
     }
 
     @Test
-    fun extractsOnlyTheVerifiedDpdTrackingNumberFromFullCode128Payload() {
+    fun extractsOnlyTheDpdTrackingFieldFromFullCode128Payload() {
+        val payload = "%0004030" + "0".repeat(20)
         val result = CarrierAssignmentRules.resolve(
-            "%000403006215303748826327040",
-            "Barcode:CODE_128",
-            allowedCarriers = providers
+            payload, "Barcode:CODE_128", allowedCarriers = providers
         )
         assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
         assertEquals("DPD", result.carrier)
-        assertEquals("06215303748826", result.code)
+        assertEquals("00000000000000", result.code)
     }
 
     @Test
     fun permitsManualFallbackButRejectsConflictWithUniqueScannerMatch() {
         val manual = CarrierAssignmentRules.resolve(
-            "926026658768", manualCarrier = "UPS", allowedCarriers = providers
+            "926000000000", manualCarrier = "UPS", allowedCarriers = providers
         )
         assertEquals(CarrierAssignmentStatus.MANUAL, manual.status)
         assertEquals("UPS", manual.carrier)
 
         val conflict = CarrierAssignmentRules.resolve(
-            "31220879741", "Barcode:CODE_128", "DPD", providers
+            "Z1A2B3C4", "Barcode:CODE_128", "DPD", providers
         )
         assertEquals(CarrierAssignmentStatus.CONFLICT, conflict.status)
         assertEquals("GLS", conflict.detectedCarrier)
@@ -93,14 +85,14 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
-    fun supportsTheVerifiedHermesShop2ShopQrContext() {
+    fun supportsHermesShop2ShopQrContext() {
         val result = CarrierAssignmentRules.resolve(
-            "HERMES SHOP2SHOP 1041606105947440140304",
+            "HERMES SHOP2SHOP 1041600000000000000000",
             "QR-Code",
             allowedCarriers = providers
         )
         assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
         assertEquals("Hermes", result.carrier)
-        assertEquals("1041606105947440140304", result.code)
+        assertEquals("1041600000000000000000", result.code)
     }
 }
