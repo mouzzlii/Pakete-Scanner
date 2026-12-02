@@ -129,6 +129,30 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun doesNotTreatOptionalGlsCode39ReferenceAsTrackingId() {
+        val result = CarrierAssignmentRules.resolve(
+            "Z1A2B3C4",
+            "Barcode:CODE_39",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, result.status)
+        assertTrue(result.message.contains("GLS"))
+    }
+
+    @Test
+    fun parsesDpdCode128WithUnseenRoutingIdentificationTag() {
+        val payload = "X0004030" + "0".repeat(20)
+        val result = CarrierAssignmentRules.resolve(
+            payload,
+            "Barcode:CODE_128",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
+        assertEquals("DPD", result.carrier)
+        assertEquals("00000000000000", result.code)
+    }
+
+    @Test
     fun parsesDpdAztecIso15434ParcelNumberWithStructuralSeparators() {
         val payload = "]>\\u001e01\\u001d02\\u001d8970\\u001d040\\u001d101\\u001d12345678901234\\u001dGEOP\\u001e07"
         val result = CarrierAssignmentRules.resolve(
