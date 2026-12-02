@@ -227,6 +227,33 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun manualDpdSelectionExtractsTrackingFieldFromUnknownButValidRouteBarcode() {
+        val payload = "X0004030" + "1234" + "1234567890" + "123" + "040"
+        assertEquals(28, payload.length)
+        val result = CarrierAssignmentRules.resolve(
+            payload,
+            "Barcode:CODE_128",
+            manualCarrier = "DPD",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.MANUAL, result.status)
+        assertEquals("DPD", result.carrier)
+        assertEquals("12341234567890", result.code)
+    }
+
+    @Test
+    fun refusesManualDpdAssignmentOfMalformedTwentyEightCharacterBarcode() {
+        val payload = "X0004030" + "A".repeat(20)
+        val result = CarrierAssignmentRules.resolve(
+            payload,
+            "Barcode:CODE_128",
+            manualCarrier = "DPD",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.INVALID, result.status)
+    }
+
+    @Test
     fun parsesDpdAztecIso15434ParcelNumberWithStructuralSeparators() {
         val payload = "]>\u001e01\u001d02\u001d8970\u001d040\u001d101\u001d12345678901234\u001dGEOP\u001e07"
         val result = CarrierAssignmentRules.resolve(
