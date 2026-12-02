@@ -33,7 +33,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
             .startScan()
             .addOnSuccessListener { barcode ->
                 val raw = barcode.rawValue?.takeIf { it.isNotBlank() && it.length <= 4096 }
-                val source = raw?.let { sourceFor(barcode.format) }
+                val source = raw?.let { GoogleBarcodeSource.forFormat(barcode.format) }
                 if (raw != null && source != null) {
                     setResult(Activity.RESULT_OK, resultIntent(raw, source))
                 } else {
@@ -67,7 +67,17 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         putStringArrayListExtra(EXTRA_EVIDENCE, arrayListOf())
     }
 
-    private fun sourceFor(format: Int): String? = when (format) {
+    companion object {
+        const val EXTRA_RAWS = "trakuna.google_scan.raws"
+        const val EXTRA_SOURCES = "trakuna.google_scan.sources"
+        const val EXTRA_CARRIERS = "trakuna.google_scan.carriers"
+        const val EXTRA_EVIDENCE = "trakuna.google_scan.evidence"
+    }
+}
+
+/** Pure symbology mapping, kept separate so unsupported retail codes stay excluded. */
+internal object GoogleBarcodeSource {
+    fun forFormat(format: Int): String? = when (format) {
         Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
         Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
         Barcode.FORMAT_QR_CODE -> "QR-Code"
@@ -75,12 +85,5 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         Barcode.FORMAT_PDF417 -> "PDF417"
         Barcode.FORMAT_AZTEC -> "Aztec"
         else -> null
-    }
-
-    companion object {
-        const val EXTRA_RAWS = "trakuna.google_scan.raws"
-        const val EXTRA_SOURCES = "trakuna.google_scan.sources"
-        const val EXTRA_CARRIERS = "trakuna.google_scan.carriers"
-        const val EXTRA_EVIDENCE = "trakuna.google_scan.evidence"
     }
 }
