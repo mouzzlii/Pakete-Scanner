@@ -187,7 +187,7 @@ object CarrierCodeMatcher {
         val candidates = if (source == "Barcode:CODE_128") {
             listOf(ParcelCodeNormalizer.normalize(normalized))
         } else {
-            Regex("(?<![A-Z0-9])Z[A-Z0-9]{7}(?![A-Z0-9])")
+            Regex("(?<![A-Z0-9])[A-Z0-9]{8}(?![A-Z0-9])")
                 .findAll(normalized)
                 .map { it.value }
                 .distinct()
