@@ -56,6 +56,13 @@ jobs:
             echo "::error::V4 TEST ONLY enthält einen aktiven Drucker-/Bluetooth-Aufrufpfad."
             exit 1
           fi
+      - name: TRAKUNA-2.0-Testversion und Paketkennung prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'versionName = "2.0"' app/build.gradle.kts
+          grep -Fq 'versionCode = 38' app/build.gradle.kts
+          grep -Fq 'android:label="TRAKUNA V4 TEST ONLY"' app/src/main/AndroidManifest.xml
       - name: Unit Tests und Android Lint
         run: gradle testDebugUnitTest lintDebug
 

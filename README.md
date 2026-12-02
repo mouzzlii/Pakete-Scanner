@@ -1,6 +1,6 @@
-# TRAKUNA 3.2.1.3
+# TRAKUNA 2.0 – V4 TEST ONLY
 
-Aktueller Entwicklungsstand und CI-Nachweis: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
+Aktueller Entwicklungsstand: [docs/TRAKUNA-2.0-V4-TEST-ONLY.md](docs/TRAKUNA-2.0-V4-TEST-ONLY.md).
 
 TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für Kundenannahme und Versandlabelerstellung.
 
@@ -23,7 +23,7 @@ TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für K
 
 Der Ablauf ist derzeit **teilautomatisiert**: Auswahl, Gruppierung, Portalnavigation, Rückgabe-Import und Druckweitergabe sind unterstützt. Die eigentliche Versandbuchung und Etikettenrückgabe über Carrier-APIs ist noch nicht implementiert.
 
-TRAKUNA bietet keine Live-Sendungsverfolgung. Ab Version 3.2.1.3 ist ein **optionales lokales Paketlager** vorgesehen: Lagerplatz und Abholstatus werden direkt am angenommenen Paket verwaltet. Das Modul ist standardmäßig deaktiviert und benötigt keinen externen Dienst. Eine Anbindung an ein externes Warenwirtschafts- oder Lagerverwaltungssystem ist nicht enthalten.
+TRAKUNA bietet keine Live-Sendungsverfolgung. Ein **optionales lokales Paketlager** ist verfügbar: Lagerplatz und Abholstatus werden direkt am angenommenen Paket verwaltet. Das Modul ist standardmäßig deaktiviert und benötigt keinen externen Dienst. Eine Anbindung an ein externes Warenwirtschafts- oder Lagerverwaltungssystem ist nicht enthalten.
 
 ## Partnerportale
 | Partner | Geschäftskundenportal |
@@ -65,7 +65,7 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus. Der Workflow enthält keine eingebetteten App-Quelldateien mehr.
 
 
-## Scanner-Grundlagen – fortgeführt in 3.2.1.3
+## Scanner-Grundlagen – Google Code Scanner (V4 TEST ONLY)
 
 - Google Code Scanner now accepts QR Code, Data Matrix, PDF417 and Aztec in addition to the existing linear barcode formats.
 - GLS ShipIT TrackID uses eight alphanumeric characters; GLS ParcelNumber uses 11/12 numeric digits. A bare 12-digit number remains ambiguous where carrier formats overlap and is confirmed against the label.

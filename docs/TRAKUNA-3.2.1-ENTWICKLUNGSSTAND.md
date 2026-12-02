@@ -1,4 +1,6 @@
-# TRAKUNA – Entwicklungsstand (Basis 3.2.1.2, Folgeversion 3.2.1.3)
+# Historische Entwicklungsbasis – TRAKUNA 3.2.1.x
+
+> **Historisch, nicht die aktuelle Produktversion.** Dieses Dokument hält technische Entscheidungen der früheren 3.2.1.x-Basis fest. Die aktuelle Produktlinie ist TRAKUNA 2.0; der separate Testzweig ist V4 TEST ONLY. Aktueller Status: [TRAKUNA 2.0 – V4 TEST ONLY](TRAKUNA-2.0-V4-TEST-ONLY.md).
 
 ## Versionsfolge
 Diese Version folgt auf TRAKUNA 3.2.1. Android versionCode: 36.

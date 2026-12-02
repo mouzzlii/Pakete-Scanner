@@ -1,0 +1,65 @@
+# TRAKUNA 2.0 – V4 TEST ONLY
+
+**Produktlinie:** TRAKUNA 2.0  
+**Testbuild-Kennzeichnung:** V4 TEST ONLY  
+**Android package:** `at.trakuna.app`  
+**Android versionName:** `2.0`  
+**Android versionCode:** `38` (monotoner interner Update-Zähler; nicht die Produktversion)  
+**Kanonisches Repository:** `mouzzlii/Pakete-Scanner`  
+**Arbeits-PR:** [#30 – Google Code Scanner und sichere Paketdienst-Erkennung](https://github.com/mouzzlii/Pakete-Scanner/pull/30)  
+**Stand:** 02.12.2026
+
+## Zweck
+
+Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist ausdrücklich keine produktive Versand-, Portal- oder Druckversion. Der Zusatz V4 TEST ONLY bezeichnet die Testgeneration und ersetzt nicht die Produktlinie TRAKUNA 2.0.
+
+## Scan und Übernahme
+
+- Google Play services Code Scanner 16.1.0 mit automatischem Zoom; ein Code je Scan.
+- Unterstützte lineare und 2D-Formate sind in der Scannerkonfiguration begrenzt festgelegt.
+- Jeder Scan öffnet zuerst eine Prüfansicht. Sendungsnummer und Paketpartner werden nicht automatisch in die Sammelliste übernommen.
+- Erst nach ausdrücklicher Bestätigung wird ein Eintrag lokal gespeichert.
+- Manuelle Eingabe bleibt als Fallback; Sendungsnummer und Paketpartner sind korrigierbar.
+- Ein neuer Scan verwirft vorherige Prüfdaten, damit keine alte Sendung versehentlich bestätigt wird.
+- Mehrdeutige Kennungen bleiben unzugeordnet oder werden nur als Vorschlag angezeigt; keine automatische Übergabe.
+
+## Paketdienst-Erkennung
+
+- GLS ShipIT TrackIDs: acht alphanumerische Zeichen mit mindestens einem Buchstaben und einer Ziffer; isolierte Code-128-Werte sind Vorschläge und müssen geprüft werden.
+- Österreichische GLS-2D-Payloads werden nur über die bestätigte strukturierte österreichische Feldform ausgewertet.
+- GLS-ParcelNumbers und TrackIDs bleiben getrennte Kennungen.
+- Die bekannte Fehlzuordnung `8721335813708` bleibt ausgeschlossen.
+- DPD wird nur aus der bestätigten vollständigen Code-128-Struktur extrahiert.
+- Hermes-IDs benötigen Hermes-/Shop2Shop-Kontext; kollidierende oder gemischte Payloads bleiben ungeklärt.
+- Die Zuordnung wird vor dem Speichern ausdrücklich bestätigt.
+
+## Harte Testgrenzen
+
+- Kein Geschäftskundenportal und keine Partner-App wird geöffnet.
+- Keine Sendungsnummer wird in die Zwischenablage kopiert oder an einen Anbieter übermittelt.
+- Keine API-Aufrufe, Versandbuchungen oder Label-Erstellungen.
+- Etiketten können lokal über Android Teilen importiert und geprüft werden.
+- Keine Druckersuche, keine IPP/IPPS-Abfrage, keine Bluetooth-Verbindung und kein echter Druckauftrag.
+- Die Drucksimulation zeigt PASS, FAIL oder UNKNOWN. Fehlende Nachweise bleiben UNKNOWN; Erfolg eines physischen Ausdrucks wird nie behauptet.
+- Das App-Manifest enthält in diesem Testbuild keine Netzwerk- oder Bluetooth-Berechtigungen.
+- Google Code Scanner delegiert die Kamera-/Scanoberfläche an Google Play services; TRAKUNA fordert keine eigene Kamera-Berechtigung an.
+
+## Drucker – spätere Produktivabnahme
+
+Das Produktziel bleibt ein modellunabhängiger Druckweg über WLAN und Bluetooth mit einem ausgewählten Drucker. Die konkrete Druckarchitektur und Treiberkompatibilität sind noch nicht produktiv abgenommen. Der Testbuild nimmt keine Druckerverbindung vorweg und sendet keine Daten an Drucker.
+
+## Optionale lokale Lagerfunktion
+
+Das lokale Paketlager bleibt ein optionaler, separater Bereich für angenommene Sendungen. Es ist keine allgemeine Warenwirtschaft und kein Ersatz für ein eigenständiges Lagerprojekt. Es wird nicht automatisch bei jedem Scan aktiviert.
+
+## Status und offene Abnahmen
+
+- PR #30 ist Draft, offen und nicht gemergt; `main` bleibt unverändert.
+- CI muss für den jeweils aktuellen PR-Head Unit-Tests, Android Lint, APK-Build und Artefakt-Upload bestehen.
+- Reale GLS-, Hermes- und DPD-Etiketten müssen auf einem Android-Gerät getestet werden.
+- Pixel-/Android-Bedienung, Scanner-Modulverfügbarkeit, Offlineverhalten und Barrierefreiheit sind separat zu prüfen.
+- Live-Portalübergabe und reale WLAN-/Bluetooth-Druckfunktion gehören nicht zur V4-Testabnahme und benötigen einen getrennten, sicher freigegebenen Produktivpfad.
+
+## Historische technische Basis
+
+Die früheren Versionen 3.2.1.x sind technische Herkunft der aktuellen Arbeitslinie, nicht die aktuelle sichtbare Produktversion. Ihre historische Entwicklungsdokumentation bleibt unter [TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md) erhalten.
