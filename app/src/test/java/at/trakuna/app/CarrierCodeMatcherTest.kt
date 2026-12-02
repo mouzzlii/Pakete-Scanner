@@ -6,16 +6,26 @@ import org.junit.Test
 
 class CarrierCodeMatcherTest {
     @Test
-    fun isolatedEightCharacterTrackIdShapeNeedsManualConfirmationRegardlessOfPrefix() {
-        // GLS TrackID is eight alphanumeric characters, but the form alone
-        // does not prove that a linear barcode belongs to GLS.
-        listOf("Z1A2B3C4", "ZABCDEFG", "ABCDEFGH", "12345678").forEach { value ->
+    fun mixedEightCharacterGlsTrackIdShapeNeedsManualConfirmation() {
+        // The Austrian workflow expects mixed letters and digits for an
+        // isolated GLS TrackID candidate; it still needs operator confirmation.
+        listOf("Z1A2B3C4", "Z4EIOR5P", "AB12CD34").forEach { value ->
             val result = CarrierAssignmentRules.resolve(
                 value, "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
             )
             assertTrue("$value was assigned automatically", result.status == CarrierAssignmentStatus.NEEDS_MANUAL)
             assertFalse(result.carrier == "GLS")
             assertTrue("$value did not retain GLS as a candidate", result.message.contains("GLS"))
+        }
+    }
+
+    @Test
+    fun allNumericOrAllAlphabeticEightCharacterValuesAreNotGlsCandidates() {
+        listOf("ZABCDEFG", "ABCDEFGH", "12345678").forEach { value ->
+            val result = CarrierAssignmentRules.resolve(
+                value, "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
+            )
+            assertTrue("$value should be rejected", result.status == CarrierAssignmentStatus.INVALID)
         }
     }
 
