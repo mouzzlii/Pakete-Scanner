@@ -380,4 +380,26 @@ class CarrierCodeMatcherTest {
         assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("T3ST1234", "Aztec"))
     }
 
+
+    @Test fun multiScanCandidatesAreOrderedTopToBottomThenLeftToRight() {
+        val candidates = listOf(
+            MultiScanCandidate("right-bottom", "CODE_128", 0.8f, 0.8f),
+            MultiScanCandidate("left-top", "CODE_128", 0.1f, 0.1f),
+            MultiScanCandidate("right-top", "QR", 0.8f, 0.1f),
+            MultiScanCandidate("unknown-position", "CODE_39", null, null)
+        )
+
+        assertEquals(
+            listOf("left-top", "right-top", "right-bottom", "unknown-position"),
+            MultiScanCandidateRules.ordered(candidates).map { it.rawValue }
+        )
+    }
+
+    @Test fun multiScanCandidatePositionIsReportedWithoutGuessingCarrier() {
+        val candidate = MultiScanCandidate("Z7M8FBSZ", "Barcode:CODE_128", 0.82f, 0.18f)
+        assertEquals("oben · rechts (82%, 18%)", candidate.positionLabel())
+        assertEquals("Position unbekannt", MultiScanCandidate("x", "QR", null, null).positionLabel())
+    }
+
+
 }
