@@ -1,6 +1,9 @@
 package at.trakuna.app
 
 import android.content.Intent
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import android.provider.Settings
 import android.graphics.BitmapFactory
 import android.graphics.Paint
@@ -516,6 +519,29 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
+        var scannerBusy by remember { mutableStateOf(false) }
+        val codeScanner = remember {
+            val options = GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(
+                    Barcode.FORMAT_CODE_128,
+                    Barcode.FORMAT_CODE_39,
+                    Barcode.FORMAT_CODE_93,
+                    Barcode.FORMAT_CODABAR,
+                    Barcode.FORMAT_EAN_13,
+                    Barcode.FORMAT_EAN_8,
+                    Barcode.FORMAT_ITF,
+                    Barcode.FORMAT_UPC_A,
+                    Barcode.FORMAT_UPC_E,
+                    Barcode.FORMAT_QR_CODE,
+                    Barcode.FORMAT_DATA_MATRIX,
+                    Barcode.FORMAT_PDF417,
+                    Barcode.FORMAT_AZTEC
+                )
+                .enableAutoZoom()
+                .allowManualInput()
+                .build()
+            GmsBarcodeScanning.getClient(this@MainActivity, options)
+        }
         var code by remember { mutableStateOf("") }
         var carrier by remember { mutableStateOf("") }
         var labelCarrier by remember { mutableStateOf("") }
@@ -793,6 +819,36 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        fun startBarcodeScan() {
+            if (scannerBusy) return
+            scannerBusy = true
+            status = "Google Code Scanner wird geöffnet …"
+            codeScanner.startScan()
+                .addOnSuccessListener { result ->
+                    scannerBusy = false
+                    val raw = result.rawValue.orEmpty()
+                    if (raw.isBlank()) {
+                        status = "Der Scanner hat keinen lesbaren Inhalt zurückgegeben. Bitte erneut scannen."
+                    } else {
+                        val source = result.format.toSourceLabel()
+                        reviewParcel(raw, source = source)
+                        if (reviewVisible && reviewCarrier in providers) {
+                            confirmReviewedParcel()
+                        } else if (reviewVisible) {
+                            status = "Code gelesen, Anbieter noch nicht eindeutig. Bitte Anbieter prüfen."
+                        }
+                    }
+                }
+                .addOnCanceledListener {
+                    scannerBusy = false
+                    status = "Scan abgebrochen. Du kannst jederzeit erneut scannen."
+                }
+                .addOnFailureListener {
+                    scannerBusy = false
+                    status = "Google Code Scanner konnte nicht gestartet werden. Prüfe Google Play-Dienste und versuche es erneut."
+                }
+        }
+
         MaterialTheme(colorScheme = darkColorScheme(
             primary = Gold, onPrimary = Night, secondary = Forest, onSecondary = TextMain,
             tertiary = ElectricBlue, background = Night, onBackground = TextMain,
@@ -902,9 +958,15 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
                         Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { activePage = "LIVE_SCAN" }, modifier = Modifier.fillMaxWidth(),
+                        Button(
+                            onClick = { startBarcodeScan() },
+                            enabled = !scannerBusy,
+                            modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("AUTOMATISCH SCANNEN", fontWeight = FontWeight.Bold) }
+                        ) {
+                            Text(if (scannerBusy) "SCANNER WIRD GEÖFFNET …" else "BARCODE / QR-CODE SCANNEN", fontWeight = FontWeight.Bold)
+                        }
+                        Text("Google Code Scanner · automatischer Zoom · QR, DataMatrix, PDF417, Aztec und lineare Paketbarcodes.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
@@ -939,23 +1001,6 @@ class MainActivity : ComponentActivity() {
                                 Text("AUSGEWÄHLTE SENDUNGEN ÜBERGEBEN · ${selectedParcels.size}")
                             }
                         }
-                    }
-                    if (activePage == "LIVE_SCAN") {
-                        TextButton(onClick = { activePage = "ANNAHME" }) { Text("← ZURÜCK ZUR ANNAHME", color = ElectricBlue) }
-                        CameraXMultiScanner(
-                            onDetected = { raw, source ->
-                                reviewParcel(raw, source = source)
-                                // A uniquely identified carrier + shipment number is
-                                // accepted directly. Only unresolved/ambiguous scans
-                                // fall back to the existing one-time correction dialog.
-                                if (reviewVisible && reviewCarrier in providers) {
-                                    confirmReviewedParcel()
-                                } else if (reviewVisible) {
-                                    activePage = "ANNAHME"
-                                    status = "Paket erkannt, Anbieter aber nicht sicher. Bitte nur in diesem Ausnahmefall den Paketpartner zuordnen."
-                                }
-                            }
-                        )
                     }
                     if (activePage == "LABEL") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
