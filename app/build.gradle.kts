@@ -10,8 +10,8 @@ android {
         applicationId = "at.trakuna.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 39
-        versionName = "2.0"
+        versionCode = 41
+        versionName = "3.0"
     }
     buildTypes {
         getByName("debug") {
