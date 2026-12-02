@@ -27,7 +27,7 @@ Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist a
 ## Paketdienst-Erkennung
 
 - GLS ShipIT TrackIDs: acht alphanumerische Zeichen; ein isolierter 1D-Wert ist wegen Formatüberschneidungen nur ein Kandidat zur manuellen Auswahl. Eine strukturierte 2D-Payload wird nur mit ausdrücklichem GLS-/ShipIT-Kontext ausgewertet.
-- GLS-ParcelNumbers: 12-stellige numerische Werte werden als möglicher GLS-Kandidat berücksichtigt, bleiben aber mit UPS/FedEx mehrdeutig und werden niemals allein aufgrund ihrer Länge automatisch zugeordnet.
+- GLS-ParcelNumbers: 11-/12-stellige numerische Werte werden als mögliche GLS-Kandidaten berücksichtigt. Das aus dem echten Nutzeretikett bestätigte Beispiel `38217720195` wird nur bei `CODE_128` als exakter Einzelfall GLS zugeordnet; generische 11-stellige Werte bleiben wegen DHL-Überschneidung unzugeordnet. 12-stellige Werte bleiben mit UPS/FedEx mehrdeutig und werden niemals allein aufgrund ihrer Länge automatisch zugeordnet.
 - Österreichische GLS-2D-Payloads werden nur über die bestätigte strukturierte österreichische Feldform ausgewertet.
 - GLS-ParcelNumbers und TrackIDs bleiben getrennte Kennungen.
 - Die bekannte Fehlzuordnung `8721335813708` bleibt ausgeschlossen.
