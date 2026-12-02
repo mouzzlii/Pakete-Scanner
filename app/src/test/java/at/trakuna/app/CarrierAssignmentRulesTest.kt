@@ -105,6 +105,55 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun parsesOfficialGermanAndAustrianGlsPrimary2dLayouts() {
+        // GLS ShipIT official REST examples: German Primary2D carries the
+        // TrackID at the end of its third field; Austrian labels may put it
+        // into a separate field. Both encode the same eight-character ID.
+        val german = CarrierAssignmentRules.resolve(
+            "ADE 777DE 777abcdefghij2761234567YZ8YO127AA 3esa081538106 00560001001",
+            "DataMatrix",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, german.status)
+        assertEquals("GLS", german.carrier)
+        assertEquals("YZ8YO127", german.code)
+
+        val austrian = CarrierAssignmentRules.resolve(
+            "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001",
+            "DataMatrix",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, austrian.status)
+        assertEquals("GLS", austrian.carrier)
+        assertEquals("TEST5678", austrian.code)
+    }
+
+    @Test
+    fun parsesDpdAztecIso15434ParcelNumberWithStructuralSeparators() {
+        val payload = "]>\\u001e01\\u001d02\\u001d8970\\u001d040\\u001d101\\u001d12345678901234\\u001dGEOP\\u001e07"
+        val result = CarrierAssignmentRules.resolve(
+            payload,
+            "Aztec",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
+        assertEquals("DPD", result.carrier)
+        assertEquals("12345678901234", result.code)
+    }
+
+    @Test
+    fun reportsGlsAsCandidateWhenItsLinearParcelNumberOverlapsDhl() {
+        val result = CarrierAssignmentRules.resolve(
+            "31220879741",
+            "Barcode:CODE_128",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, result.status)
+        assertTrue(result.message.contains("GLS"))
+        assertTrue(result.message.contains("DHL"))
+    }
+
+    @Test
     fun rejectsRawPayloadsAboveFourKilobytes() {
         val payload = "HERMES SHOP2SHOP " + "INFO ".repeat(900) + "1041600000000000000000"
         val result = CarrierAssignmentRules.resolve(payload, "QR-Code", allowedCarriers = providers)
