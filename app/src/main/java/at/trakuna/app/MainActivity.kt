@@ -467,7 +467,7 @@ class MainActivity : ComponentActivity() {
                         Text("NÄCHSTES PAKET SCANNEN")
                     }
                     Text(
-                        "Nur Paketlabel-Formate werden gelesen. GLS: möglichst den strukturierten 2D-Primärcode mittig scannen. Numerische 1D-Codes können eine manuelle Partnerbestätigung benötigen.",
+                        "Nur unterstützte Paketlabel-Formate werden gelesen. Nicht eindeutig zuordenbare Codes bleiben unzugeordnet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
