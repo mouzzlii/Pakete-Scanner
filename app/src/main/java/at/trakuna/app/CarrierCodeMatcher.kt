@@ -194,12 +194,21 @@ object CarrierCodeMatcher {
                 .toList()
         }
         return candidates.singleOrNull()?.takeIf { candidate ->
-            // A bare eight-character mixed Code 128 value is not proof of GLS:
-            // many carriers and internal shop codes use the same shape. The
-            // Z-prefixed family is the locally verified GLS label family.
-            // Non-Z TrackIDs need GLS/ShipIT context or the structured Primary2D.
-            Regex("^Z[A-Z0-9]{7}$").matches(candidate) &&
-                candidate.any(Char::isDigit)
+            val isEightCharacterTrackId =
+                Regex("^[A-Z0-9]{8}$").matches(candidate) &&
+                    candidate.any(Char::isLetter) &&
+                    candidate.any(Char::isDigit)
+            if (source == "Barcode:CODE_128") {
+                // A bare linear barcode has no label context. Only the locally
+                // verified Z-prefixed GLS TrackID family is safe to auto-assign.
+                Regex("^Z[A-Z0-9]{7}$").matches(candidate) &&
+                    candidate.any(Char::isDigit)
+            } else {
+                // A 2D payload must already have explicit GLS/ShipIT context
+                // (checked above); within that structured context, accept the
+                // documented eight-character alphanumeric TrackID field.
+                isEightCharacterTrackId
+            }
         }
     }
 
