@@ -161,6 +161,13 @@ object CarrierCodeMatcher {
             return CarrierPayloadMatch("Hermes", hermesQrId)
         }
 
+        // Do not interpret arbitrary 2D payloads as generic tracking numbers.
+        // Customer/order/return QR codes can contain digit strings or even text
+        // that accidentally matches a carrier's broad public format (e.g. UPS
+        // 1Z or DHL 10-digit). Only the explicit, carrier-context parsers above
+        // may extract a shipment ID from a 2D payload.
+        if (source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return null
+
         val directCarrier = suggest(raw)
         if (directCarrier != null) {
             return CarrierPayloadMatch(directCarrier, parcelNumberFor(raw, directCarrier))
