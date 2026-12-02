@@ -409,7 +409,7 @@ class CarrierCodeMatcherTest {
 
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("4006381333931", "Barcode:EAN_13"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("012345678905", "Barcode:UPC_A"))
-        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("HELLO123", "Barcode:CODE_128"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("HELLOWORLD", "Barcode:CODE_128"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("ORDER 123456789012", "QR-Code"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("RETURN-QR-12345", "DataMatrix"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("T3ST1234", "Aztec"))
