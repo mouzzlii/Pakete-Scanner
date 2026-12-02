@@ -95,9 +95,30 @@ object CarrierCodeMatcher {
     fun candidatesForScan(raw: String, source: String): Set<String> {
         val code = ParcelCodeNormalizer.normalize(raw)
         return when (source) {
-            "Barcode:CODE_128" -> candidates(raw).toMutableSet().apply {
-                // Unknown DPD routing tags are not auto-detected, but a full
-                // structurally valid DPD Code 128 can be manually confirmed.
+            "Barcode:CODE_128" -> buildSet {
+                // GLS TrackID/Primary1D: keep only documented shapes as
+                // manual candidates; shape alone never triggers auto-assign.
+                if (isMixedEightCharacterTrackId(code) || Regex("^[0-9]{11,12}$").matches(code)) {
+                    add("GLS")
+                }
+
+                // Strong carrier evidence only. Do not label arbitrary 9/10/12/14
+                // digit Code 128 values as UPS, DHL, FedEx, DPD or Hermes solely
+                // because their lengths overlap a public carrier format.
+                if (
+                    Regex("^1Z[A-Z0-9]{16}$").matches(code) ||
+                    Regex("^T[0-9]{10}$").matches(code)
+                ) add("UPS")
+
+                if (
+                    Regex("^H[0-9]{19}$").matches(code) ||
+                    Regex("^104160[0-9]{16}$").matches(code)
+                ) add("Hermes")
+
+                if (isAustrianPostIdentCode(code)) add("Österreichische Post")
+
+                // DPD Code 128 route data must have a valid complete 28-char
+                // field structure before it may be offered for manual review.
                 if (dpdTrackingNumberFromManuallyConfirmedBarcode(code) != null) add("DPD")
             }
             "Barcode:CODE_39" ->
