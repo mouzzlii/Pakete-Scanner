@@ -31,7 +31,7 @@ object CarrierCodeMatcher {
         val matches = linkedSetOf<String>()
 
         // UPS published parcel formats: 1Z + 16 characters, 12 digits,
-        // T + 10 digits, and 9 digits. Twelve digits overlap GLS and FedEx,
+        // T + 10 digits, and 9 digits. Twelve digits overlap FedEx,
         // so all applicable providers remain candidates.
         if (
             Regex("^1Z[A-Z0-9]{16}$").matches(code) ||
@@ -39,15 +39,6 @@ object CarrierCodeMatcher {
             Regex("^[0-9]{9}$").matches(code) ||
             Regex("^[0-9]{12}$").matches(code)
         ) matches += "UPS"
-
-        // In the createParcels response examples, GLS Primary1D is the numeric
-        // ParcelNumber (11 or 12 digits). These values overlap other carriers
-        // and therefore remain candidates for manual confirmation only.
-        if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
-        // In this project, a standalone GLS TrackID candidate must contain
-        // both letters and digits. This avoids treating all-numeric retail
-        // barcodes as GLS. It remains a manual candidate without Primary2D.
-        if (isMixedEightCharacterTrackId(code)) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
         // structure is evaluated only in resolvePayload(), where the scanner's
@@ -85,63 +76,8 @@ object CarrierCodeMatcher {
         return matches
     }
 
-    /**
-     * Candidate providers depend on scanner symbology. Only Code 128 carries
-     * the supported carrier-specific linear formats. Code 39 may be a GLS
-     * TrackID or a customer reference, so it remains a manual GLS candidate
-     * only for the eight-character mixed alphanumeric TrackID shape.
-     * Other linear symbologies are deliberately not parcel evidence.
-     */
-    fun candidatesForScan(raw: String, source: String): Set<String> {
-        val code = ParcelCodeNormalizer.normalize(raw)
-        return when (source) {
-            "Barcode:CODE_128" -> {
-                // A GS1-128 AIM prefix by itself is not a carrier proof.
-                // GLS custom EAN-128 labels may contain either TrackID or
-                // ShipmentReference, so keep only the exact known GLS shapes
-                // as manual candidates and reject generic reference payloads.
-                if (raw.trimStart().startsWith("]C1", ignoreCase = true)) {
-                    if (isMixedEightCharacterTrackId(code) || Regex("^[0-9]{11,12}$").matches(code)) {
-                        setOf("GLS")
-                    } else emptySet()
-                } else buildSet {
-                    // GLS TrackID/Primary1D: keep only documented shapes as
-                    // manual candidates; shape alone never triggers auto-assign.
-                    if (isMixedEightCharacterTrackId(code) || Regex("^[0-9]{11,12}$").matches(code)) {
-                        add("GLS")
-                    }
-
-                    // Strong carrier evidence only. Do not label arbitrary 9/10/12/14
-                    // digit Code 128 values as UPS, DHL, FedEx, DPD or Hermes solely
-                    // because their lengths overlap a public carrier format.
-                    if (
-                        Regex("^1Z[A-Z0-9]{16}$").matches(code) ||
-                        Regex("^T[0-9]{10}$").matches(code)
-                    ) add("UPS")
-
-                    if (
-                        Regex("^H[0-9]{19}$").matches(code) ||
-                        Regex("^104160[0-9]{16}$").matches(code)
-                    ) add("Hermes")
-
-                    if (isAustrianPostIdentCode(code)) add("Österreichische Post")
-
-                    // DPD Code 128 route data must have a valid complete 28-char
-                    // field structure before it may be offered for manual review.
-                    if (dpdTrackingNumberFromManuallyConfirmedBarcode(code) != null) add("DPD")
-                }
-            }
-            "Barcode:CODE_39" ->
-                if (isMixedEightCharacterTrackId(code)) setOf("GLS") else emptySet()
-            else -> emptySet()
-        }
-    }
-
     fun canManuallyConfirmScannedCode(raw: String, source: String, carrier: String): Boolean =
         carrier in candidatesForScan(raw, source)
-
-    private fun isMixedEightCharacterTrackId(code: String): Boolean =
-        Regex("^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{8}$").matches(code)
 
     /**
      * Returns a carrier only when the format is sufficiently distinctive.
@@ -150,12 +86,11 @@ object CarrierCodeMatcher {
      */
     fun suggest(raw: String): String? {
         val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
-        val looksLikeAmbiguousGlsTrackId = Regex("^[A-Z0-9]{8}$").matches(code)
         // Numeric carrier identifiers often overlap: a nine-digit UPS
         // format, ten-digit DHL AWB, and eleven-digit GLS/DHL parcel number
         // cannot be proven from length alone.
         val looksLikeAmbiguousNumericParcelNumber = Regex("^[0-9]{9,11}$").matches(code)
-        if (looksLikeAmbiguousGlsTrackId || looksLikeAmbiguousNumericParcelNumber) return null
+        if (Regex("^[A-Z0-9]{8}$").matches(code) || looksLikeAmbiguousNumericParcelNumber) return null
         return candidates(raw).singleOrNull()
     }
 
@@ -202,14 +137,6 @@ object CarrierCodeMatcher {
         if (source == "Aztec") {
             val dpdParcelNumber = dpdParcelNumberFromAztec(raw)
             if (dpdParcelNumber != null) return CarrierPayloadMatch("DPD", dpdParcelNumber)
-        }
-
-        // GLS ShipIT Primary2D is parsed only from its documented structural
-        // header and TrackID marker. Never infer GLS merely from a text token
-        // such as "GLS"/"ShipIT" or from an isolated eight-character string.
-        if (source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
-            val glsTrackId = glsTrackIdFromPrimary2d(raw)
-            if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
         }
 
         // DPD Code 128 must be confirmed by scanner symbology as well as
@@ -290,42 +217,6 @@ object CarrierCodeMatcher {
             .map { it.value }
             .distinct()
             .singleOrNull()
-    }
-
-    /**
-     * Extracts the GLS TrackID from official ShipIT Primary2D payloads.
-     * GLS documents this as an eight-character alphanumeric parcel identifier.
-     * The Primary2D field layout varies with shipment origin, destination and
-     * services, so do not hard-code the Austrian seven-token sample layout.
-     */
-    private fun glsTrackIdFromPrimary2d(raw: String): String? {
-        val payload = withoutAimIdentifier(raw)
-            .replace('\u001d', ' ')
-            .replace('\u001e', ' ')
-            .replace('\u001f', ' ')
-            .replace('\u0004', ' ')
-            .trim()
-            .uppercase(java.util.Locale.ROOT)
-        val fields = payload.split(Regex("\\s+")).filter { it.isNotBlank() }
-        if (fields.size < 5) return null
-        if (!Regex("^A[A-Z]{2}$").matches(fields[0])) return null
-
-        // GLS examples use both a compact routing field ("777") and a
-        // country-qualified one ("777DE" / "520AT").
-        if (!Regex("^[0-9]{3}(?:[A-Z]{2})?$").matches(fields[1])) return null
-
-        // The TrackID marker belongs to one Primary2D field. Do not join
-        // neighboring fields: that could create a false match across a
-        // customer/reference field boundary.
-        // The marker and its optional service suffix terminate the TrackID
-        // token in every official example considered here. Anchoring at the
-        // end of each field prevents extracting an accidental substring from
-        // unrelated routing/reference text.
-        val trackIdAtFieldEnd = Regex("([A-Z0-9]{8})(?:AA[A-Z]{0,2}|CC)$")
-        val candidates = fields.drop(2)
-            .mapNotNull { field -> trackIdAtFieldEnd.find(field)?.groupValues?.get(1) }
-            .distinct()
-        return candidates.singleOrNull()
     }
 
     /**
