@@ -414,6 +414,16 @@ class CarrierCodeMatcherTest {
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("T3ST1234", "Aztec"))
     }
 
+    @Test fun ocrEvidenceMayResolveOnlyAnExistingAmbiguousCarrierCandidate() {
+        val ambiguousGlsUpsFedex = "926026658768"
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel(ambiguousGlsUpsFedex, "Barcode:CODE_128"))
+        assertTrue(CarrierCodeMatcher.isSupportedParcelLabel(ambiguousGlsUpsFedex, "Barcode:CODE_128", "UPS"))
+        assertTrue(CarrierCodeMatcher.isSupportedParcelLabel(ambiguousGlsUpsFedex, "Barcode:CODE_128", "GLS"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel(ambiguousGlsUpsFedex, "Barcode:CODE_128", "Hermes"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("4006381333931", "Barcode:EAN_13", "GLS"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("ORDER=123456789012", "QR-Code", "UPS"))
+    }
+
     @Test fun scannerDoesNotTreatRetailOrUnsupportedFormatsAsParcelLabels() {
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("5901234123457", "Barcode:EAN_13"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("96385074", "Barcode:EAN_8"))

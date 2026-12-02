@@ -1,10 +1,11 @@
 package at.trakuna.app
 
+import android.app.Activity
 import android.content.Intent
 import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.common.InputImage
 import android.graphics.BitmapFactory
@@ -69,7 +70,9 @@ internal data class MultiScanCandidate(
     val rawValue: String,
     val source: String,
     val centerX: Float?,
-    val centerY: Float?
+    val centerY: Float?,
+    val carrierHint: String? = null,
+    val carrierEvidence: String? = null
 ) {
     fun positionLabel(): String {
         if (centerX == null || centerY == null) return "Position unbekannt"
@@ -565,21 +568,6 @@ class MainActivity : ComponentActivity() {
             ).build()
         }
 
-        val codeScanner = remember {
-            val options = GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(
-                    Barcode.FORMAT_CODE_128,
-                    Barcode.FORMAT_CODE_39,
-                    Barcode.FORMAT_QR_CODE,
-                    Barcode.FORMAT_DATA_MATRIX,
-                    Barcode.FORMAT_PDF417,
-                    Barcode.FORMAT_AZTEC
-                )
-                .enableAutoZoom()
-                .allowManualInput()
-                .build()
-            GmsBarcodeScanning.getClient(this@MainActivity, options)
-        }
         var code by remember { mutableStateOf("") }
         var carrier by remember { mutableStateOf("") }
         var labelCarrier by remember { mutableStateOf("") }
@@ -656,7 +644,7 @@ class MainActivity : ComponentActivity() {
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
             if (
                 source != "Manuelleingabe" &&
-                !CarrierCodeMatcher.isSupportedParcelLabel(raw, source)
+                !CarrierCodeMatcher.isSupportedParcelLabel(raw, source, multiCandidate?.carrierHint)
             ) {
                 status = "Kein gültiges Paketlabel erkannt. Produktcodes, fremde QR-Codes und unbekannte Barcodes werden ignoriert. Bitte den vollständigen Paketaufkleber scannen."
                 return
@@ -685,7 +673,12 @@ class MainActivity : ComponentActivity() {
             while (multiScanQueue.isNotEmpty()) {
                 val nextCandidate = multiScanQueue.first()
                 multiScanQueue = multiScanQueue.drop(1)
-                reviewParcel(nextCandidate.rawValue, source = nextCandidate.source, multiCandidate = nextCandidate)
+                reviewParcel(
+                    nextCandidate.rawValue,
+                    explicitlySelectedCarrier = nextCandidate.carrierHint.orEmpty(),
+                    source = nextCandidate.source,
+                    multiCandidate = nextCandidate
+                )
                 if (reviewVisible) {
                     if (skipped > 0) {
                         status = "$skipped nicht sicher prüfbare(r) Code(s) übersprungen. Der nächste lesbare Code wird einzeln geprüft."
@@ -698,6 +691,48 @@ class MainActivity : ComponentActivity() {
             }
             if (skipped > 0) {
                 status = "$skipped Code(s) konnten nicht sicher als Sendungsnummer geprüft werden. Bitte diese Codes am Etikett manuell kontrollieren."
+            }
+        }
+
+        val cameraScannerLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            scannerBusy = false
+            if (result.resultCode == Activity.RESULT_OK) {
+                val data = result.data
+                val rawValues = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_RAWS).orEmpty()
+                val sources = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_SOURCES).orEmpty()
+                val carriers = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_CARRIERS).orEmpty()
+                val evidence = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_EVIDENCE).orEmpty()
+                val centerXs = data?.getFloatArrayExtra(GoogleBarcodeScannerActivity.EXTRA_CENTER_XS)
+                val centerYs = data?.getFloatArrayExtra(GoogleBarcodeScannerActivity.EXTRA_CENTER_YS)
+
+                val found = rawValues.mapIndexedNotNull { index, raw ->
+                    val source = sources.getOrNull(index) ?: return@mapIndexedNotNull null
+                    val carrierHint = carriers.getOrNull(index)?.takeIf { it in providers }
+                    if (!CarrierCodeMatcher.isSupportedParcelLabel(raw, source, carrierHint)) {
+                        return@mapIndexedNotNull null
+                    }
+                    val x = centerXs?.getOrNull(index)?.takeIf { it.isFinite() && it in 0f..1f }
+                    val y = centerYs?.getOrNull(index)?.takeIf { it.isFinite() && it in 0f..1f }
+                    MultiScanCandidate(
+                        raw, source, x, y, carrierHint,
+                        evidence.getOrNull(index)?.takeIf { it.isNotBlank() }
+                    )
+                }.distinctBy { it.source + "|" + it.rawValue }
+
+                val ordered = MultiScanCandidateRules.ordered(found)
+                multiScanCandidates = ordered
+                multiScanQueue = ordered
+                if (ordered.isEmpty()) {
+                    status = "Kein sicher zuordenbarer Paketlabel-Code erkannt. Bitte das vollständige Etikett ruhig halten oder die Sendungsnummer manuell eingeben."
+                } else {
+                    multiScanDialogVisible = true
+                    val textHints = ordered.count { it.carrierEvidence == "Etikettentext" }
+                    status = "${ordered.size} passende Sendungs-Code(s) erkannt. ${if (textHints > 0) "$textHints Anbieterhinweis(e) stammen aus dem räumlich zugeordneten Etikettentext." else "Die Zuordnung basiert auf dem erkannten Sendungscode."} Jeder Eintrag wird einzeln geprüft."
+                }
+            } else {
+                status = "Scan abgebrochen. Du kannst die Nummer manuell eingeben oder erneut scannen."
             }
         }
 
@@ -774,43 +809,103 @@ class MainActivity : ComponentActivity() {
                 status = "Etikettenauswahl abgebrochen."
             } else {
                 multiScanBusy = true
-                status = "Etikett wird auf mehrere Barcodes und QR-Codes untersucht …"
+                status = "Etikett wird lokal auf Sendungscodes und Anbieterhinweise untersucht …"
                 try {
                     val image = InputImage.fromFilePath(this@MainActivity, uri)
                     val scanner = BarcodeScanning.getClient(multiBarcodeOptions)
+                    val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+                    fun buildFoundCandidates(
+                        barcodes: List<Barcode>,
+                        textRegions: List<LabelOcrRegion>
+                    ): List<MultiScanCandidate> = barcodes.mapNotNull { barcode ->
+                        val value = barcode.rawValue ?: barcode.displayValue
+                        if (value.isNullOrBlank()) return@mapNotNull null
+                        val source = barcode.format.toSourceLabel()
+                        val bounds = barcode.boundingBox
+                        val normalizedBounds = bounds?.let {
+                            NormalizedLabelRect.from(
+                                it.left.toFloat(), it.top.toFloat(),
+                                it.right.toFloat(), it.bottom.toFloat(),
+                                image.width, image.height
+                            )
+                        }
+                        val textCarrier = CarrierLabelTextEvidenceAnalyzer
+                            .inferCarrier(normalizedBounds, textRegions)
+                        if (!CarrierCodeMatcher.isSupportedParcelLabel(value, source, textCarrier)) {
+                            return@mapNotNull null
+                        }
+                        val parsedCarrier = CarrierCodeMatcher.resolvePayload(value, source)?.carrier
+                        val formatCarrier = CarrierCodeMatcher.suggest(value)
+                        val hint = parsedCarrier ?: formatCarrier ?: textCarrier
+                        val evidenceSource = when {
+                            parsedCarrier != null -> "Sendungscode"
+                            formatCarrier != null -> "Nummernformat"
+                            textCarrier != null -> "Etikettentext"
+                            else -> null
+                        }
+                        val centerX = bounds?.let { (it.exactCenterX() / image.width).coerceIn(0f, 1f) }
+                        val centerY = bounds?.let { (it.exactCenterY() / image.height).coerceIn(0f, 1f) }
+                        MultiScanCandidate(value, source, centerX, centerY, hint, evidenceSource)
+                    }.distinctBy { it.source + "|" + it.rawValue }
+
+                    fun publishCandidates(found: List<MultiScanCandidate>) {
+                        val orderedFound = MultiScanCandidateRules.ordered(found)
+                        multiScanCandidates = orderedFound
+                        multiScanQueue = orderedFound
+                        if (orderedFound.isEmpty()) {
+                            status = "Kein sicher zuordenbarer Paketlabel-Code erkannt. Produkt-, Kunden-, Auftrags- und Retourencodes bleiben ausgeschlossen."
+                        } else {
+                            multiScanDialogVisible = true
+                            val textHints = orderedFound.count { it.carrierEvidence == "Etikettentext" }
+                            status = "${orderedFound.size} passende Sendungscode(s) erkannt. ${if (textHints > 0) "$textHints Anbieterhinweis(e) durch Etikettentext gestützt." else "Kein zusätzlicher OCR-Anbieterhinweis nötig."} Jeder Code wird einzeln geprüft."
+                        }
+                    }
+
                     scanner.process(image)
                         .addOnSuccessListener { barcodes ->
-                            val found = barcodes.mapNotNull { barcode ->
-                                val value = barcode.rawValue ?: barcode.displayValue
-                                val source = barcode.format.toSourceLabel()
-                                if (
-                                    value.isNullOrBlank() ||
-                                    !CarrierCodeMatcher.isSupportedParcelLabel(value, source)
-                                ) {
-                                    null
-                                } else {
-                                    val bounds = barcode.boundingBox
-                                    val centerX = bounds?.let { (it.exactCenterX() / image.width).coerceIn(0f, 1f) }
-                                    val centerY = bounds?.let { (it.exactCenterY() / image.height).coerceIn(0f, 1f) }
-                                    MultiScanCandidate(value, source, centerX, centerY)
-                                }
-                            }.distinctBy { it.source + "|" + it.rawValue }
-                            val orderedFound = MultiScanCandidateRules.ordered(found)
-                            multiScanCandidates = orderedFound
-                            multiScanQueue = orderedFound
-                            if (found.isEmpty()) {
-                                status = "Kein unterstützter Paketlabel-Code erkannt. Produkt-, Kunden-, Auftrags- und Retourencodes werden ignoriert. Bitte ein scharfes Foto des vollständigen Paketaufklebers auswählen."
+                            if (barcodes.isEmpty()) {
+                                publishCandidates(emptyList())
+                                multiScanBusy = false
+                                scanner.close()
+                                textRecognizer.close()
                             } else {
-                                multiScanDialogVisible = true
-                                status = "${found.size} passende Paketlabel-Code(s) erkannt. Nicht passende Produkt- und Fremdcodes wurden ausgefiltert."
+                                try {
+                                    textRecognizer.process(image)
+                                        .addOnSuccessListener { visionText ->
+                                            val regions = visionText.textBlocks.mapNotNull { block ->
+                                                val box = block.boundingBox ?: return@mapNotNull null
+                                                val normalized = NormalizedLabelRect.from(
+                                                    box.left.toFloat(), box.top.toFloat(),
+                                                    box.right.toFloat(), box.bottom.toFloat(),
+                                                    image.width, image.height
+                                                ) ?: return@mapNotNull null
+                                                LabelOcrRegion(block.text, normalized)
+                                            }
+                                            publishCandidates(buildFoundCandidates(barcodes, regions))
+                                        }
+                                        .addOnFailureListener {
+                                            // OCR is optional: without it, only deterministic code parsing is accepted.
+                                            publishCandidates(buildFoundCandidates(barcodes, emptyList()))
+                                        }
+                                        .addOnCompleteListener {
+                                            multiScanBusy = false
+                                            scanner.close()
+                                            textRecognizer.close()
+                                        }
+                                } catch (_: Exception) {
+                                    publishCandidates(buildFoundCandidates(barcodes, emptyList()))
+                                    multiScanBusy = false
+                                    scanner.close()
+                                    textRecognizer.close()
+                                }
                             }
                         }
                         .addOnFailureListener {
-                            status = "Etikett konnte nicht zuverlässig gelesen werden. Bitte ein schärferes Bild versuchen."
-                        }
-                        .addOnCompleteListener {
                             multiScanBusy = false
                             scanner.close()
+                            textRecognizer.close()
+                            status = "Etikett konnte nicht zuverlässig gelesen werden. Bitte ein schärferes Bild versuchen."
                         }
                 } catch (_: Exception) {
                     multiScanBusy = false
@@ -818,41 +913,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-
         fun startBarcodeScan() {
-            if (scannerBusy) return
+            if (scannerBusy || multiScanBusy) return
             scannerBusy = true
-            status = "Google Code Scanner wird geöffnet …"
+            status = "Lokaler Kamera-Scanner wird geöffnet …"
             try {
-                codeScanner.startScan()
-                    .addOnSuccessListener { result ->
-                        scannerBusy = false
-                        val raw = result.rawValue.orEmpty()
-                        if (raw.isBlank()) {
-                            status = "Der Scanner hat keinen lesbaren Inhalt zurückgegeben. Bitte erneut scannen."
-                        } else {
-                            val source = result.format.toSourceLabel()
-                            reviewParcel(raw, source = source)
-                    if (reviewVisible) {
-                                status = if (reviewCarrier in providers) {
-                                    "Scan vorgemerkt · $reviewCarrier erkannt. Noch NICHT übernommen. Bitte Nummer und Paketlabel prüfen und ausdrücklich bestätigen."
-                                } else {
-                                    "Scan vorgemerkt · Paketpartner nicht sicher erkannt. Bitte Nummer und Paketlabel prüfen und Partner manuell auswählen."
-                                }
-                            }
-                        }
-                    }
-                    .addOnCanceledListener {
-                        scannerBusy = false
-                        status = "Scan abgebrochen. Du kannst jederzeit erneut scannen."
-                    }
-                    .addOnFailureListener {
-                        scannerBusy = false
-                        status = "Google Code Scanner konnte nicht gestartet werden. Prüfe Google Play-Dienste und versuche es erneut."
-                    }
+                cameraScannerLauncher.launch(
+                    Intent(this@MainActivity, GoogleBarcodeScannerActivity::class.java)
+                )
             } catch (_: Exception) {
                 scannerBusy = false
-                status = "Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und verwende die manuelle Eingabe."
+                status = "Kamera-Scanner konnte nicht gestartet werden. Prüfe die Kameraberechtigung oder gib die Nummer manuell ein."
             }
         }
 
@@ -1440,6 +1511,13 @@ class MainActivity : ComponentActivity() {
                                             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                                                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
                                                     Text("${candidate.source} · ${candidate.positionLabel()}", style = MaterialTheme.typography.labelSmall, color = Gold)
+                                                    candidate.carrierHint?.let { hint ->
+                                                        Text(
+                                                            "Anbieterhinweis: $hint ${candidate.carrierEvidence.orEmpty()}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = Copper
+                                                        )
+                                                    }
                                                     Text(candidate.rawValue, style = MaterialTheme.typography.bodyMedium, color = TextMain)
                                                 }
                                             }
@@ -1484,10 +1562,17 @@ class MainActivity : ComponentActivity() {
                                     )
                                     activeMultiScanCandidate?.let { candidate ->
                                         Text(
-                                            "Position auf dem Foto: ${candidate.positionLabel()}",
+                                            "Position auf dem Etikett: ${candidate.positionLabel()}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Gold
                                         )
+                                        candidate.carrierHint?.let { hint ->
+                                            Text(
+                                                "Anbieterhinweis: $hint (${candidate.carrierEvidence ?: "Prüfung erforderlich"}). Bitte trotzdem mit dem vollständigen Etikett vergleichen.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Copper
+                                            )
+                                        }
                                     }
                                     if (isTwoDimensionalReview) {
                                         Text(

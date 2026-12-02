@@ -66,8 +66,14 @@ jobs:
           set -euo pipefail
           manifest="app/src/main/AndroidManifest.xml"
           activity="app/src/main/java/at/trakuna/app/MainActivity.kt"
-          if grep -Eq 'android.permission.(INTERNET|CHANGE_WIFI_MULTICAST_STATE|ACCESS_WIFI_STATE|BLUETOOTH|BLUETOOTH_ADMIN|BLUETOOTH_CONNECT)' "$manifest"; then
-            echo "::error::Das Quellmanifest darf keine zusätzlichen Netzwerk- oder Bluetooth-Berechtigungen deklarieren."
+          if grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_WIFI_MULTICAST_STATE|ACCESS_WIFI_STATE|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?)' "$manifest"; then
+            echo "::error::Der lokale Scanner-Test darf keine Netzwerk- oder Bluetooth-Berechtigungen deklarieren."
+            exit 1
+          fi
+          grep -Fq 'android.permission.CAMERA' "$manifest"
+          grep -Fq 'android:name=".GoogleBarcodeScannerActivity"' "$manifest"
+          if grep -Eq 'GmsBarcodeScanning|GmsBarcodeScannerOptions|play-services-code-scanner' "$activity" app/build.gradle.kts; then
+            echo "::error::Der externe Google-Code-Scanner ist nicht Teil dieses lokalen Scannerpfads."
             exit 1
           fi
           if grep -Eq 'IppPrinterProbe\.probe|IppPrintJobSender\.sendPdf|printerDiscovery\.start|Settings\.ACTION_BLUETOOTH_SETTINGS' "$activity"; then
@@ -96,10 +102,9 @@ jobs:
           aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
           apk="app/build/outputs/apk/debug/app-debug.apk"
           "$aapt" dump permissions "$apk" | tee /tmp/trakuna-apk-permissions.txt
-          grep -Fq "android.permission.INTERNET" /tmp/trakuna-apk-permissions.txt
-          grep -Fq "android.permission.ACCESS_NETWORK_STATE" /tmp/trakuna-apk-permissions.txt
-          if grep -Eq 'android.permission.(CAMERA|BLUETOOTH(_ADMIN|_CONNECT)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)' /tmp/trakuna-apk-permissions.txt; then
-            echo "::error::V4 TEST ONLY darf keine Kamera-, Bluetooth- oder WLAN-Scan-Berechtigungen enthalten."
+          grep -Fq "android.permission.CAMERA" /tmp/trakuna-apk-permissions.txt
+          if grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)' /tmp/trakuna-apk-permissions.txt; then
+            echo "::error::Der lokale TEST ONLY Build darf keine Netzwerk-, Bluetooth- oder WLAN-Scan-Berechtigungen enthalten."
             exit 1
           fi
 

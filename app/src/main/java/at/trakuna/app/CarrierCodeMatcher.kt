@@ -113,15 +113,23 @@ object CarrierCodeMatcher {
      * identifiers from parcel-label symbologies may enter the review queue.
      * Retail EAN/UPC and arbitrary QR/order/return codes are not parcels.
      */
-    fun isSupportedParcelLabel(raw: String, source: String): Boolean {
+    fun isSupportedParcelLabel(
+        raw: String,
+        source: String,
+        evidenceCarrier: String? = null
+    ): Boolean {
         val linearParcelFormats = setOf("Barcode:CODE_128", "Barcode:CODE_39")
         val twoDimensionalFormats = setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")
+        // OCR must never turn an arbitrary customer/order/return 2D code into a parcel ID.
         if (source in twoDimensionalFormats) return resolvePayload(raw, source) != null
         if (source !in linearParcelFormats) return false
         val normalized = ParcelCodeNormalizer.normalize(raw)
         if (normalized.isBlank() || normalized.length !in 8..28) return false
-        // A mere candidate/length match is not proof of a parcel label.
-        return resolvePayload(raw, source) != null
+
+        // A complete parser match is strongest. Otherwise nearby OCR may resolve
+        // only a carrier already compatible with this code's known format family.
+        if (resolvePayload(raw, source) != null) return true
+        return evidenceCarrier != null && evidenceCarrier in candidates(normalized)
     }
 
     /**

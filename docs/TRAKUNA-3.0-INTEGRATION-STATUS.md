@@ -16,7 +16,9 @@
 - Import von PDF-/Bildetiketten über Android Teilen.
 - Lokale Etikettenprüfung und Drucksimulation mit PASS/FAIL/UNKNOWN.
 - Österreichische GLS-ShipIT-Erkennungslogik und DPD-/Hermes-Parser mit Regressionstests.
-- Google Code Scanner für Einzelscans und ML Kit für Foto-Mehrfachscans.
+- Ein gemeinsamer CameraX-Live-Scanner für Einzel- und Mehrfacherfassung mit gebündeltem ML Kit für Barcode- und lateinische Texterkennung.
+- Carrier-OCR löst mehrdeutige Nummern nur auf, wenn ein eindeutiger Paketdienstmarker und ein Versandhinweis räumlich mit dem Barcode auf demselben Etikett verbunden sind; widersprüchliche Hinweise werden verworfen.
+- Retail-EAN/UPC und generische Formate werden nicht als Sendungscodes behandelt. Jeder gefundene Code durchläuft weiterhin die manuelle Einzelprüfung.
 
 ### Architekturgrundlagen aus TRAKUNA 3.0
 - Sechs Workflow-Typen: Versand aus QR, Paketannahme, Versand am Schalter, Kundenausgabe, Zustellerlieferung und Zustellerabholung.
@@ -45,11 +47,12 @@ Das Neon-/Backend-Dokument ist eine Planungsentscheidung, kein Nachweis eines er
 
 ## Scanner-Abnahme
 
-- Nur Paketlabel-geeignete Symbologien und auflösbare Paketdienst-/Sendungsformate sollen in die Prüfansicht gelangen.
-- Produkt-EAN/UPC, unbekannte Barcodes und fremde QR-/Retourencodes werden verworfen.
-- Mehrdeutige Codes dürfen keinen Paketdienst automatisch erhalten.
-- GLS-TrackIDs werden nicht allein anhand einer generischen achtstelligen Form geraten; bestätigte echte Beispiele sind explizit dokumentiert.
-- Eine Code-Erkennung beweist nicht optisch, dass der Code zu einem bestimmten Paket gehört. Die Prüfansicht bleibt verpflichtend.
+- Nur Paketlabel-Symbologien gelangen in die Kandidatenliste; Retail-EAN/UPC werden bereits beim Scan ausgeschlossen.
+- Mehrdeutige lineare Nummern können nur durch einen kompatiblen Codeformat-Kandidaten plus eindeutige räumliche OCR-Evidenz aufgelöst werden.
+- Paketdienstmarker und Versandhinweis müssen räumlich zum Barcode passen. Widersprüchliche oder zu weit entfernte Marker bleiben UNKNOWN.
+- QR-/DataMatrix-/PDF417-/Aztec-Payloads benötigen weiterhin einen carrier-spezifischen Parser; OCR allein darf keine Kunden-/Retourencodes als Sendung übernehmen.
+- Jeder Vorschlag bleibt vor der Speicherung manuell zu bestätigen.
+- CI deckt die Evidence-Regeln und den Build ab, nicht die tatsächliche Kamera-/OCR-Leistung auf einem Pixel. Testetiketten und überlagerte Labels benötigen weiterhin einen realen Gerätetest.
 
 ## Nächste technische Reihenfolge
 

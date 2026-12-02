@@ -7,7 +7,7 @@
 **Android versionName:** `3.0`  
 **Android versionCode:** `41` (monotoner interner Update-Zähler; nicht die Produktversion)  
 **Kanonisches Repository:** `mouzzlii/Pakete-Scanner`  
-**Arbeits-PR:** [#30 – Google Code Scanner und sichere Paketdienst-Erkennung](https://github.com/mouzzlii/Pakete-Scanner/pull/30)  
+**Arbeits-PR:** [#30 – CameraX / ML Kit und sichere Paketdiensterkennung](https://github.com/mouzzlii/Pakete-Scanner/pull/30)  
 **Stand:** 02.12.2026
 
 ## Zweck
@@ -16,19 +16,19 @@ Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist a
 
 ## Scan und Übernahme
 
-- Google Play services Code Scanner 16.1.0 mit automatischem Zoom; ein Code je Scan.
-- Unterstützte lineare und 2D-Formate sind in der Scannerkonfiguration begrenzt festgelegt.
-- Optionaler Foto-Mehrfachscan mit ML Kit: erkannte Codes behalten ihre relative Position im Quellbild. ML Kit erkennt pro Bild allerdings nur einen Data-Matrix-Code; mehrere Data-Matrix-Etiketten müssen getrennt fotografiert werden. Die Kandidatenliste ist top-down/left-right sortiert und zeigt eine grobe Bildposition samt Prozentkoordinaten. Fehlt die ML-Kit-Geometrie, bleibt die Position unbekannt; Position und Barcodeformat lösen niemals eine Paketdienst-Zuordnung aus.
-- Die Positionsangabe dient der manuellen Orientierung. Sie ersetzt keine Bildvorschau und beweist bei überlagerten Etiketten nicht, zu welchem Paket ein Code gehört. Die Position wird auch während der individuellen Codeprüfung erneut angezeigt.
-- Jeder Scan öffnet zuerst eine Prüfansicht. Sendungsnummer und Paketpartner werden nicht automatisch in die Sammelliste übernommen.
-- Erst nach ausdrücklicher Bestätigung wird ein Eintrag lokal gespeichert.
+- CameraX zeigt eine Live-Kameravorschau mit markierten Barcode-Positionen; die Erfassung läuft lokal in TRAKUNA.
+- Gebündeltes ML Kit liest Code 128/39 sowie QR, DataMatrix, PDF417 und Aztec. Retail-EAN/UPC und andere allgemeine Produktcodes werden nicht in die Sendungsprüfung übernommen.
+- Die lateinische ML-Kit-Texterkennung prüft Paketdienstmarker und Versandhinweise auf demselben Etikett. Eine Zuordnung aus OCR erfolgt nur bei räumlich zusammenpassendem Paketdienstmarker, Versandhinweis und Barcode.
+- Bei widersprüchlichen Paketdienstmarkern, fehlenden Versandhinweisen oder zu großer räumlicher Entfernung bleibt der Anbieter offen. OCR ersetzt keine echte Etikettenprüfung.
+- Ein erkannter Anbieterhinweis wird in der Einzelprüfung angezeigt. Jede Sendungsnummer und jeder Anbieter muss vor dem lokalen Speichern ausdrücklich bestätigt werden.
+- Ein Live-Scan kann mehrere geeignete Codes erfassen; die Kandidaten werden nach Position sortiert und nacheinander einzeln geprüft.
+- Foto-Mehrfachscan verwendet dieselbe Barcode- und OCR-Prüfung. Bei fehlender OCR bleibt nur eine deterministische, bereits bestätigte Sendungsformat-Zuordnung zulässig.
 - Manuelle Eingabe bleibt als Fallback; Sendungsnummer und Paketpartner sind korrigierbar.
 - Ein neuer Scan verwirft vorherige Prüfdaten, damit keine alte Sendung versehentlich bestätigt wird.
-- Mehrdeutige Kennungen bleiben unzugeordnet oder werden nur als Vorschlag angezeigt; keine automatische Übergabe.
 
 ## Paketlabel-Filter und Paketdienst-Erkennung
 
-- Live- und Foto-Scan akzeptieren nur Code 128/Code 39 sowie QR, DataMatrix, PDF417 und Aztec, wenn der Inhalt zusätzlich eine bekannte Paketdienst-Signatur oder ein unterstütztes Trackingformat erfüllt.
+- Live- und Foto-Scan akzeptieren Code 128/Code 39 sowie QR, DataMatrix, PDF417 und Aztec nur nach deterministischer Sendungsprüfung. Bei mehrdeutigen linearen Nummern darf OCR nur eine bereits erkannte Formatkandidatenmenge anhand räumlich benachbarter Etikettentexte auflösen.
 - EAN-13/EAN-8, UPC, ITF, Codabar, Code 93 und unbekannte Formate werden nicht als Paket erkannt.
 - Beliebige Kunden-, Bestell-, Retouren- und fremde QR-/2D-Inhalte werden verworfen, sofern kein paketdienstspezifischer Parser eine Sendungsnummer eindeutig extrahiert.
 - GLS ShipIT TrackIDs: acht alphanumerische Zeichen; bei Code 128/Code 39 wird der GLS-Partner erkannt. Die Übernahme bleibt manuell bestätigungspflichtig. Eine strukturierte 2D-Payload wird weiterhin nur mit ausdrücklichem GLS-/ShipIT-Kontext ausgewertet.
@@ -48,9 +48,10 @@ Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist a
 - Etiketten können lokal über Android Teilen importiert und geprüft werden.
 - Keine Druckersuche, keine IPP/IPPS-Abfrage, keine Bluetooth-Verbindung und kein echter Druckauftrag.
 - Die Drucksimulation zeigt PASS, FAIL oder UNKNOWN. Fehlende Nachweise bleiben UNKNOWN; Erfolg eines physischen Ausdrucks wird nie behauptet.
-- Das Quellmanifest deklariert keine eigenen Netzwerk- oder Bluetooth-Berechtigungen. In der fertig zusammengeführten APK kommen jedoch `INTERNET` und `ACCESS_NETWORK_STATE` aus der Google-Code-Scanner-Bibliothek hinzu; Google Play services kann Netzwerkzugriff für das Scanner-Modul benötigen. Der Testbuild ist daher **nicht garantiert offline**.
-- Die APK deklariert keine Kamera-, Bluetooth- oder WLAN-Scan-Berechtigung. Google Code Scanner delegiert die Kamera-/Scanoberfläche an Google Play services; TRAKUNA fordert keine eigene Kamera-Berechtigung an.
-- Die Codepfadprüfung fand keine Aufrufe zu Paketdienst-Portalen/-APIs, Druckersuche, IPP/IPPS, Bluetooth oder echten Druckaufträgen. Die vorhandene allgemeine Netzwerkberechtigung darf deshalb nicht mit einer Garantie gleichgesetzt werden, dass keinerlei Netzwerkkommunikation durch Bibliotheken stattfindet.
+- Die Kamera-Berechtigung wird nur für den integrierten CameraX-Livescanner angefordert. Kamera ist als nicht zwingendes Gerätefeature deklariert; ohne Kamera bleibt manuelle Eingabe verfügbar.
+- Barcode- und lateinische Textmodelle werden als gebündelte ML-Kit-Modelle eingebunden. Der Scanner benötigt keine Google-Code-Scanner-Oberfläche und keinen externen Scan-Dienst.
+- Das Quellmanifest deklariert keine Internet-, Netzwerkstatus-, WLAN- oder Bluetooth-Berechtigungen. Der CI-Build prüft zusätzlich die effektiven Berechtigungen der fertigen APK und verwirft unerwartete Netzwerk-/Bluetooth-Rechte.
+- Es gibt weiterhin keine Aufrufe zu Paketdienst-Portalen/-APIs, IPP/IPPS, Bluetooth, Druckersuche oder echten Druckaufträgen.
 
 ## Drucker – spätere Produktivabnahme
 
