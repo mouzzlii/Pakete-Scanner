@@ -51,7 +51,7 @@ Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist a
 
 ## Drucker – spätere Produktivabnahme
 
-Das Produktziel bleibt ein modellunabhängiger Druckweg über WLAN und Bluetooth mit einem ausgewählten Drucker. Die konkrete Druckarchitektur und Treiberkompatibilität sind noch nicht produktiv abgenommen. Der Testbuild nimmt keine Druckerverbindung vorweg und sendet keine Daten an Drucker.
+Das Produktziel bleibt ein modellunabhängiger Druckweg über WLAN und Bluetooth mit einem ausgewählten Drucker. Die konkrete Druckarchitektur und Treiberkompatibilität sind noch nicht produktiv abgenommen. Der Testbuild nimmt keine Druckerverbindung vorweg und sendet keine Daten an Drucker. Die zugrunde liegende Draft-IPP-Integration begrenzt Druckerziele auf lokale/private Adressen und weist Loopback-Adressen (127.0.0.1/::1) ausdrücklich zurück; dies ist durch Unit-Tests abgesichert. Diese Schutzlogik ist in V4 nicht aktiv, da der Testbuild keinerlei Druckerverbindungen aufbaut.
 
 ## Optionale lokale Lagerfunktion
 
