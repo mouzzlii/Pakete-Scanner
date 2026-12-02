@@ -1,15 +1,20 @@
 package at.trakuna.app
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Path
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.AtomicFile
+import android.view.PointerIcon
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -44,15 +49,16 @@ import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 
-private val Forest = Color(0xFF103B2E)
-private val Gold = Color(0xFFD7B56D)
-private val ElectricBlue = Color(0xFF4A9BCB)
-private val Copper = Color(0xFFB87955)
-private val SteelGray = Color(0xFF82919A)
-private val Night = Color(0xFF0D141A)
-private val Panel = Color(0xFF202C34)
-private val TextMain = Color(0xFFE8EDF0)
-private val TextMuted = Color(0xFFA8B4BA)
+// TRAKUNA palette: forest green and gold remain dominant; accents are restrained.
+private val Forest = Color(0xFF0B3D24)
+private val Gold = Color(0xFFD6A53A)
+private val ElectricBlue = Color(0xFF1677D2)
+private val Copper = Color(0xFFAD704B)
+private val SteelGray = Color(0xFF71808D)
+private val Night = Forest
+private val Panel = Gold.copy(alpha = 0.10f)
+private val TextMain = Gold
+private val TextMuted = Gold
 private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
@@ -123,6 +129,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyTrakunaMousePointer()
         val savedLabel = getSharedPreferences("trakuna-print", MODE_PRIVATE)
             .getString("incoming-label-path", null)?.let(::File)
         if (savedLabel?.isFile == true) {
@@ -133,6 +140,44 @@ class MainActivity : ComponentActivity() {
         receivePartnerPrintJob(intent)
         sanitizeLegacyAuditLog()
         setContent { BatchScanScreen() }
+    }
+
+    /**
+     * Applies a branded mouse pointer while this Android activity is active.
+     * Android 7.0+ supports app-scoped pointer icons; this does not change the
+     * Windows/system pointer outside TRAKUNA.
+     */
+    private fun applyTrakunaMousePointer() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val cursor = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(cursor)
+        val arrow = Path().apply {
+            moveTo(4f, 3f)
+            lineTo(4f, 37f)
+            lineTo(13f, 28f)
+            lineTo(20f, 42f)
+            lineTo(27f, 38f)
+            lineTo(20f, 25f)
+            lineTo(35f, 25f)
+            close()
+        }
+        canvas.drawPath(
+            arrow,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.rgb(11, 61, 36)
+                style = Paint.Style.FILL
+            }
+        )
+        canvas.drawPath(
+            arrow,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.rgb(214, 165, 58)
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f
+                strokeJoin = Paint.Join.ROUND
+            }
+        )
+        window.decorView.pointerIcon = PointerIcon.create(cursor, 4f, 3f)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -579,15 +624,18 @@ class MainActivity : ComponentActivity() {
         }
 
         MaterialTheme(colorScheme = darkColorScheme(
-            primary = Gold, onPrimary = Night, secondary = Forest, onSecondary = TextMain,
-            tertiary = ElectricBlue, background = Night, onBackground = TextMain,
-            surface = Panel, onSurface = TextMain, surfaceVariant = Forest.copy(alpha = 0.72f),
-            onSurfaceVariant = Copper, outline = SteelGray
+            primary = Gold, onPrimary = Forest, secondary = Forest, onSecondary = Gold,
+            tertiary = Gold, background = Forest, onBackground = Gold,
+            surface = Forest, onSurface = Gold, surfaceVariant = Forest.copy(alpha = 0.88f),
+            onSurfaceVariant = Gold, outline = Gold, outlineVariant = Gold.copy(alpha = 0.72f),
+            error = Gold, onError = Forest, errorContainer = Forest, onErrorContainer = Gold,
+            inversePrimary = Gold, inverseSurface = Gold, inverseOnSurface = Forest,
+            surfaceTint = Gold
         )) {
             Surface(Modifier.fillMaxSize(), color = Night) {
                 Column(
                     Modifier.fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF111A21), Color(0xFF25323A), Color(0xFF0B1116))))
+                        .background(Brush.verticalGradient(listOf(Forest, Forest.copy(alpha = 0.92f), Forest)))
                         .verticalScroll(rememberScrollState())
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -595,7 +643,7 @@ class MainActivity : ComponentActivity() {
                     Column(
                         Modifier.fillMaxWidth()
                             .background(
-                                Brush.linearGradient(listOf(Color(0xFF103B2E), Color(0xFF35434A), Color(0xFF18252C))),
+                                Brush.linearGradient(listOf(Forest, Forest.copy(alpha = 0.88f), Forest)),
                                 RoundedCornerShape(18.dp)
                             )
                             .padding(16.dp),
@@ -615,7 +663,7 @@ class MainActivity : ComponentActivity() {
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("TRAKUNA ${BuildConfig.VERSION_NAME}", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
-                                Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
+                                Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Gold)
                             }
                         }
                         Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
@@ -667,13 +715,13 @@ class MainActivity : ComponentActivity() {
                             border = androidx.compose.foundation.BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.7f))
                         ) {
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("＋", color = ElectricBlue, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                                Text("＋", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.width(14.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("VERSANDLABEL ERSTELLEN", color = Gold, fontWeight = FontWeight.Bold)
                                     Text("Anbieter auswählen und Label im Geschäftskundenportal erstellen.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Text("›", color = ElectricBlue, fontSize = 28.sp)
+                                Text("›", color = Gold, fontSize = 28.sp)
                             }
                         }
                         if (incomingLabel != null) {
@@ -684,7 +732,7 @@ class MainActivity : ComponentActivity() {
                         Text("Sendungsliste und Einstellungen findest du in der Navigation.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     if (activePage == "ANNAHME") {
-                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = Gold) }
                         Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
@@ -769,7 +817,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "LABEL") {
-                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = Gold) }
                         Text("＋  VERSANDLABEL ERSTELLEN", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("TEST ONLY: Wähle einen Paketdienst, um den Portalablauf nur zu simulieren. Es wird kein echtes Geschäftskundenportal geöffnet und kein Versandauftrag erstellt.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         ExposedDropdownMenuBox(expanded = labelMenu, onExpandedChange = { labelMenu = !labelMenu }) {
@@ -797,7 +845,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("ETIKETT ZURÜCK IN TRAKUNA", color = Gold, fontWeight = FontWeight.SemiBold)
                                 Text("Ein vorhandenes PDF oder Bild kann lokal über Android „Teilen → TRAKUNA“ für die Simulation importiert werden. Es wird nicht an einen Druckdienst übergeben.", color = TextMain, style = MaterialTheme.typography.bodySmall)
-                                Text("Keine Live-Portalaktion, keine API-Aufrufe, keine Buchung und kein Druckauftrag in dieser Testversion.", color = Copper, style = MaterialTheme.typography.bodySmall)
+                                Text("Keine Live-Portalaktion, keine API-Aufrufe, keine Buchung und kein Druckauftrag in dieser Testversion.", color = Gold, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -877,7 +925,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (activePage == "LAGER" && warehouseEnabled) {
                         TextButton(onClick = { activePage = "MEHR" }) {
-                            Text("← ZURÜCK ZU EINSTELLUNGEN", color = ElectricBlue)
+                            Text("← ZURÜCK ZU EINSTELLUNGEN", color = Gold)
                         }
                         Text("PAKETLAGER", color = Gold, fontWeight = FontWeight.Bold)
                         Text("Nur lokal auf diesem Gerät gespeichert · keine automatische Übergabe an externe Systeme.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
@@ -891,7 +939,7 @@ class MainActivity : ComponentActivity() {
                         val warehouseVisible = batch.filter { parcel ->
                             ParcelSearchRules.matches(parcel, searchQuery, warehouseEntries[parcel.id]?.location.orEmpty())
                         }
-                        Text("${warehouseVisible.size} / ${batch.size} Sendungen", color = SteelGray)
+                        Text("${warehouseVisible.size} / ${batch.size} Sendungen", color = Gold)
                         if (batch.isEmpty()) {
                             Text("Noch keine Sendungen vorhanden. Zuerst Pakete über Kundenannahme erfassen.", color = TextMuted)
                         } else if (warehouseVisible.isEmpty()) {
@@ -910,7 +958,7 @@ class MainActivity : ComponentActivity() {
                                         ) {
                                             Column(Modifier.weight(1f)) {
                                                 Text(parcel.code, fontWeight = FontWeight.SemiBold, color = TextMain)
-                                                Text(parcel.carrier, color = SteelGray, style = MaterialTheme.typography.bodySmall)
+                                                Text(parcel.carrier, color = Gold, style = MaterialTheme.typography.bodySmall)
                                                 Text(
                                                     if (entry == null) "NICHT EINGELAGERT" else "${entry.location.ifBlank { "OHNE PLATZ" }} · ${entry.status}",
                                                     color = if (entry == null) Copper else Gold,
@@ -1005,7 +1053,7 @@ class MainActivity : ComponentActivity() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("SAMMELLISTE", fontWeight = FontWeight.Bold, color = Gold)
                         Spacer(Modifier.weight(1f))
-                        Text("${visibleBatch.size} / ${batch.size} Pakete", color = SteelGray, fontWeight = FontWeight.SemiBold)
+                        Text("${visibleBatch.size} / ${batch.size} Pakete", color = Gold, fontWeight = FontWeight.SemiBold)
                     }
                     val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
                     OutlinedButton(onClick = {
@@ -1028,7 +1076,7 @@ class MainActivity : ComponentActivity() {
                                     ) {
                                         Text(partner.uppercase(Locale.ROOT), fontWeight = FontWeight.Bold, color = Gold)
                                         Spacer(Modifier.weight(1f))
-                                        Text("${parcels.size}", color = SteelGray, style = MaterialTheme.typography.bodySmall)
+                                        Text("${parcels.size}", color = Gold, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                                 items(parcels, key = { it.id }) { item ->
@@ -1096,7 +1144,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "PORTAL") {
-                        TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
+                        TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = Gold) }
                         Text("ANBIETERPORTAL", color = Gold, fontWeight = FontWeight.Bold)
                         Text("TEST ONLY: Der Portalablauf wird nur simuliert. Keine Sendungsnummer wird kopiert, kein Geschäftskundenportal geöffnet und keine Buchung ausgeführt.", color = TextMain)
                         if (selectedParcels.isEmpty()) {
@@ -1119,11 +1167,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "DRUCKEN") {
-                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
-                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE (IN TESTVERSION DEAKTIVIERT)", color = ElectricBlue) }
-                        if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
+                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = Gold) }
+                        OutlinedButton(onClick = { status = "TEST ONLY: Android-Druckeinstellungen werden in dieser Version nicht geöffnet." }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE (IN TESTVERSION DEAKTIVIERT)", color = Gold) }
+                        if (printMessage.isNotBlank()) Text(printMessage, color = Gold)
                     }
-                    if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
+                    if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Gold) }
                     if (selectedConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { selectedConfirmVisible = false },
@@ -1218,7 +1266,7 @@ class MainActivity : ComponentActivity() {
                                         Text(
                                             "Mehrdeutiges Nummernformat. Mögliche Anbieter: ${orderedCandidates.joinToString(", ")}. Bitte den Anbieter anhand des Paketlabels auswählen.",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Copper
+                                            color = Gold
                                         )
                                     } else if (reviewCarrier.isBlank()) {
                                         Text(
