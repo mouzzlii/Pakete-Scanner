@@ -454,7 +454,9 @@ class MainActivity : ComponentActivity() {
                 status = "Der 2D-Code passt zu keinem vollständig unterstützten Anbieterschema. Bitte den gedruckten 1D-Sendungsbarcode scannen oder die sichtbare Sendungsnummer manuell eingeben. Unbekannte QR-/2D-Payloads werden nicht als Nummern durchsucht."
                 return
             }
-            val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
+            val normalized = payloadMatch?.code
+                ?: CarrierCodeMatcher.canonicalCandidateCode(raw, source)
+                ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
                 status = "Kein gültiger Barcode-Inhalt."
                 return
