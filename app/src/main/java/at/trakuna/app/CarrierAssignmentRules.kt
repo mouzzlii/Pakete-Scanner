@@ -26,6 +26,13 @@ object CarrierAssignmentRules {
     private val supportedSources = setOf(
         "Barcode:CODE_128",
         "Barcode:CODE_39",
+        "Barcode:CODE_93",
+        "Barcode:CODABAR",
+        "Barcode:EAN_13",
+        "Barcode:EAN_8",
+        "Barcode:ITF",
+        "Barcode:UPC_A",
+        "Barcode:UPC_E",
         "QR-Code",
         "DataMatrix",
         "PDF417",
@@ -91,7 +98,15 @@ object CarrierAssignmentRules {
             )
         }
 
-        val detected = parsed?.carrier ?: if (!is2d) CarrierCodeMatcher.suggest(canonicalCode) else null
+        // Only use identifier inference for user-entered values and the
+        // linear formats whose parcel payload rules are defined below. Other
+        // symbologies are decoded and retained for manual carrier review, not
+        // guessed from a coincidental digit length (e.g. retail EAN labels).
+        val allowsAutomaticShapeInference = source == null ||
+            source in setOf("Barcode:CODE_128", "Barcode:CODE_39")
+        val detected = parsed?.carrier ?: if (!is2d && allowsAutomaticShapeInference) {
+            CarrierCodeMatcher.suggest(canonicalCode)
+        } else null
         val selected = manualCarrier?.takeIf { it in allowedCarriers }
 
         if (detected != null && detected !in allowedCarriers) {
