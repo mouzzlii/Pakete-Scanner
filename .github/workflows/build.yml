@@ -5,6 +5,9 @@ on:
   pull_request:
     branches:
       - feat/trakuna-printer-setup-integration-2026-12-01
+  push:
+    branches:
+      - feat/trakuna-camerax-multi-scan-2026-12-01
   workflow_dispatch:
 
 permissions:
