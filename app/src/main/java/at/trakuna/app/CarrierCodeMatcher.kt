@@ -302,19 +302,28 @@ object CarrierCodeMatcher {
     private fun glsTrackIdFromPrimary2d(raw: String): String? {
         val payload = withoutAimIdentifier(raw)
             .replace('\u001d', ' ')
+            .replace('\u001e', ' ')
             .replace('\u001f', ' ')
+            .replace('\u0004', ' ')
             .trim()
             .uppercase(java.util.Locale.ROOT)
         val fields = payload.split(Regex("\\s+")).filter { it.isNotBlank() }
         if (fields.size < 5) return null
         if (!Regex("^A[A-Z]{2}$").matches(fields[0])) return null
-        if (!Regex("^[0-9]{3}[A-Z]{2}$").matches(fields[1])) return null
 
-        val candidates = Regex("([A-Z0-9]{8})AA[A-Z]?")
-            .findAll(fields.drop(2).joinToString(""))
-            .map { it.groupValues[1] }
-            .distinct()
-            .toList()
+        // GLS examples use both a compact routing field ("777") and a
+        // country-qualified one ("777DE" / "520AT").
+        if (!Regex("^[0-9]{3}(?:[A-Z]{2})?$").matches(fields[1])) return null
+
+        // The TrackID marker belongs to one Primary2D field. Do not join
+        // neighboring fields: that could create a false match across a
+        // customer/reference field boundary.
+        val candidates = fields.drop(2).flatMap { field ->
+            Regex("([A-Z0-9]{8})AA[A-Z]?")
+                .findAll(field)
+                .map { it.groupValues[1] }
+                .toList()
+        }.distinct()
         return candidates.singleOrNull()
     }
 
@@ -332,11 +341,15 @@ object CarrierCodeMatcher {
         if (formatTrailer < 0) return null
 
         val fields = body.substring(0, formatTrailer).split('\u001d')
-        if (fields.size < 6) return null
+        if (fields.size < 7) return null
         if (fields[0] != "01" || fields[1] != "02") return null
+        if (!Regex("^[A-Z0-9]{1,9}$").matches(fields[2])) return null
         if (!Regex("^[0-9]{3}$").matches(fields[3])) return null
-        if (!Regex("^[A-Z0-9]{3}$").matches(fields[4])) return null
-        return fields[5].takeIf { Regex("^[A-Z0-9]{14}$").matches(it) }
+        if (!Regex("^[A-Z0-9]{1,3}$").matches(fields[4])) return null
+        val parcelNumber = fields[5]
+        if (!Regex("^[A-Z0-9]{14}$").matches(parcelNumber)) return null
+        if (fields[6] != "GEOP") return null
+        return parcelNumber
     }
 
     /** Removes known AIM symbology identifiers returned by some scanners. */
