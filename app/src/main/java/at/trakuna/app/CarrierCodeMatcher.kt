@@ -40,12 +40,12 @@ object CarrierCodeMatcher {
             Regex("^[0-9]{12}$").matches(code)
         ) matches += "UPS"
 
-        // GLS ShipIT documents numeric ParcelNumbers up to 12 digits and
-        // eight-character alphanumeric TrackIDs. Both shapes overlap other
-        // providers, so they are candidates only, never automatic assignments.
+        // In the createParcels response examples, GLS Primary1D is the numeric
+        // ParcelNumber (11 or 12 digits). These values overlap other carriers
+        // and therefore remain candidates for manual confirmation only.
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
-        // GLS ShipIT TrackID is an eight-character alphanumeric identifier.
-        // On its own this shape is not unique enough for automatic assignment.
+        // TrackID is eight alphanumeric characters, but the shape alone does
+        // not prove GLS. It is only a manual candidate without Primary2D context.
         if (Regex("^[A-Z0-9]{8}$").matches(code)) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
@@ -157,25 +157,11 @@ object CarrierCodeMatcher {
             if (dpdParcelNumber != null) return CarrierPayloadMatch("DPD", dpdParcelNumber)
         }
 
-        // GLS ShipIT Primary2D differs by origin/destination/service. Official
-        // examples include both Austrian labels with a separate TrackID field
-        // and German labels where the TrackID is appended to the third field.
-        // Use the documented A+country / routing-code prefix and extract the
-        // unique eight-character TrackID followed by the GLS "AA" marker.
-        val normalizedPayload = withoutAimIdentifier(raw).uppercase(java.util.Locale.ROOT)
-        if (
-            source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec") &&
-            Regex("^A[A-Z]{2}\\s").containsMatchIn(normalizedPayload)
-        ) {
-            val glsTrackId = glsTrackIdFromPrimary2d(raw) ?: return null
-            return CarrierPayloadMatch("GLS", glsTrackId)
-        }
-
-        // An isolated eight-character TrackID shape is not unique to GLS.
-        // It remains a candidate for manual selection; only a structured 2D
-        // payload with explicit GLS/ShipIT context can resolve it automatically.
+        // GLS ShipIT Primary2D is parsed only from its documented structural
+        // header and TrackID marker. Never infer GLS merely from a text token
+        // such as "GLS"/"ShipIT" or from an isolated eight-character string.
         if (source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
-            val glsTrackId = glsTrackIdFromPayload(raw, source)
+            val glsTrackId = glsTrackIdFromPrimary2d(raw)
             if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
         }
 
@@ -186,18 +172,6 @@ object CarrierCodeMatcher {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
             val isGs1Code128 = raw.trimStart().startsWith("]C1", ignoreCase = true)
 
-            // Compatibility path for the Z-prefixed GLS Code 128 values
-            // previously observed in this project. The official ShipIT API
-            // describes TrackID as eight alphanumeric characters; it does not
-            // promise that every GLS TrackID begins with Z. Other values must
-            // be resolved from Primary2D structure or confirmed manually.
-            if (
-                source == "Barcode:CODE_128" &&
-                !isGs1Code128 &&
-                code128Value.matches(Regex("^Z[A-Z0-9]{7}$"))
-            ) {
-                return CarrierPayloadMatch("GLS", code128Value)
-            }
             if (source == "Barcode:CODE_128" && !isGs1Code128) {
                 val dpdTrackingNumber = dpdTrackingNumberFromBarcode(code128Value)
                 if (dpdTrackingNumber != null) {
@@ -257,31 +231,6 @@ object CarrierCodeMatcher {
         return matches.singleOrNull()
     }
 
-    private fun glsTrackIdFromPayload(raw: String, source: String): String? {
-        val normalized = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
-        // For 2D payloads, require explicit GLS/ShipIT context. A coincidental
-        // Z-prefixed token inside an unrelated QR code is not carrier proof.
-        if (source !in setOf("Barcode:CODE_128", "Barcode:CODE_39") &&
-            !normalized.contains("GLS") &&
-            !normalized.contains("SHIPIT")
-        ) return null
-        val candidates = if (source == "Barcode:CODE_128") {
-            listOf(ParcelCodeNormalizer.normalize(normalized))
-        } else {
-            Regex("(?<![A-Z0-9])[A-Z0-9]{8}(?![A-Z0-9])")
-                .findAll(normalized)
-                .map { it.value }
-                .distinct()
-                .toList()
-        }
-        return candidates.singleOrNull()?.takeIf { candidate ->
-            val isEightCharacterTrackId = Regex("^[A-Z0-9]{8}$").matches(candidate)
-            // This branch is used only for 2D payloads carrying explicit
-            // GLS/ShipIT context (checked above).
-            isEightCharacterTrackId
-        }
-    }
-
     private fun hermesIdFromQr(raw: String): String? {
         val payload = raw.uppercase(java.util.Locale.ROOT)
         val hasHermesContext = listOf("HERMES", "MYHERMES", "SHOP2SHOP").any(payload::contains)
@@ -318,12 +267,14 @@ object CarrierCodeMatcher {
         // The TrackID marker belongs to one Primary2D field. Do not join
         // neighboring fields: that could create a false match across a
         // customer/reference field boundary.
-        val candidates = fields.drop(2).flatMap { field ->
-            Regex("([A-Z0-9]{8})AA[A-Z]{0,2}")
-                .findAll(field)
-                .map { it.groupValues[1] }
-                .toList()
-        }.distinct()
+        // The marker and its optional service suffix terminate the TrackID
+        // token in every official example considered here. Anchoring at the
+        // end of each field prevents extracting an accidental substring from
+        // unrelated routing/reference text.
+        val trackIdAtFieldEnd = Regex("([A-Z0-9]{8})AA[A-Z]{0,2}$")
+        val candidates = fields.drop(2)
+            .mapNotNull { field -> trackIdAtFieldEnd.find(field)?.groupValues?.get(1) }
+            .distinct()
         return candidates.singleOrNull()
     }
 
