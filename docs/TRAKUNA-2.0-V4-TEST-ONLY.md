@@ -42,8 +42,9 @@ Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist a
 - Etiketten können lokal über Android Teilen importiert und geprüft werden.
 - Keine Druckersuche, keine IPP/IPPS-Abfrage, keine Bluetooth-Verbindung und kein echter Druckauftrag.
 - Die Drucksimulation zeigt PASS, FAIL oder UNKNOWN. Fehlende Nachweise bleiben UNKNOWN; Erfolg eines physischen Ausdrucks wird nie behauptet.
-- Das App-Manifest enthält in diesem Testbuild keine Netzwerk- oder Bluetooth-Berechtigungen.
-- Google Code Scanner delegiert die Kamera-/Scanoberfläche an Google Play services; TRAKUNA fordert keine eigene Kamera-Berechtigung an.
+- Das Quellmanifest deklariert keine eigenen Netzwerk- oder Bluetooth-Berechtigungen. In der fertig zusammengeführten APK kommen jedoch `INTERNET` und `ACCESS_NETWORK_STATE` aus der Google-Code-Scanner-Bibliothek hinzu; Google Play services kann Netzwerkzugriff für das Scanner-Modul benötigen. Der Testbuild ist daher **nicht garantiert offline**.
+- Die APK deklariert keine Kamera-, Bluetooth- oder WLAN-Scan-Berechtigung. Google Code Scanner delegiert die Kamera-/Scanoberfläche an Google Play services; TRAKUNA fordert keine eigene Kamera-Berechtigung an.
+- Die Codepfadprüfung fand keine Aufrufe zu Paketdienst-Portalen/-APIs, Druckersuche, IPP/IPPS, Bluetooth oder echten Druckaufträgen. Die vorhandene allgemeine Netzwerkberechtigung darf deshalb nicht mit einer Garantie gleichgesetzt werden, dass keinerlei Netzwerkkommunikation durch Bibliotheken stattfindet.
 
 ## Drucker – spätere Produktivabnahme
 
