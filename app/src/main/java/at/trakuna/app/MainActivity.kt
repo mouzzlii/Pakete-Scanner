@@ -915,7 +915,7 @@ class MainActivity : ComponentActivity() {
                         Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
                         Button(
                             onClick = { startBarcodeScan() },
-                            enabled = !scannerBusy,
+                            enabled = !scannerBusy && !multiScanBusy,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
                         ) {
