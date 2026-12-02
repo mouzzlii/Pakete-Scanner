@@ -346,6 +346,29 @@ class CarrierCodeMatcherTest {
         assertFalse(CarrierCodeMatcher.isUnresolved2dPayload(payload, "QR-Code"))
     }
 
+    @Test fun doesNotTreatCustomerOrOrderQrReferencesAsTrackingNumbers() {
+        val customerQrWithUpsLookingReference =
+            "https://shop.example/customer/order/1Z9999999999999999"
+        val customerQrWithDhlLookingReference =
+            "CUSTOMER=1234567890;ORDER=9876543210"
+        val customerQrWithNumericParcelLikeReference =
+            "RETURN/1041606105947440140304"
+
+        assertNull(CarrierCodeMatcher.resolvePayload(customerQrWithUpsLookingReference, "QR-Code"))
+        assertNull(CarrierCodeMatcher.resolvePayload(customerQrWithDhlLookingReference, "QR-Code"))
+        assertNull(CarrierCodeMatcher.resolvePayload(customerQrWithNumericParcelLikeReference, "QR-Code"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload(customerQrWithUpsLookingReference, "QR-Code"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload(customerQrWithDhlLookingReference, "QR-Code"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload(customerQrWithNumericParcelLikeReference, "QR-Code"))
+    }
+
+    @Test fun doesNotTreatCustomerDataMatrixOrPdf417ReferencesAsTrackingNumbers() {
+        assertNull(CarrierCodeMatcher.resolvePayload("ORDER=1Z9999999999999999", "DataMatrix"))
+        assertNull(CarrierCodeMatcher.resolvePayload("CUSTOMER=1234567890", "PDF417"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("ORDER=1Z9999999999999999", "DataMatrix"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("CUSTOMER=1234567890", "PDF417"))
+    }
+
     @Test fun doesNotApplyQrCredentialGuardToOrdinaryLinearBarcode() {
         assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("UNKNOWN-CODE-123", "Barcode"))
     }
