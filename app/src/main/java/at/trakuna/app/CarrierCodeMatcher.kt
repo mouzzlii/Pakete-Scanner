@@ -111,10 +111,9 @@ object CarrierCodeMatcher {
             return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
         }
 
-        // GLS ShipIT defines TrackID as an eight-character alphanumeric value.
-        // On a real Code 128 scan, accept the documented shape (letters AND
-        // digits), not only the historically observed Z-prefix. For 2D payloads
-        // require explicit GLS/ShipIT context or the structured Austrian layout.
+        // An isolated eight-character TrackID shape is not unique to GLS.
+        // It remains a candidate for manual selection; only a structured 2D
+        // payload with explicit GLS/ShipIT context can resolve it automatically.
         if (source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
             val glsTrackId = glsTrackIdFromPayload(raw, source)
             if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
