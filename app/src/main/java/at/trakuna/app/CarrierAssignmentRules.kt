@@ -58,8 +58,8 @@ object CarrierAssignmentRules {
             )
         }
 
-        val is2d = source in twoDimensionalSources
-        if (is2d && CarrierCodeMatcher.isUnresolved2dPayload(raw, source!!)) {
+        val is2d = source != null && source in twoDimensionalSources
+        if (is2d && CarrierCodeMatcher.isUnresolved2dPayload(raw, source.orEmpty())) {
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.INVALID, normalized, message = "2D-Code enthält keine eindeutig bestätigte Sendungsnummer."
             )
