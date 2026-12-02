@@ -41,7 +41,7 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("GLS", "Z4EIOR5P"),
             CarrierCodeMatcher.resolvePayload("https://gls-group.com/AT/de/sendungsverfolgung?match=Z4EIOR5P", "QR-Code")
         )
-        assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
+        assertEquals(CarrierPayloadMatch("GLS", "T3ST1234"), CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "QR-Code"))
         assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("81234567", "Barcode:CODE_128"))
@@ -139,7 +139,7 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("GLS", "38217720195"),
             CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
         )
-        assertNull(CarrierCodeMatcher.resolvePayload("12345678901", "Barcode:CODE_128"))
+        assertEquals(CarrierPayloadMatch("GLS", "12345678901"), CarrierCodeMatcher.resolvePayload("12345678901", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("99999999999", "Barcode:CODE_128"))
     }
 
