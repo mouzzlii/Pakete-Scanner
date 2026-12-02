@@ -9,7 +9,7 @@ package at.trakuna.app
 data class CarrierPayloadMatch(val carrier: String, val code: String)
 
 object CarrierCodeMatcher {
-    const val MATRIX_VERSION = "1.1.0"
+    const val MATRIX_VERSION = "1.2.0"
     const val MAX_RAW_PAYLOAD_BYTES = 4096
 
     private val twoDimensionalSources = setOf("QR_CODE", "DATA_MATRIX", "PDF417", "AZTEC")
@@ -27,6 +27,8 @@ object CarrierCodeMatcher {
 
         val matches = linkedSetOf<String>()
         if (Regex("^1Z[A-Z0-9]{16}$").matches(code)) matches += "UPS"
+        if (source == "CODE_128" && dpdTrackingNumberFromBarcode(code) != null) matches += "DPD"
+        if (source == "CODE_128" && fedexTrackingNumberFromBarcode(code) != null) matches += "FedEx"
 
         // A GLS TrackID is eight alphanumeric characters; an all-numeric
         // eight-character value is not accepted as a TrackID candidate.
@@ -99,6 +101,9 @@ object CarrierCodeMatcher {
         val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
         return when {
             Regex("^P[0-9]{12}$").matches(code) -> "DPD_PIN_NOT_TRACKING"
+            source == "CODE_128" && dpdTrackingNumberFromBarcode(code) != null -> "DPD_CODE128_TRACKING_CANDIDATE"
+            source == "CODE_128" && code.length == 32 && fedexTrackingNumberFromBarcode(code) != null -> "FEDEX_ASTRA_TRACKING_CANDIDATE"
+            source == "CODE_128" && code.length == 34 && fedexTrackingNumberFromBarcode(code) != null -> "FEDEX_FDX1D_TRACKING_CANDIDATE"
             Regex("^[A-Z0-9]{8}$").matches(code) &&
                 code.any(Char::isLetter) && code.any(Char::isDigit) -> "GLS_TRACK_ID_CANDIDATE"
             Regex("^[0-9]{11}$").matches(code) -> "AMBIGUOUS_GLS_DHL_NUMBER"
@@ -136,8 +141,15 @@ object CarrierCodeMatcher {
         if (code.isBlank()) return null
 
         if (source == "CODE_128") {
-            dpdTrackingNumberFromBarcode(code)?.let {
-                return CarrierPayloadMatch("DPD", it)
+            if (evidenceCarrier == "DPD") {
+                dpdTrackingNumberFromBarcode(code)?.let {
+                    return CarrierPayloadMatch("DPD", it)
+                }
+            }
+            if (evidenceCarrier == "FedEx") {
+                fedexTrackingNumberFromBarcode(code)?.let {
+                    return CarrierPayloadMatch("FedEx", it)
+                }
             }
             if (evidenceCarrier == "GLS" &&
                 (Regex("^[A-Z0-9]{8}$").matches(code) && code.any(Char::isLetter) && code.any(Char::isDigit) ||
@@ -164,7 +176,18 @@ object CarrierCodeMatcher {
     fun isUnresolved2dPayload(raw: String, source: String): Boolean =
         source in twoDimensionalSources && resolvePayload(raw, source) == null
 
-    /** Returns the canonical DPD 14-character tracking field from a full label barcode. */
+    /**
+     * Extracts a canonical candidate from a complete, known carrier barcode.
+     * This does not confirm the provider: the UI must retain REVIEW and ask
+     * the operator to choose/confirm the carrier.
+     */
+    fun canonicalCandidateCode(raw: String, source: String): String? {
+        if (source != "CODE_128") return null
+        val code = ParcelCodeNormalizer.normalize(raw)
+        return dpdTrackingNumberFromBarcode(code) ?: fedexTrackingNumberFromBarcode(code)
+    }
+
+    /** Returns a DPD tracking field only when the full 28-character structure matches. */
     fun parcelNumberFor(raw: String, provider: String): String {
         val code = ParcelCodeNormalizer.normalize(raw)
         return if (provider == "DPD") dpdTrackingNumberFromBarcode(code) ?: code else code
@@ -183,7 +206,9 @@ object CarrierCodeMatcher {
     }
 
     private fun hermesIdFromQr(payload: String): String? {
-        val hasHermesContext = listOf("HERMES", "MYHERMES", "SHOP2SHOP").any(payload::contains)
+        // SHOP2SHOP alone is not a Hermes identity marker; require an explicit
+        // Hermes brand marker to avoid treating generic drop-off tokens as tracking IDs.
+        val hasHermesContext = listOf("HERMES", "MYHERMES").any(payload::contains)
         if (!hasHermesContext) return null
         return Regex("(?<![A-Z0-9])(104160[0-9]{16})(?![A-Z0-9])")
             .findAll(payload)
@@ -194,15 +219,37 @@ object CarrierCodeMatcher {
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
         if (code.length != 28) return null
-        // The complete DPD ROUTES.TAB is not present in the repository.
-        // These are only route identifiers represented by local anonymized
-        // sample fixtures; unknown IDs must remain unresolved.
-        if (code.first() !in setOf('%', 'A')) return null
+
+        // DPD 2.4.1: I + 7 destination/routing chars + 14 tracking chars
+        // (4 alphanumeric + 10 numeric) + 3 service digits + 3 country digits.
+        // The leading BarcodeID is customer/route-table-specific (ROUTES.TAB).
+        // We validate the field layout but cannot validate that ID without the
+        // corresponding route table. Therefore this is a DPD candidate only,
+        // never an automatic carrier assignment.
+        if (!Regex("^[A-Z0-9%]$").matches(code.substring(0, 1))) return null
         if (!Regex("^[A-Z0-9]{7}$").matches(code.substring(1, 8))) return null
         val tracking = code.substring(8, 22)
         if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(tracking)) return null
-        if (!Regex("^[0-9]{6}$").matches(code.substring(22, 28))) return null
+        if (!code.substring(22, 25).all(Char::isDigit)) return null
+        if (!code.substring(25, 28).all(Char::isDigit)) return null
         return tracking
+    }
+
+    /**
+     * FedEx Express field extraction from official 1D barcode layouts.
+     * The result remains a candidate until the operator confirms the label.
+     */
+    private fun fedexTrackingNumberFromBarcode(code: String): String? {
+        if (code.length == 32) {
+            return code.substring(16, 28).takeIf { it.length == 12 && it.all(Char::isDigit) }
+        }
+        if (code.length == 34) {
+            val field = code.substring(20, 34)
+            if (field.length == 14 && field.startsWith("00") && field.all(Char::isDigit)) {
+                return field.substring(2)
+            }
+        }
+        return null
     }
 
     private fun isAustrianPostIdentCode(code: String): Boolean {
