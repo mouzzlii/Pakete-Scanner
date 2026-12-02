@@ -255,7 +255,7 @@ class CarrierAssignmentRulesTest {
 
     @Test
     fun parsesDpdAztecIso15434ParcelNumberWithStructuralSeparators() {
-        val payload = "]>\u001e01\u001d02\u001d8970\u001d040\u001d101\u001d12345678901234\u001dGEOP\u001e07"
+        val payload = "[)>\u001e01\u001d02\u001d8970\u001d040\u001d101\u001d12345678901234\u001dGEOP\u001e07"
         val result = CarrierAssignmentRules.resolve(
             payload,
             "Aztec",
