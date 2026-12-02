@@ -308,6 +308,8 @@ class MainActivity : ComponentActivity() {
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
         var code by remember { mutableStateOf("") }
+        var codeSource by remember { mutableStateOf<String?>(null) }
+        var suggestedCarriers by remember { mutableStateOf(emptySet<String>()) }
         var carrier by remember { mutableStateOf("") }
         var menu by remember { mutableStateOf(false) }
         var confirmed by remember { mutableStateOf(false) }
@@ -326,18 +328,24 @@ class MainActivity : ComponentActivity() {
             when (assignment.status) {
                 CarrierAssignmentStatus.INVALID -> {
                     code = ""
+                    codeSource = null
+                    suggestedCarriers = emptySet()
                     carrier = ""
                     status = assignment.message
                     return
                 }
                 CarrierAssignmentStatus.CONFLICT -> {
                     code = assignment.code
+                    codeSource = source
+                    suggestedCarriers = if (source != null) CarrierCodeMatcher.candidatesForScan(raw, source) else emptySet()
                     carrier = assignment.selectedCarrier.orEmpty()
                     status = assignment.message
                     return
                 }
                 CarrierAssignmentStatus.NEEDS_MANUAL -> {
                     code = assignment.code
+                    codeSource = source
+                    suggestedCarriers = if (source != null) CarrierCodeMatcher.candidatesForScan(raw, source) else CarrierCodeMatcher.candidates(assignment.code)
                     carrier = ""
                     status = assignment.message
                     return
@@ -363,6 +371,8 @@ class MainActivity : ComponentActivity() {
                 saveBatch(updated)
                 batch = updated
                 code = ""
+                codeSource = null
+                suggestedCarriers = emptySet()
                 carrier = ""
                 confirmed = false
                 status = assignment.message
@@ -397,10 +407,18 @@ class MainActivity : ComponentActivity() {
                     Button(onClick = {
                         try {
                             val options = GmsBarcodeScannerOptions.Builder()
-                                // Carrier labels are not limited to one linear/2D format.
-                                // Detect all ML Kit-supported types; provider assignment
-                                // remains separate and fail-closed after decoding.
-                                .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+                                // Restrict camera decoding to parcel-label symbologies.
+                                // Retail EAN/UPC, ITF, Codabar and Code 93 are excluded
+                                // because they caused unrelated product/reference codes
+                                // to enter the parcel review flow.
+                                .setBarcodeFormats(
+                                    Barcode.FORMAT_CODE_128,
+                                    Barcode.FORMAT_CODE_39,
+                                    Barcode.FORMAT_QR_CODE,
+                                    Barcode.FORMAT_DATA_MATRIX,
+                                    Barcode.FORMAT_PDF417,
+                                    Barcode.FORMAT_AZTEC
+                                )
                                 .enableAutoZoom()
                                 .build()
                             GmsBarcodeScanning.getClient(this@MainActivity, options).startScan()
@@ -440,11 +458,15 @@ class MainActivity : ComponentActivity() {
                         Text("NÄCHSTES PAKET SCANNEN")
                     }
                     Text(
-                        "GLS/DPD: gewünschten Etikettencode einzeln mittig scannen.",
+                        "Nur Paketlabel-Formate werden gelesen. GLS: möglichst den strukturierten 2D-Primärcode mittig scannen. Numerische 1D-Codes können eine manuelle Partnerbestätigung benötigen.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
-                    OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(),
+                    OutlinedTextField(code, {
+                        code = it
+                        codeSource = null
+                        suggestedCarriers = CarrierCodeMatcher.candidates(it)
+                    }, Modifier.fillMaxWidth(),
                         label = { Text("Paketnummer manuell eingeben") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                     ExposedDropdownMenuBox(expanded = menu, onExpandedChange = { menu = !menu }) {
@@ -452,11 +474,15 @@ class MainActivity : ComponentActivity() {
                             readOnly = true, label = { Text("Zugehöriger Paketpartner") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menu) })
                         ExposedDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            providers.forEach { p -> DropdownMenuItem(text = { Text(p) },
-                                onClick = { carrier = p; menu = false }) }
+                            (suggestedCarriers.sorted() + providers.filterNot { it in suggestedCarriers }).forEach { p ->
+                                DropdownMenuItem(
+                                    text = { Text(if (p in suggestedCarriers) "$p · möglicher Treffer" else p) },
+                                    onClick = { carrier = p; menu = false }
+                                )
+                            }
                         }
                     }
-                    OutlinedButton(onClick = { addParcel(code, manualCarrier = carrier) }, enabled = code.isNotBlank() && carrier in providers,
+                    OutlinedButton(onClick = { addParcel(code, source = codeSource, manualCarrier = carrier) }, enabled = code.isNotBlank() && carrier in providers,
                         modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                     HorizontalDivider(color = Gold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
