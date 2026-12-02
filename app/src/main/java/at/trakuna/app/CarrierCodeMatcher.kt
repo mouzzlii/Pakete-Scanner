@@ -141,16 +141,9 @@ object CarrierCodeMatcher {
             // Keep only the specifically confirmed Austrian GLS samples as
             // direct matches. A generic 11-digit value is ambiguous with DHL
             // AWBs and must be selected by the operator.
-            if (source == "Barcode:CODE_128" && code128Value in setOf("31220879741", "38217720195")) {
+            if (source == "Barcode:CODE_128" && code128Value == "31220879741") {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
-            // Confirmed Austrian GLS shipment-number format from a real label.
-            // Keep the 14-digit rule tied to Code 128 to avoid guessing from
-            // ambiguous free-form or QR payloads (Hermes also uses 14 digits).
-            if (source == "Barcode:CODE_128" && code128Value == "38217720161559") {
-                return CarrierPayloadMatch("GLS", code128Value)
-            }
-
             if (source == "Barcode:CODE_128") {
                 val dpdTrackingNumber = dpdTrackingNumberFromBarcode(code128Value)
                 if (dpdTrackingNumber != null) {
