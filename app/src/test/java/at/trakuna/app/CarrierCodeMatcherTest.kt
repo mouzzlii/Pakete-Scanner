@@ -63,9 +63,9 @@ class CarrierCodeMatcherTest {
 
     @Test fun doesNotAssignIsolatedGlsParcelNumberLengthsToGls() {
         assertNull(CarrierCodeMatcher.suggest("31220879741"))
-        assertEquals(setOf("FedEx", "UPS"), CarrierCodeMatcher.candidates("926026658768"))
+        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("926026658768"))
         assertNull(CarrierCodeMatcher.suggest("926026658768"))
-        assertEquals(setOf("FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
+        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
         assertNull(CarrierCodeMatcher.suggest("123456789012"))
     }
 
@@ -111,7 +111,9 @@ class CarrierCodeMatcherTest {
 
     @Test fun keepsTwelveDigitGlsParcelNumberAmbiguousWithoutGlsLabelContext() {
         assertNull(CarrierCodeMatcher.resolvePayload("123456789012", "Barcode:CODE_128"))
-        assertEquals(setOf("FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
+        assertNull(CarrierCodeMatcher.resolvePayload("926026658768", "Barcode:CODE_128"))
+        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("123456789012"))
+        assertEquals(setOf("GLS", "FedEx", "UPS"), CarrierCodeMatcher.candidates("926026658768"))
     }
 
     @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
