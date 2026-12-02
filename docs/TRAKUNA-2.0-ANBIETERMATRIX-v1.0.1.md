@@ -1,4 +1,4 @@
-# TRAKUNA 2.0 – Anbietermatrix v1.0.0
+# TRAKUNA 2.0 – Anbietermatrix v1.0.1
 
 - **Dateiversion:** 1.0.1
 - **Matrix-ID:** TRK-CARRIER-MATRIX
