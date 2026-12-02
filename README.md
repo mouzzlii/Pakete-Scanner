@@ -31,7 +31,7 @@ Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) a
 W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert. Metallisches Waldgrün, Gold, Blitzblau und Kupfer dienen als abgestimmte ergänzende Material- und UI-Akzente.
 
 ## Testbuild
-- Debug-Paket-ID: `at.trakuna.app.test`; Versionsname: `2.0-test`; versionCode 3. Die Testversion überschreibt keine installierte Produktions-App.
+- Debug-Paket-ID: `at.trakuna.app.test`; Versionsname: `2.0-test`; versionCode 4. Die Testversion überschreibt keine installierte Produktions-App.
 - Live-Scan über Google Code Scanner/Google Play-Dienste; TRAKUNA fordert keine CAMERA-Berechtigung an.
 
 ## Datenschutz und Grenzen
