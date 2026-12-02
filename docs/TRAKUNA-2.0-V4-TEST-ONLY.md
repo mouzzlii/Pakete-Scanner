@@ -26,9 +26,12 @@ Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist a
 - Ein neuer Scan verwirft vorherige Prüfdaten, damit keine alte Sendung versehentlich bestätigt wird.
 - Mehrdeutige Kennungen bleiben unzugeordnet oder werden nur als Vorschlag angezeigt; keine automatische Übergabe.
 
-## Paketdienst-Erkennung
+## Paketlabel-Filter und Paketdienst-Erkennung
 
-- GLS ShipIT TrackIDs: acht alphanumerische Zeichen; ein isolierter 1D-Wert ist wegen Formatüberschneidungen nur ein Kandidat zur manuellen Auswahl. Eine strukturierte 2D-Payload wird nur mit ausdrücklichem GLS-/ShipIT-Kontext ausgewertet.
+- Live- und Foto-Scan akzeptieren nur Code 128/Code 39 sowie QR, DataMatrix, PDF417 und Aztec, wenn der Inhalt zusätzlich eine bekannte Paketdienst-Signatur oder ein unterstütztes Trackingformat erfüllt.
+- EAN-13/EAN-8, UPC, ITF, Codabar, Code 93 und unbekannte Formate werden nicht als Paket erkannt.
+- Beliebige Kunden-, Bestell-, Retouren- und fremde QR-/2D-Inhalte werden verworfen, sofern kein paketdienstspezifischer Parser eine Sendungsnummer eindeutig extrahiert.
+- GLS ShipIT TrackIDs: acht alphanumerische Zeichen; bei Code 128/Code 39 wird der GLS-Partner erkannt. Die Übernahme bleibt manuell bestätigungspflichtig. Eine strukturierte 2D-Payload wird weiterhin nur mit ausdrücklichem GLS-/ShipIT-Kontext ausgewertet.
 - GLS-ParcelNumbers: 11-/12-stellige numerische Werte werden als mögliche GLS-Kandidaten berücksichtigt. Das aus dem echten Nutzeretikett bestätigte Beispiel `38217720195` wird nur bei `CODE_128` als exakter Einzelfall GLS zugeordnet; generische 11-stellige Werte bleiben wegen DHL-Überschneidung unzugeordnet. 12-stellige Werte bleiben mit UPS/FedEx mehrdeutig und werden niemals allein aufgrund ihrer Länge automatisch zugeordnet.
 - Österreichische GLS-2D-Payloads werden nur über die bestätigte strukturierte österreichische Feldform ausgewertet.
 - GLS-ParcelNumbers und TrackIDs bleiben getrennte Kennungen.
