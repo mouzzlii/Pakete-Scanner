@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -90,6 +91,8 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
     }
     private var cameraProvider: ProcessCameraProvider? = null
     private var lastSignature = ""
+    @Volatile private var lastBarcodeDetectedAtMs = 0L
+
 
     @ExperimentalGetImage
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,7 +105,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
             setPadding(16, 16, 16, 16)
         }
         val heading = TextView(this).apply {
-            text = "GOOGLE SCANNER · GANZES ETIKETT"
+            text = "TRAKUNA KAMERA-SCANNER · GANZES ETIKETT"
             setTextColor(Color.rgb(214, 165, 58))
             textSize = 18f
             gravity = Gravity.CENTER_VERTICAL
@@ -204,9 +207,20 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                             barcodeScanner.process(input)
                                 .addOnSuccessListener { barcodes ->
                                     if (barcodes.isEmpty()) {
+                                        val lastSeen = lastBarcodeDetectedAtMs
+                                        if (lastSeen > 0L && SystemClock.elapsedRealtime() - lastSeen >= 1_500L) {
+                                            lastBarcodeDetectedAtMs = 0L
+                                            runOnUiThread {
+                                                if (!isFinishing && !isDestroyed) {
+                                                    // Expire old frame candidates after the label leaves the camera view.
+                                                    showCandidates(emptyList())
+                                                }
+                                            }
+                                        }
                                         proxy.close()
                                         frameProcessing.set(false)
                                     } else {
+                                        lastBarcodeDetectedAtMs = SystemClock.elapsedRealtime()
                                         val finishCandidates: (List<LabelOcrRegion>) -> Unit = { textRegions ->
                                             val candidates = barcodes.mapNotNull { barcode ->
                                                 val raw = barcode.rawValue?.takeIf { it.isNotBlank() }
