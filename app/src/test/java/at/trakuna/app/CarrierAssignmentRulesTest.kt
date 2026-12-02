@@ -159,6 +159,18 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun doesNotTreatGs1Code128ReferenceAsDpdTrackingBarcode() {
+        val reference = "]C1%0004030" + "0".repeat(20)
+        val result = CarrierAssignmentRules.resolve(
+            reference,
+            "Barcode:CODE_128",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, result.status)
+        assertNull(result.carrier)
+    }
+
+    @Test
     fun parsesDpdCode128WithUnseenRoutingIdentificationTag() {
         val payload = "X0004030" + "0".repeat(20)
         val result = CarrierAssignmentRules.resolve(
