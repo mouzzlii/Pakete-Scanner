@@ -81,9 +81,11 @@ object CarrierCodeMatcher {
      */
     fun isUnresolved2dPayload(raw: String, source: String): Boolean {
         if (source !in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return false
-        // Preserve the scanner's symbology: GLS TrackIDs are source-validated.
-        if (resolvePayload(raw, source) != null) return false
-        return suggest(ParcelCodeNormalizer.normalize(raw)) == null
+        // 2D payloads are unresolved unless a carrier-specific parser above
+        // has positively extracted a shipment ID. A customer QR may contain
+        // a substring that resembles UPS/DHL syntax; generic candidates are
+        // deliberately irrelevant for 2D payloads.
+        return resolvePayload(raw, source) == null
     }
 
     /**
