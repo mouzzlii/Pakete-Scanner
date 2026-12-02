@@ -67,9 +67,14 @@ object ParcelCodeNormalizer {
             raw.any { it.isISOControl() }
         ) return ""
         var value = raw.trim().uppercase(Locale.ROOT)
-        listOf("]Q3", "]C1", "]C0", "]D2", "(00)").forEach { prefix ->
-            if (value.startsWith(prefix)) value = value.removePrefix(prefix)
-        }
+        // AIM/ISO symbology identifiers may be prepended by some scanners.
+        // Remove only recognized three-character identifiers, not arbitrary
+        // text beginning with a bracket.
+        value = value.replace(
+            Regex("^\\\\](?:Q[0-6]|d[0-6]|z[0-9A-C]|L[0-5]|C[0-4]|G0|F[024]|I[013]|A[013457]|E[034])"),
+            ""
+        )
+        if (value.startsWith("(00)")) value = value.removePrefix("(00)")
         return value.filterNot { it.isWhitespace() || it == '-' }
     }
 }
