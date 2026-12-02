@@ -10,7 +10,7 @@ android {
         applicationId = "at.trakuna.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 9
+        versionCode = 10
         versionName = "2.0"
     }
     compileOptions {
