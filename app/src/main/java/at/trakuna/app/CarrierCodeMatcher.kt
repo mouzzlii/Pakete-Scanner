@@ -92,9 +92,10 @@ object CarrierCodeMatcher {
     fun suggest(raw: String): String? {
         val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
         val looksLikeAmbiguousGlsTrackId = Regex("^[A-Z0-9]{8}$").matches(code)
-        // GLS accepts 11/12-digit ParcelNumbers, but DHL AWBs can also be
-        // up to 11 digits. Never auto-assign an 11-digit number by length.
-        val looksLikeAmbiguousNumericParcelNumber = Regex("^[0-9]{11}$").matches(code)
+        // Numeric carrier identifiers often overlap: a nine-digit UPS
+        // format, ten-digit DHL AWB, and eleven-digit GLS/DHL parcel number
+        // cannot be proven from length alone.
+        val looksLikeAmbiguousNumericParcelNumber = Regex("^[0-9]{9,11}$").matches(code)
         if (looksLikeAmbiguousGlsTrackId || looksLikeAmbiguousNumericParcelNumber) return null
         return candidates(raw).singleOrNull()
     }
