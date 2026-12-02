@@ -1,7 +1,7 @@
 # TRAKUNA – offizielles GLS-Barcode- und Labelregelwerk v1.0.6
 
 - Stand: 2026-12-02
-- Ersetzt für GLS: v1.0.4 und alle älteren GLS-Aussagen in allgemeinen Carrier-Dokumenten.
+- Ersetzt für GLS: v1.0.4, v1.0.5 und alle älteren GLS-Aussagen in allgemeinen Carrier-Dokumenten.
 - Maßgebliche offizielle technische Basis: GLS ShipIT REST API 5.2.5 und GLS ShipIT Benutzerhandbuch DE V03-04 (21.02.2024).
 - Geltungsbereich der automatischen Erkennung: nur GLS-Payload-Strukturen, deren Feldaufbau anhand offizieller Beispiele ausreichend belegt ist.
 - Leitprinzip: TrackID, ParcelNumber, Kundenreferenz und optionale Zusatzbarcodes bleiben unterschiedliche Datenarten. Bei fehlender eindeutiger Struktur wird nichts automatisch GLS zugeordnet.
@@ -124,7 +124,3 @@ https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_web
 **GLS ShipIT Benutzerhandbuch DE V03-04 (21.02.2024), Label-Einstellungen – optionale EAN-128-/Code-39-Ausgabe als TRACK_ID oder SHIPMENT_REFERENCE:**
 https://shipit-download.gls-group.eu/documentation/GLS%20ShipIT_User%20Manual_DE.pdf
 
-
-## Ergänzung v1.0.6 – offizielle `CC`-Variante
-
-Die aktuelle GLS-Beispielsammlung enthält für Sendungen nach Schweiz und Niederlande ebenfalls achtstellige TrackIDs, diesmal unmittelbar vor `CC` statt `AA`. Der Parser unterstützt deshalb nun `CC` als eigenständigen, am Feldende stehenden Marker. Positivtests verwenden die offiziellen CH- und NL-Beispiele. Für `CC` wird kein zusätzlicher Suffix angenommen, weil dafür in den geprüften Beispielen kein Beleg vorliegt.
