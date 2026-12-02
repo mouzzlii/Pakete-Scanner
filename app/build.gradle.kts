@@ -7,7 +7,7 @@ android {
     namespace = "at.trakuna.app"
     compileSdk = 35
     defaultConfig {
-        buildConfigField("String", "CARRIER_MATRIX_VERSION", "\"1.0.1\"")
+        buildConfigField("String", "CARRIER_MATRIX_VERSION", "\"1.0.2\"")
         applicationId = "at.trakuna.app"
         minSdk = 24
         targetSdk = 34
