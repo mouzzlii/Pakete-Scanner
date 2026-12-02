@@ -772,38 +772,6 @@ class MainActivity : ComponentActivity() {
                         } else {
                             val source = result.format.toSourceLabel()
                             reviewParcel(raw, source = source)
-                            if (multiScanDialogVisible) {
-                        AlertDialog(
-                            onDismissRequest = { multiScanDialogVisible = false },
-                            title = { Text("CODES AUF ETIKETT") },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Mehrere Codes können zu Kunden-, Auftrags- oder Versanddaten gehören. Wähle nur die echte Sendungsnummer.", style = MaterialTheme.typography.bodySmall, color = Copper)
-                                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        items(multiScanCandidates) { candidate ->
-                                            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    Text(candidate.second, style = MaterialTheme.typography.labelSmall, color = Gold)
-                                                    Text(candidate.first, style = MaterialTheme.typography.bodyMedium, color = TextMain)
-                                                    OutlinedButton(
-                                                        onClick = {
-                                                            multiScanDialogVisible = false
-                                                            reviewParcel(candidate.first, source = candidate.second)
-                                                            if (reviewVisible) status = "Code aus Etikettenfoto zur Prüfung vorgemerkt. Noch nicht übernommen."
-                                                        },
-                                                        modifier = Modifier.fillMaxWidth()
-                                                    ) { Text("DIESEN CODE PRÜFEN") }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            confirmButton = {
-                                TextButton(onClick = { multiScanDialogVisible = false }) { Text("SCHLIESSEN") }
-                            }
-                        )
-                    }
                     if (reviewVisible) {
                                 status = if (reviewCarrier in providers) {
                                     "Scan vorgemerkt · $reviewCarrier erkannt. Noch NICHT übernommen. Bitte Nummer und Paketlabel prüfen und ausdrücklich bestätigen."
@@ -1397,6 +1365,38 @@ class MainActivity : ComponentActivity() {
                             },
                             confirmButton = { TextButton(onClick = { saveEditedParcel() }) { Text("SPEICHERN") } },
                             dismissButton = { TextButton(onClick = { editVisible = false }) { Text("ABBRECHEN") } }
+                        )
+                    }
+                    if (multiScanDialogVisible) {
+                        AlertDialog(
+                            onDismissRequest = { multiScanDialogVisible = false },
+                            title = { Text("CODES AUF ETIKETT") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Mehrere Codes können zu Kunden-, Auftrags- oder Versanddaten gehören. Wähle nur die echte Sendungsnummer.", style = MaterialTheme.typography.bodySmall, color = Copper)
+                                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(multiScanCandidates) { candidate ->
+                                            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Text(candidate.second, style = MaterialTheme.typography.labelSmall, color = Gold)
+                                                    Text(candidate.first, style = MaterialTheme.typography.bodyMedium, color = TextMain)
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            multiScanDialogVisible = false
+                                                            reviewParcel(candidate.first, source = candidate.second)
+                                                            if (reviewVisible) status = "Code aus Etikettenfoto zur Prüfung vorgemerkt. Noch nicht übernommen."
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) { Text("DIESEN CODE PRÜFEN") }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { multiScanDialogVisible = false }) { Text("SCHLIESSEN") }
+                            }
                         )
                     }
                     if (reviewVisible) {
