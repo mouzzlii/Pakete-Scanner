@@ -19,6 +19,7 @@
 - Ein gemeinsamer CameraX-Live-Scanner für Einzel- und Mehrfacherfassung mit gebündeltem ML Kit für Barcode- und lateinische Texterkennung.
 - Carrier-OCR löst mehrdeutige Nummern nur auf, wenn ein eindeutiger Paketdienstmarker und ein Versandhinweis räumlich mit dem Barcode auf demselben Etikett verbunden sind; widersprüchliche Hinweise werden verworfen.
 - Retail-EAN/UPC und generische Formate werden nicht als Sendungscodes behandelt. Jeder gefundene Code durchläuft weiterhin die manuelle Einzelprüfung.
+- Live-Kandidaten werden nach 1,5 Sekunden ohne erneute Barcode-Erkennung verworfen, damit keine veraltete Nummer im Kamerabild zur Übernahme bereit bleibt.
 
 ### Architekturgrundlagen aus TRAKUNA 3.0
 - Sechs Workflow-Typen: Versand aus QR, Paketannahme, Versand am Schalter, Kundenausgabe, Zustellerlieferung und Zustellerabholung.

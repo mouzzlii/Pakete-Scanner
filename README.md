@@ -71,7 +71,7 @@ Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der 
 - Gebündeltes ML Kit liest Code 128, Code 39, QR, DataMatrix, PDF417 und Aztec. Retail-EAN/UPC, ITF und andere Produktcode-Formate werden ausgeschlossen.
 - Die lateinische Texterkennung sucht Paketdienstmarker und Versandhinweise. Ein OCR-Hinweis darf eine mehrdeutige Nummer nur auflösen, wenn der Anbieter bereits zur Format-Kandidatenmenge gehört und die Textbereiche räumlich zum Barcode passen.
 - Widersprüchliche, zu weit entfernte oder unvollständige Hinweise bleiben unzugeordnet. QR-/DataMatrix-/PDF417-/Aztec-Inhalte benötigen weiterhin einen carrier-spezifischen Parser; OCR allein darf keine Kunden-/Retourencodes annehmen.
-- Jede erkannte Sendungsnummer und der Anbieter werden vor dem lokalen Speichern einzeln bestätigt. Manuelle Eingabe bleibt als Fallback.
+- Jede erkannte Sendungsnummer und der Anbieter werden vor dem lokalen Speichern einzeln bestätigt. Live-Kandidaten verfallen nach 1,5 Sekunden ohne Barcode-Erkennung, damit kein alter Scan stehen bleibt. Manuelle Eingabe bleibt als Fallback.
 - GLS ShipIT TrackID uses eight alphanumeric characters; GLS ParcelNumber uses 11/12 numeric digits. A bare 12-digit number remains ambiguous where carrier formats overlap and is confirmed against the label.
 - DPD's 28-character Code 128 payload is parsed to its 14-character tracking field.
 - DHL Express 10-digit AWBs are recognized; variable DHL eCommerce formats are not guessed.
