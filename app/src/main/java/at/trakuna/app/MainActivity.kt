@@ -462,6 +462,8 @@ class MainActivity : ComponentActivity() {
             val candidateCarriers = CarrierCodeMatcher.candidates(raw, source)
                 .sortedBy { providers.indexOf(it) }
             reviewCandidateHint = when {
+                payloadMatch?.carrier == "Hermes" ->
+                    "Beobachteter Hermes-QR-Kandidat · ${CarrierCodeMatcher.identifierType(raw, source)}. Das ist kein allgemeingültiger Hermes-Formatnachweis; bitte Paketdienst und Sendungsnummer am Etikett kontrollieren."
                 payloadMatch != null ->
                     "Strukturiertes Format: ${payloadMatch.carrier} · ${CarrierCodeMatcher.identifierType(raw, source)}. Bitte Nummer und Anbieter auf dem Etikett kontrollieren."
                 candidateCarriers.size > 1 ->

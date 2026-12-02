@@ -90,7 +90,7 @@ object CarrierCodeMatcher {
             return when (parsed.carrier) {
                 "GLS" -> "GLS_TRACK_ID"
                 "DPD" -> "DPD_PARCEL_NUMBER"
-                "Hermes" -> "HERMES_OBSERVED_QR_ID"
+                "Hermes" -> "HERMES_OBSERVED_QR_CANDIDATE"
                 "UPS" -> "UPS_1Z_TRACKING_NUMBER"
                 "Österreichische Post" -> "POST_IDENT_CODE"
                 else -> "PROVIDER_STRUCTURED_IDENTIFIER"

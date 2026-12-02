@@ -175,6 +175,11 @@ class CarrierCodeMatcherTest {
         ))
     }
 
+    @Test fun observedHermesQrIsMarkedAsLocalCandidateNotGeneralOfficialSchema() {
+        val payload = "HERMES SHOP2SHOP 1041606105947440140304"
+        assertEquals("HERMES_OBSERVED_QR_CANDIDATE", CarrierCodeMatcher.identifierType(payload, "QR_CODE"))
+    }
+
     @Test fun observedHermesPostCollisionIsExplicitlyTypedAsAmbiguous() {
         assertEquals("AMBIGUOUS_OBSERVED_HERMES_POST_NUMBER",
             CarrierCodeMatcher.identifierType("1041606105947440140304"))
