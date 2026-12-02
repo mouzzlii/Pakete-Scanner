@@ -63,17 +63,9 @@ Ein Partnerkandidat wird nur bei folgender konkreter Evidenz angeboten:
 
 ## Offizielle Spezifikationsbezüge
 
-- GLS ShipIT REST API und Samples: https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_shipment_processing.html
-- GLS TrackID-/ParcelNumber-Feldvarianten: https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_web_service_requests_samples.html
 - Google Code Scanner: https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner
 - Google ML Kit Barcode Scanning: https://developers.google.com/ml-kit/vision/barcode-scanning/android
 
-
-## Ergänzung v1.0.6 – Außer Kraft: frühere GLS-EAN-128 TrackID vs. Referenz
-
-Die GLS ShipIT API erlaubt für optionale EAN-128-/Code-39-Zusatzbarcodes die Auswahl `TRACK_ID` oder `SHIPMENT_REFERENCE`; das GLS-Handbuch bestätigt, dass abhängig von der Labelkonfiguration die TrackID oder eine Referenz gedruckt wird. Ein pauschaler Ausschluss jedes `]C1`-Payloads würde deshalb einen legitimen GLS-TrackID-Zusatzbarcode übersehen. TRAKUNA prüft nun den normalisierten Payload: Nur die gemischte 8-Zeichen-TrackID-Form oder die 11-/12-stellige numerische Primary1D-Form wird als GLS-Kandidat angeboten und muss manuell bestätigt werden. Beliebige GS1-128-Referenzen, Waren- oder Sortierdaten bleiben ausgeschlossen.
-
-
 ## Neustart-Hinweis
 
-Alle nachfolgenden historischen GLS-Abschnitte und GLS-Beispiele sind außer Kraft. Es gelten ausschließlich die Deaktivierung und Neustartbedingungen aus `TRAKUNA-GLS-RESET-v1.0.md`.
+GLS bleibt bis zur neuen, unabhängig verifizierten Spezifikation vollständig deaktiviert. Frühere GLS-Formate und Beispiele sind nicht mehr Bestandteil dieses Dokuments.
