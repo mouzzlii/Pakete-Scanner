@@ -58,7 +58,7 @@ Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) a
 
 ## Barcode-Regelwerk
 
-Die bisherigen paketdienstübergreifenden Regeln stehen im [TRAKUNA Carrier Barcode Specs v1.0.5](docs/TRAKUNA-CARRIER-BARCODE-SPECS-v1.0.5.md). Für GLS ist ausschließlich das neuere [GLS-Regelwerk v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) maßgeblich; es überschreibt widersprechende GLS-Aussagen in älteren Dokumenten.
+Die bisherigen paketdienstübergreifenden Regeln stehen im [TRAKUNA Carrier Barcode Specs v1.0.5](docs/TRAKUNA-CARRIER-BARCODE-SPECS-v1.0.5.md). Für GLS ist ausschließlich das neuere [GLS-Regelwerk v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) maßgeblich; es überschreibt widersprechende GLS-Aussagen in älteren Dokumenten. Der aktuelle Änderungsstand und Prüfstatus sind im [Dateiversionsregister v1.0.9](docs/TRAKUNA-2.0-DATEIVERSIONSREGISTER-v1.0.9.md) festgehalten.
 
 ## Datenschutz und Grenzen
 - Die Paketliste bleibt lokal im privaten App-Speicher; TRAKUNA synchronisiert sie nicht mit einem Server.
