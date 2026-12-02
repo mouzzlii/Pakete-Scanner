@@ -7,12 +7,12 @@ android {
     namespace = "at.trakuna.app"
     compileSdk = 35
     defaultConfig {
-        buildConfigField("String", "CARRIER_MATRIX_VERSION", "\"1.1.0\"")
+        buildConfigField("String", "CARRIER_MATRIX_VERSION", "\"1.2.0\"")
         applicationId = "at.trakuna.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "2.0.2"
+        versionCode = 5
+        versionName = "2.0.3"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
