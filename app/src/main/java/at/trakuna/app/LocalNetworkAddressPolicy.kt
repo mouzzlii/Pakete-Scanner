@@ -10,11 +10,12 @@ import java.net.InetAddress
  */
 internal object LocalNetworkAddressPolicy {
     fun isAllowed(address: InetAddress): Boolean {
-        if (address.isAnyLocalAddress || address.isMulticastAddress) return false
-        if (address.isLoopbackAddress ||
-            address.isLinkLocalAddress ||
-            address.isSiteLocalAddress
-        ) return true
+        // Loopback is local to the phone, not a reachable network printer.
+        // Never allow printer probes or print jobs to target localhost.
+        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isMulticastAddress) {
+            return false
+        }
+        if (address.isLinkLocalAddress || address.isSiteLocalAddress) return true
 
         val bytes = address.address
         return address is Inet6Address &&
