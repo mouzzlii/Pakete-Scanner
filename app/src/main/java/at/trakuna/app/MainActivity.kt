@@ -54,7 +54,7 @@ private val Night = Color(0xFF050B07)
 private val Panel = Color(0xFF0D1C12)
 private val TextMain = Color(0xFFF2F3EC)
 private val TextMuted = Color(0xFFB4C0B5)
-private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
+private val providers = listOf("Österreichische Post", "Hermes", "DPD", "UPS", "DHL", "FedEx")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
