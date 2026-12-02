@@ -76,6 +76,28 @@ object CarrierCodeMatcher {
         return matches
     }
 
+    /**
+     * Scan candidates retained during the GLS reset. Legacy GLS shapes are
+     * deliberately absent; only the previously supported non-GLS evidence
+     * paths remain available.
+     */
+    fun candidatesForScan(raw: String, source: String): Set<String> {
+        val code = ParcelCodeNormalizer.normalize(raw)
+        if (source != "Barcode:CODE_128") return emptySet()
+        return buildSet {
+            if (
+                Regex("^1Z[A-Z0-9]{16}$").matches(code) ||
+                Regex("^T[0-9]{10}$").matches(code)
+            ) add("UPS")
+            if (
+                Regex("^H[0-9]{19}$").matches(code) ||
+                Regex("^104160[0-9]{16}$").matches(code)
+            ) add("Hermes")
+            if (isAustrianPostIdentCode(code)) add("Österreichische Post")
+            if (dpdTrackingNumberFromManuallyConfirmedBarcode(code) != null) add("DPD")
+        }
+    }
+
     fun canManuallyConfirmScannedCode(raw: String, source: String, carrier: String): Boolean =
         carrier in candidatesForScan(raw, source)
 
