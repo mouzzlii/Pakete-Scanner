@@ -26,9 +26,6 @@ object CarrierAssignmentRules {
     private val supportedSources = setOf(
         "Barcode:CODE_128",
         "Barcode:CODE_39",
-        "Barcode:CODE_93",
-        "Barcode:CODABAR",
-        "Barcode:ITF",
         "QR-Code",
         "DataMatrix",
         "PDF417",
@@ -98,12 +95,32 @@ object CarrierAssignmentRules {
         // linear formats whose parcel payload rules are defined below. Other
         // symbologies are decoded and retained for manual carrier review, not
         // guessed from a coincidental digit length (e.g. retail EAN labels).
-        val allowsAutomaticShapeInference = source == null ||
-            source in setOf("Barcode:CODE_128", "Barcode:CODE_39")
+        // Code 39 may contain a GLS TrackID or a customer reference; it is
+        // never sufficient for automatic provider assignment. Code 128 is
+        // the only supported linear format for automatic shape-based rules.
+        val allowsAutomaticShapeInference = source == null || source == "Barcode:CODE_128"
         val detected = parsed?.carrier ?: if (!is2d && allowsAutomaticShapeInference) {
             CarrierCodeMatcher.suggest(canonicalCode)
         } else null
         val selected = manualCarrier?.takeIf { it in allowedCarriers }
+
+        // A scanned code may only be manually assigned when its symbology and
+        // payload are compatible with the selected carrier. Free-form manual
+        // entry (source == null) remains available as an explicit override.
+        if (
+            source != null &&
+            selected != null &&
+            detected == null &&
+            parsed == null &&
+            !CarrierCodeMatcher.canManuallyConfirmScannedCode(raw, source, selected)
+        ) {
+            return CarrierAssignmentResult(
+                CarrierAssignmentStatus.INVALID,
+                canonicalCode,
+                selectedCarrier = selected,
+                message = "Dieser Barcode passt nicht zu einem unterstützten Sendungsformat für $selected. Bitte den Paketcode statt eines Referenz- oder Warenbarcodes scannen."
+            )
+        }
 
         if (detected != null && detected !in allowedCarriers) {
             return CarrierAssignmentResult(
@@ -127,16 +144,25 @@ object CarrierAssignmentRules {
 
         val assigned = detected ?: selected
         if (assigned == null) {
-            val candidates = if (!is2d) {
+            val candidates = if (source != null) {
+                CarrierCodeMatcher.candidatesForScan(raw, source).filter { it in allowedCarriers }.sorted()
+            } else {
                 CarrierCodeMatcher.candidates(canonicalCode).filter { it in allowedCarriers }.sorted()
-            } else emptyList()
+            }
+            if (source != null && candidates.isEmpty()) {
+                return CarrierAssignmentResult(
+                    CarrierAssignmentStatus.INVALID,
+                    canonicalCode,
+                    message = "Barcode erkannt, aber kein unterstützter Paketbarcode. Waren-, Referenz- und interne Sortiercodes werden ignoriert."
+                )
+            }
             val message = when {
-                candidates.isNotEmpty() && "GLS" in candidates ->
-                    "Barcode gelesen. Eine numerische GLS-Primary1D-Paketnummer ist möglich, überschneidet sich aber mit ${candidates.filterNot { it == "GLS" }.joinToString(", ")}. Bitte Paketdienst bestätigen."
+                "GLS" in candidates ->
+                    "GLS ist ein möglicher Paketpartner. Erkannte Kandidaten: ${candidates.joinToString(", ")}. Die Nummer allein beweist den Anbieter nicht. Bitte GLS am Etikett bestätigen."
                 candidates.isNotEmpty() ->
-                    "Barcode gelesen. Mögliche Paketdienste: ${candidates.joinToString(", ")}. Bitte Paketdienst anhand des Etiketts auswählen."
+                    "Barcode gelesen. Mögliche Paketpartner: ${candidates.joinToString(", ")}. Bitte den Dienst anhand des Versandetiketts bestätigen."
                 else ->
-                    "Barcode gelesen, aber keine eindeutige Sendungsnummer oder Paketdienst-Zuordnung erkannt. Bitte Etikett prüfen."
+                    "Keine eindeutige Sendungsnummer erkannt. Paketdienst und Nummer bei manueller Eingabe prüfen."
             }
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.NEEDS_MANUAL,
