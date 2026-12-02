@@ -327,11 +327,20 @@ class MainActivity : ComponentActivity() {
             )
             when (assignment.status) {
                 CarrierAssignmentStatus.INVALID -> {
-                    code = ""
-                    codeSource = null
-                    suggestedCarriers = emptySet()
+                    // Keep a safe, short identifier and the scanner symbology for
+                    // diagnosis. Never surface long 2D payloads here: they may
+                    // contain recipient names, addresses or routing metadata.
+                    code = assignment.code.takeIf {
+                        it.length in 8..22 && it.matches(Regex("^[A-Z0-9]+$"))
+                    }.orEmpty()
+                    codeSource = source
+                    suggestedCarriers = if (source != null) {
+                        CarrierCodeMatcher.candidatesForScan(raw, source)
+                    } else emptySet()
                     carrier = ""
-                    status = assignment.message
+                    status = if (source != null) {
+                        "${assignment.message} (Scanformat: ${source.removePrefix("Barcode:")})"
+                    } else assignment.message
                     return
                 }
                 CarrierAssignmentStatus.CONFLICT -> {
