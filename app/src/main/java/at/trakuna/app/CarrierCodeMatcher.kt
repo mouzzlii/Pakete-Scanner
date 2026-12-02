@@ -44,10 +44,9 @@ object CarrierCodeMatcher {
         // eight-character alphanumeric TrackIDs. Both shapes overlap other
         // providers, so they are candidates only, never automatic assignments.
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
-        // Eight-character mixed values remain candidates, not automatic
-        // assignments. The stricter Z-prefixed Code 128/39 rule is applied
-        // only after the scanner symbology is known in resolvePayload().
-        if (Regex("^[A-Z0-9]{8}$").matches(code) && code.any(Char::isLetter) && code.any(Char::isDigit)) matches += "GLS"
+        // GLS ShipIT TrackID is an eight-character alphanumeric identifier.
+        // On its own this shape is not unique enough for automatic assignment.
+        if (Regex("^[A-Z0-9]{8}$").matches(code)) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
         // structure is evaluated only in resolvePayload(), where the scanner's
@@ -92,9 +91,7 @@ object CarrierCodeMatcher {
      */
     fun suggest(raw: String): String? {
         val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
-        val looksLikeAmbiguousGlsTrackId =
-            Regex("^[A-Z0-9]{8}$").matches(code) &&
-                code.any(Char::isLetter) && code.any(Char::isDigit)
+        val looksLikeAmbiguousGlsTrackId = Regex("^[A-Z0-9]{8}$").matches(code)
         // GLS accepts 11/12-digit ParcelNumbers, but DHL AWBs can also be
         // up to 11 digits. Never auto-assign an 11-digit number by length.
         val looksLikeAmbiguousNumericParcelNumber = Regex("^[0-9]{11}$").matches(code)
@@ -197,8 +194,7 @@ object CarrierCodeMatcher {
             if (
                 source == "Barcode:CODE_128" &&
                 !isGs1Code128 &&
-                code128Value.matches(Regex("^Z[A-Z0-9]{7}$")) &&
-                code128Value.any(Char::isDigit)
+                code128Value.matches(Regex("^Z[A-Z0-9]{7}$"))
             ) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
