@@ -30,10 +30,10 @@ class CarrierCodeMatcherTest {
 
     @Test fun recognizesGlsAlphanumericTrackIdsOnlyWithCarrierContextOrAsCandidate() {
         assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
-        // A bare eight-character mixed token is not unique to GLS: show it as
-        // a candidate, but never preselect GLS from symbology/length alone.
+        // Confirmed GLS TrackIDs are recognized from the parcel-label
+        // symbology; an unverified eight-character token is never enough.
         assertEquals(CarrierPayloadMatch("GLS", "Z4EIOR5P"), CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "Barcode:CODE_128"))
-        assertEquals(CarrierPayloadMatch("GLS", "P3L11002"), CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_39"))
+        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_39"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("Z4EIOR5P"))
         assertEquals(
             CarrierPayloadMatch("GLS", "Z4EIOR5P"),
@@ -81,13 +81,11 @@ class CarrierCodeMatcherTest {
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("Z7M8FBSZ"))
     }
 
-    @Test fun recognizesEightCharacterGlsTrackIdsFromParcelLabelSymbologies() {
-        assertEquals(CarrierPayloadMatch("GLS", "P3L11002"), CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_128"))
-        assertEquals(CarrierPayloadMatch("GLS", "T3ST1234"), CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
-        assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("P3L11002"))
-        assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("T3ST1234"))
-        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", "QR-Code"))
-        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", ""))
+    @Test fun unverifiedEightCharacterCodesAreNotAutoAssignedToGls() {
+        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
+        assertTrue(CarrierCodeMatcher.candidates("P3L11002").isEmpty())
+        assertTrue(CarrierCodeMatcher.candidates("T3ST1234").isEmpty())
         assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("12345678", "Barcode:CODE_128"))
         assertTrue(CarrierCodeMatcher.candidates("ABCDEFGH").isEmpty())
@@ -410,6 +408,7 @@ class CarrierCodeMatcherTest {
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("4006381333931", "Barcode:EAN_13"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("012345678905", "Barcode:UPC_A"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("HELLOWORLD", "Barcode:CODE_128"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("AB12CD34", "Barcode:CODE_128"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("ORDER 123456789012", "QR-Code"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("RETURN-QR-12345", "DataMatrix"))
         assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("T3ST1234", "Aztec"))
