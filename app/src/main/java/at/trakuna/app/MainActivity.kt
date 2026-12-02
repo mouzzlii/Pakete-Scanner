@@ -815,7 +815,8 @@ class MainActivity : ComponentActivity() {
                 saveBatch(updated)
                 audit("PAKET_HINZUGEFÜGT", newParcel, "$reviewSource bestätigt")
                 batch = updated
-                selectedIds = selectedIds + newParcel.id
+                // A scan confirmation only records the parcel locally.
+                // Handoff selection remains a separate, explicit operator action.
                 code = ""
                 carrier = ""
                 confirmed = false
@@ -840,13 +841,11 @@ class MainActivity : ComponentActivity() {
                         } else {
                             val source = result.format.toSourceLabel()
                             reviewParcel(raw, source = source)
-                            if (reviewVisible && CarrierCodeMatcher.isHighConfidenceAutoMatch(raw, source)) {
-                                confirmReviewedParcel()
-                            } else if (reviewVisible) {
+                            if (reviewVisible) {
                                 status = if (reviewCarrier in providers) {
-                                    "Code gelesen · $reviewCarrier vorgeschlagen. Bitte Sendung kurz prüfen und bestätigen."
+                                    "Scan vorgemerkt · $reviewCarrier erkannt. Noch NICHT übernommen. Bitte Nummer und Paketlabel prüfen und ausdrücklich bestätigen."
                                 } else {
-                                    "Code gelesen, Anbieter noch nicht eindeutig. Bitte Anbieter prüfen."
+                                    "Scan vorgemerkt · Paketpartner nicht sicher erkannt. Bitte Nummer und Paketlabel prüfen und Partner manuell auswählen."
                                 }
                             }
                         }
@@ -1512,7 +1511,7 @@ class MainActivity : ComponentActivity() {
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Vor dem Hinzufügen bitte die erkannte Sendungsnummer und den Paketpartner kontrollieren.")
+                                    Text("Noch nicht übernommen. Prüfe die Sendungsnummer Zeichen für Zeichen und vergleiche den Paketpartner mit dem Etikett. Erst mit „ÜBERNEHMEN“ wird der Eintrag lokal gespeichert. Es wird nichts automatisch weitergeleitet oder an ein Portal gesendet.")
                                     Text(
                                         "Erkannt als: $reviewSource",
                                         style = MaterialTheme.typography.bodySmall,
@@ -1570,7 +1569,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(
                                     onClick = { confirmReviewedParcel() },
                                     enabled = reviewCode.isNotBlank() && reviewCarrier in providers
-                                ) { Text("BESTÄTIGEN") }
+                                ) { Text("ÜBERNEHMEN") }
                             },
                             dismissButton = {
                                 TextButton(onClick = {
