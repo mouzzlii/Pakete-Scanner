@@ -184,7 +184,7 @@ object CarrierCodeMatcher {
         // are deliberately left unassigned.
         if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39")) {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
-            val isGs1Code128 = raw.trimStart().startsWith("]C1")
+            val isGs1Code128 = raw.trimStart().startsWith("]C1", ignoreCase = true)
 
             // Compatibility path for the Z-prefixed GLS Code 128 values
             // previously observed in this project. The official ShipIT API
@@ -367,9 +367,11 @@ object CarrierCodeMatcher {
         val code = ParcelCodeNormalizer.normalize(raw)
         if (provider != "DPD") return code
         val parsedDpdTrackingNumber = dpdTrackingNumberFromBarcode(code)
-        // Do not save an entire 28-character routing barcode as a tracking
-        // number when its route-database BarcodeID is unknown. The operator
-        // must enter the actual 14-digit parcel number instead.
+            ?: dpdTrackingNumberFromManuallyConfirmedBarcode(code)
+        // Never save the entire 28-character routing barcode as the parcel
+        // number. If its shape is invalid, require manual entry of the actual
+        // tracking ID; a user-confirmed DPD selection may use an unknown but
+        // structurally valid route-database BarcodeID.
         if (code.length == 28 && parsedDpdTrackingNumber == null) return ""
         return parsedDpdTrackingNumber ?: code
     }
@@ -382,6 +384,26 @@ object CarrierCodeMatcher {
         // Unknown BarcodeIDs remain manual rather than becoming false DPD hits.
         val tag = code.first()
         if (tag !in setOf('%', 'A')) return null
+        if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
+        val trackingNumber = code.substring(8, 22)
+        if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(trackingNumber)) return null
+        if (!code.substring(22, 25).all(Char::isDigit)) return null
+        if (!code.substring(25, 28).all(Char::isDigit)) return null
+        return trackingNumber
+    }
+
+    /**
+     * Extract the DPD shipment field after the operator has explicitly selected
+     * DPD. The route database decides whether an unknown BarcodeID belongs to
+     * DPD; without that database it must not be assigned automatically, but
+     * the visible 28-character field structure still lets the operator confirm
+     * the embedded 14-character tracking number instead of storing the whole
+     * barcode value.
+     */
+    private fun dpdTrackingNumberFromManuallyConfirmedBarcode(code: String): String? {
+        if (code.length != 28) return null
+        val tag = code.first()
+        if (!(tag.isLetterOrDigit() || tag == '%' || tag == '!')) return null
         if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
         if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(trackingNumber)) return null
