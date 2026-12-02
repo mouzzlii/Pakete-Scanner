@@ -705,7 +705,7 @@ class MainActivity : ComponentActivity() {
                         OutlinedButton(onClick = { try { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) } catch (_: Exception) { printMessage = "Druckdienste in Android-Einstellungen verwalten." } }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE EINRICHTEN", color = ElectricBlue) }
                         if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
                     }
-                    if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
+                    if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("App-Version ${BuildConfig.VERSION_NAME} · Anbietermatrix ${BuildConfig.CARRIER_MATRIX_VERSION}", color = TextMuted, style = MaterialTheme.typography.bodySmall); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
                     if (selectedConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { selectedConfirmVisible = false },
