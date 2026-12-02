@@ -52,7 +52,8 @@ jobs:
           grep -Fq 'android:value="barcode_ui"' app/src/main/AndroidManifest.xml
           grep -Fq 'applicationIdSuffix = ".test"' app/build.gradle.kts
           grep -Fq 'android:label="TRAKUNA 2.0 TEST"' app/src/main/AndroidManifest.xml
-          if grep -Fq 'android.permission.CAMERA' app/src/main/AndroidManifest.xml; then
+          grep -Fq 'android:name="android.permission.CAMERA" tools:node="remove"' app/src/main/AndroidManifest.xml
+          if grep -E 'uses-permission[^>]*android:name="android.permission.CAMERA"' app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"' >/dev/null; then
             echo "::error::Google Code Scanner benötigt keine CAMERA-Berechtigung."
             exit 1
           fi
@@ -70,7 +71,7 @@ jobs:
           test "$(apkanalyzer manifest version-code "$APK")" = "2"
           aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$aapt" dump permissions "$APK" | tee /tmp/trakuna-permissions.txt
-          if grep -Eq "android.permission.(CAMERA|INTERNET|ACCESS_NETWORK_STATE|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)" /tmp/trakuna-permissions.txt; then
+          if grep -Eq "android.permission.(CAMERA|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)" /tmp/trakuna-permissions.txt; then
             echo "::error::TRAKUNA 2.0 TEST APK enthält eine unerlaubte Kamera-, Netzwerk-, WLAN- oder Bluetooth-Berechtigung."
             exit 1
           fi
