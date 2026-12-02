@@ -11,12 +11,16 @@ class CarrierAssignmentRulesTest {
     )
 
     @Test
-    fun automaticallyAssignsZPrefixedAlphanumericGlsTrackId() {
+    fun doesNotAutomaticallyAssignAnIsolatedZPrefixedTrackIdShapeToGls() {
+        // A Z prefix is an observed example, not a carrier rule. Without a
+        // structurally valid GLS Primary2D payload, this eight-character
+        // Code 128 value must remain a candidate for manual confirmation.
         val result = CarrierAssignmentRules.resolve(
             "Z1A2B3C4", "Barcode:CODE_128", allowedCarriers = providers
         )
-        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
-        assertEquals("GLS", result.carrier)
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, result.status)
+        assertNull(result.carrier)
+        assertTrue(result.message.contains("GLS"))
         assertEquals("Z1A2B3C4", result.code)
     }
 
