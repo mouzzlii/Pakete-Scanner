@@ -62,7 +62,7 @@ object ParcelCodeNormalizer {
     fun normalize(raw: String): String {
         if (raw.length > 160 || raw.any { it.isISOControl() }) return ""
         var value = raw.trim().uppercase(Locale.ROOT)
-        listOf("]C1", "]C0", "]D2", "(00)").forEach { prefix ->
+        listOf("]Q3", "]C1", "]C0", "]D2", "(00)").forEach { prefix ->
             if (value.startsWith(prefix)) value = value.removePrefix(prefix)
         }
         return value.filterNot { it.isWhitespace() || it == '-' }
