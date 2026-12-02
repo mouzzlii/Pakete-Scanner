@@ -370,11 +370,12 @@ object CarrierCodeMatcher {
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
         if (code.length != 28) return null
-        // The first character is DPD's routing-database identification tag;
-        // its value is not a universal constant, so do not hard-code observed
-        // values. The remaining fields follow the official 1+7+14+3+3 layout.
+        // The first character is a routing-database BarcodeID, not a
+        // universal format marker. Without the customer's DPD routing table,
+        // auto-parse only the two tag values already observed and tested here.
+        // Unknown BarcodeIDs remain manual rather than becoming false DPD hits.
         val tag = code.first()
-        if (!(tag.isLetterOrDigit() || tag == '%' || tag == '!')) return null
+        if (tag !in setOf('%', 'A')) return null
         if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
         val trackingNumber = code.substring(8, 22)
         if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(trackingNumber)) return null
