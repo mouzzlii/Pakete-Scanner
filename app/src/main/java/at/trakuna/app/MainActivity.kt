@@ -662,6 +662,27 @@ class MainActivity : ComponentActivity() {
             } else ""
         }
 
+        fun openNextMultiScanCandidate() {
+            var skipped = 0
+            while (multiScanQueue.isNotEmpty()) {
+                val nextCandidate = multiScanQueue.first()
+                multiScanQueue = multiScanQueue.drop(1)
+                reviewParcel(nextCandidate.first, source = nextCandidate.second)
+                if (reviewVisible) {
+                    if (skipped > 0) {
+                        status = "$skipped nicht sicher prüfbare(r) Code(s) übersprungen. Der nächste lesbare Code wird einzeln geprüft."
+                    } else {
+                        status = "Nächster erkannter Code wird einzeln geprüft."
+                    }
+                    return
+                }
+                skipped++
+            }
+            if (skipped > 0) {
+                status = "$skipped Code(s) konnten nicht sicher als Sendungsnummer geprüft werden. Bitte diese Codes am Etikett manuell kontrollieren."
+            }
+        }
+
         fun saveEditedParcel() {
             val normalized = ParcelCodeNormalizer.normalize(editCode)
             if (normalized.isBlank() || normalized.length > 120 || editCarrier !in providers) {
@@ -702,12 +723,7 @@ class MainActivity : ComponentActivity() {
             if (ParcelBatchRules.alreadyCollected(batch, finalCode)) {
                 status = "Dieses Paket ist bereits in der Sammelliste."
                 reviewVisible = false
-                if (multiScanQueue.isNotEmpty()) {
-                    val nextCandidate = multiScanQueue.first()
-                    multiScanQueue = multiScanQueue.drop(1)
-                    reviewParcel(nextCandidate.first, source = nextCandidate.second)
-                    if (!reviewVisible) multiScanQueue = emptyList()
-                }
+                openNextMultiScanCandidate()
                 return
             }
             val newParcel = ParcelEntry(UUID.randomUUID().toString(), finalCode, finalCarrier)
@@ -723,13 +739,9 @@ class MainActivity : ComponentActivity() {
                 confirmed = false
                 reviewVisible = false
                 if (multiScanQueue.isNotEmpty()) {
-                    val nextCandidate = multiScanQueue.first()
-                    multiScanQueue = multiScanQueue.drop(1)
-                    reviewParcel(nextCandidate.first, source = nextCandidate.second)
+                    openNextMultiScanCandidate()
                     if (reviewVisible) {
                         status = "Paket hinzugefügt · $finalCarrier. Der nächste erkannte Code wird jetzt einzeln geprüft (${multiScanQueue.size} danach noch offen)."
-                    } else {
-                        multiScanQueue = emptyList()
                     }
                 } else {
                     status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
@@ -1409,13 +1421,9 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = {
                                     multiScanDialogVisible = false
                                     if (multiScanQueue.isNotEmpty()) {
-                                        val firstCandidate = multiScanQueue.first()
-                                        multiScanQueue = multiScanQueue.drop(1)
-                                        reviewParcel(firstCandidate.first, source = firstCandidate.second)
+                                        openNextMultiScanCandidate()
                                         if (reviewVisible) {
-                                            status = "Erster von ${multiScanCandidates.size} Codes einzeln zur Prüfung geöffnet. Nach Übernahme folgt automatisch der nächste."
-                                        } else {
-                                            multiScanQueue = emptyList()
+                                            status = "Erster lesbarer Code aus ${multiScanCandidates.size} erkannten Codes einzeln zur Prüfung geöffnet. Nach Übernahme oder Überspringen folgt automatisch der nächste."
                                         }
                                     }
                                 }) { Text("ALLE EINZELN PRÜFEN") }
@@ -1431,7 +1439,10 @@ class MainActivity : ComponentActivity() {
                         val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
                         val providerOptions = orderedCandidates + providers.filterNot { it in orderedCandidates }
                         AlertDialog(
-                            onDismissRequest = { reviewVisible = false; multiScanQueue = emptyList() },
+                            onDismissRequest = {
+                                reviewVisible = false
+                                multiScanQueue = emptyList()
+                            },
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1503,11 +1514,19 @@ class MainActivity : ComponentActivity() {
                                 ) { Text("ÜBERNEHMEN") }
                             },
                             dismissButton = {
-                                TextButton(onClick = {
-                                    reviewVisible = false
-                                    multiScanQueue = emptyList()
-                                    status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
-                                }) { Text("ABBRECHEN") }
+                                Row {
+                                    if (multiScanQueue.isNotEmpty()) {
+                                        TextButton(onClick = {
+                                            reviewVisible = false
+                                            openNextMultiScanCandidate()
+                                        }) { Text("ÜBERSPRINGEN") }
+                                    }
+                                    TextButton(onClick = {
+                                        reviewVisible = false
+                                        multiScanQueue = emptyList()
+                                        status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
+                                    }) { Text("REST ABBRECHEN") }
+                                }
                             }
                         )
                     }
