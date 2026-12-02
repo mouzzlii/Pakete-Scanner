@@ -162,8 +162,14 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.resolvePayload("8721335813708", "Barcode:CODE_128"))
     }
 
-    @Test fun doesNotAssignElevenDigitNumericValueToGlsWithoutPrimary2dContext() {
+    @Test fun doesNotAssignGenericElevenDigitCode128ToGlsByLengthAlone() {
         assertNull(CarrierCodeMatcher.suggest("12345678901"))
+        assertEquals(setOf("GLS", "DHL"), CarrierCodeMatcher.candidates("12345678901"))
+        assertNull(CarrierCodeMatcher.resolvePayload("12345678901", "Barcode:CODE_128"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "31220879741"),
+            CarrierCodeMatcher.resolvePayload("31220879741", "Barcode:CODE_128")
+        )
     }
 
     @Test fun doesNotAutoAssignSevenDigitNumericCodeToGls() {
