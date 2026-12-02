@@ -154,7 +154,7 @@ class CarrierAssignmentRulesTest {
 
     @Test
     fun parsesDpdAztecIso15434ParcelNumberWithStructuralSeparators() {
-        val payload = "]>\\u001e01\\u001d02\\u001d8970\\u001d040\\u001d101\\u001d12345678901234\\u001dGEOP\\u001e07"
+        val payload = "]>\u001e01\u001d02\u001d8970\u001d040\u001d101\u001d12345678901234\u001dGEOP\u001e07"
         val result = CarrierAssignmentRules.resolve(
             payload,
             "Aztec",
@@ -163,6 +163,26 @@ class CarrierAssignmentRulesTest {
         assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
         assertEquals("DPD", result.carrier)
         assertEquals("12345678901234", result.code)
+    }
+
+    @Test
+    fun decodesAdditionalLinearFormatsButRequiresManualCarrierConfirmation() {
+        val code93 = CarrierAssignmentRules.resolve(
+            "1Z9999999999999999",
+            "Barcode:CODE_93",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, code93.status)
+        assertNull(code93.carrier)
+
+        val ean13 = CarrierAssignmentRules.resolve(
+            "0123456789012",
+            "Barcode:EAN_13",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, ean13.status)
+        assertNull(ean13.carrier)
+        assertEquals("0123456789012", ean13.code)
     }
 
     @Test
