@@ -22,7 +22,6 @@ EAN-8/13, UPC-A/E, ITF, Codabar und Code 93 werden nicht mehr angefordert. Diese
 - Die Symbologie wird beim Scan gespeichert und bis zur Partnerbestätigung beibehalten.
 - Ein später ausgewählter Partner darf einen unpassenden gescannten Code nicht nachträglich in eine Sendungsnummer umwandeln.
 - Retail-/Referenzsymbologien sind nicht als Versandbarcodes zugelassen.
-- Ein AIM-Präfix `]C1` ist kein Partnernachweis. Ein optionaler GLS-EAN-128-Code kann aber laut ShipIT entweder TrackID oder ShipmentReference enthalten. Deshalb darf ein `]C1`-Payload nur dann GLS-Kandidat werden, wenn der normalisierte Inhalt exakt einer bekannten GLS-Kandidatenform entspricht: gemischte 8-Zeichen-TrackID oder 11-/12-stellige numerische Primary1D. Alle anderen `]C1`-Payloads bleiben abgewiesen; keine generische Carriererkennung aus GS1-Text.
 - Ein 2D-Code wird nur akzeptiert, wenn sein vollständiger Payload eine unterstützte carrier-spezifische Struktur erfüllt. Eine zufällige Ziffernfolge im QR-/DataMatrix-Code reicht nicht.
 - Der Google Code Scanner liefert einen Barcode pro Vorgang. Mehrere Codes auf einem Etikett müssen gezielt einzeln gescannt werden. Data Matrix muss den Bildmittelpunkt schneiden.
 
@@ -43,7 +42,6 @@ Ein Partnerkandidat wird nur bei folgender konkreter Evidenz angeboten:
 
 ### Code 39
 - Keine automatische Carrierzuordnung.
-- Nur die 8-stellige gemischte GLS-Kandidatenform kann manuell zur Prüfung angeboten werden.
 - Alle anderen Inhalte bleiben abgewiesen.
 
 ## 5. Manuelle Bestätigung und Sicherheit
@@ -59,7 +57,7 @@ Ein Partnerkandidat wird nur bei folgender konkreter Evidenz angeboten:
 - Negativtests für GS1-128-Referenzen und nicht unterstützte Symbologien.
 - Falsche Partnerauswahl für einen gescannten Code wird zurückgewiesen.
 - CI prüft die Scanner-Whitelist, Unit-Tests, Lint, APK und Berechtigungen.
-- Die CI-Abnahme ersetzt keine realen Android-Scans auf GLS-Etiketten.
+- Die CI-Abnahme ersetzt keine realen Android-Scans auf den jeweils aktivierten Paketpartner-Etiketten.
 
 ## Offizielle Spezifikationsbezüge
 
