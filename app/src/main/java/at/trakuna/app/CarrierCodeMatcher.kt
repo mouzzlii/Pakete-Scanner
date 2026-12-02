@@ -188,14 +188,16 @@ object CarrierCodeMatcher {
         // are deliberately left unassigned.
         if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39")) {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
+            val isGs1Code128 = raw.trimStart().startsWith("]C1")
 
-            // GLS alphanumeric TrackIDs use an eight-character Z-prefixed
-            // format. Restrict automatic assignment to that distinctive
-            // Code 128/39 shape; other mixed values and numeric 11-digit
-            // ParcelNumbers remain manual because their formats overlap.
+            // Keep the historically observed Z-prefixed GLS TrackID path for
+            // plain Code 128 values, but do not infer GLS from Code 39 or
+            // GS1-128 custom references: GLS ShipIT documents both Code 39
+            // and EAN-128 as optional customer-reference barcodes.
             if (
+                source == "Barcode:CODE_128" &&
+                !isGs1Code128 &&
                 code128Value.matches(Regex("^Z[A-Z0-9]{7}$")) &&
-                code128Value.any(Char::isLetter) &&
                 code128Value.any(Char::isDigit)
             ) {
                 return CarrierPayloadMatch("GLS", code128Value)
