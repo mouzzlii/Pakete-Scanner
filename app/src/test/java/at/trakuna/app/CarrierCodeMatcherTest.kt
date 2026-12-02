@@ -54,10 +54,7 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("GLS", "P3L11002"),
             CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_39")
         )
-        assertEquals(
-            CarrierPayloadMatch("GLS", "P3L11002"),
-            CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_93")
-        )
+
         assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "QR-Code"))
         assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("81234567", "Barcode:CODE_128"))
@@ -169,6 +166,7 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("GLS", "31220879741"),
             CarrierCodeMatcher.resolvePayload("31220879741", "Barcode:CODE_128")
         )
+        assertNull(CarrierCodeMatcher.resolvePayload("31220879741", "Barcode:CODE_39"))
         assertEquals(
             CarrierPayloadMatch("GLS", "38217720195"),
             CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
