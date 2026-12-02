@@ -137,9 +137,7 @@ object CarrierCodeMatcher {
         val existingCandidates = candidates(normalized)
         val isGlsTrackIdShape =
             evidenceCarrier == "GLS" &&
-                Regex("^[A-Z0-9]{8}$").matches(normalized) &&
-                normalized.any(Char::isLetter) &&
-                normalized.any(Char::isDigit)
+                Regex("^[A-Z0-9]{8}$").matches(normalized)
         return evidenceCarrier != null &&
             (evidenceCarrier in existingCandidates || isGlsTrackIdShape)
     }
