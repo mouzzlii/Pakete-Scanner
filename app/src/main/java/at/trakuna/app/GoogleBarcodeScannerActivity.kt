@@ -46,8 +46,12 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
                 finish()
             }
             .addOnFailureListener {
-                // Fail closed; the main screen offers manual entry as fallback.
-                setResult(Activity.RESULT_OK, emptyResult())
+                // Fail closed and distinguish a missing/unavailable Play Services
+                // scanner module from a valid scan that simply found no barcode.
+                setResult(
+                    Activity.RESULT_OK,
+                    emptyResult("Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und die Internetverbindung für den ersten Modul-Download.")
+                )
                 finish()
             }
     }
@@ -60,11 +64,12 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         putStringArrayListExtra(EXTRA_EVIDENCE, arrayListOf(""))
     }
 
-    private fun emptyResult() = Intent().apply {
+    private fun emptyResult(error: String? = null) = Intent().apply {
         putStringArrayListExtra(EXTRA_RAWS, arrayListOf())
         putStringArrayListExtra(EXTRA_SOURCES, arrayListOf())
         putStringArrayListExtra(EXTRA_CARRIERS, arrayListOf())
         putStringArrayListExtra(EXTRA_EVIDENCE, arrayListOf())
+        error?.let { putExtra(EXTRA_ERROR, it) }
     }
 
     companion object {
@@ -72,6 +77,7 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
         const val EXTRA_SOURCES = "trakuna.google_scan.sources"
         const val EXTRA_CARRIERS = "trakuna.google_scan.carriers"
         const val EXTRA_EVIDENCE = "trakuna.google_scan.evidence"
+        const val EXTRA_ERROR = "trakuna.google_scan.error"
     }
 }
 
