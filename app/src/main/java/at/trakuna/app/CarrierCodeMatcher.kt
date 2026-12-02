@@ -194,8 +194,12 @@ object CarrierCodeMatcher {
                 .toList()
         }
         return candidates.singleOrNull()?.takeIf { candidate ->
-            Regex("^[A-Z0-9]{8}$").matches(candidate) &&
-                candidate.any(Char::isLetter) && candidate.any(Char::isDigit)
+            // A bare eight-character mixed Code 128 value is not proof of GLS:
+            // many carriers and internal shop codes use the same shape. The
+            // Z-prefixed family is the locally verified GLS label family.
+            // Non-Z TrackIDs need GLS/ShipIT context or the structured Primary2D.
+            Regex("^Z[A-Z0-9]{7}$").matches(candidate) &&
+                candidate.any(Char::isDigit)
         }
     }
 
