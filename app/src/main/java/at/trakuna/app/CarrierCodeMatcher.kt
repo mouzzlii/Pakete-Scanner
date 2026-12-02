@@ -319,7 +319,7 @@ object CarrierCodeMatcher {
         // neighboring fields: that could create a false match across a
         // customer/reference field boundary.
         val candidates = fields.drop(2).flatMap { field ->
-            Regex("([A-Z0-9]{8})AA[A-Z]?")
+            Regex("([A-Z0-9]{8})AA[A-Z]{0,2}")
                 .findAll(field)
                 .map { it.groupValues[1] }
                 .toList()
