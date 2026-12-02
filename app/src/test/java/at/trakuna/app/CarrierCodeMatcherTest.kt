@@ -1,5 +1,6 @@
 package at.trakuna.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,6 +28,22 @@ class CarrierCodeMatcherTest {
             )
             assertTrue("$value should be rejected", result.status == CarrierAssignmentStatus.INVALID)
         }
+    }
+
+    @Test
+    fun scanCandidatesRespectSymbologyAndOnlyExposeGlsForMixedTrackIdOrPrimary1d() {
+        assertEquals(
+            setOf("GLS"),
+            CarrierCodeMatcher.candidatesForScan("Z4EIOR5P", "Barcode:CODE_128")
+        )
+        assertEquals(
+            setOf("GLS"),
+            CarrierCodeMatcher.candidatesForScan("Z4EIOR5P", "Barcode:CODE_39")
+        )
+        assertTrue(CarrierCodeMatcher.candidatesForScan("206200100109", "Barcode:CODE_128").contains("GLS"))
+        assertTrue(CarrierCodeMatcher.candidatesForScan("31220879741", "Barcode:CODE_128").contains("GLS"))
+        assertTrue(CarrierCodeMatcher.candidatesForScan("31220879741", "Barcode:CODE_93").isEmpty())
+        assertTrue(CarrierCodeMatcher.candidatesForScan("12345678", "Barcode:CODE_128").isEmpty())
     }
 
     @Test
