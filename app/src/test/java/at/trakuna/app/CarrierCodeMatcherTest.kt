@@ -77,17 +77,17 @@ class CarrierCodeMatcherTest {
         )
         assertNull(CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_39"))
         assertNull(CarrierCodeMatcher.resolvePayload("12345678901", "Barcode:CODE_128"))
-        assertNull(CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
+        assertEquals(CarrierPayloadMatch("GLS", "Z7M8FBSZ"), CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("Z7M8FBSZ"))
     }
 
-    @Test fun recognizesEightCharacterGlsTrackIdsAsCandidatesWithoutAutoAssignment() {
-        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_128"))
-        assertNull(CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
+    @Test fun recognizesEightCharacterGlsTrackIdsFromParcelLabelSymbologies() {
+        assertEquals(CarrierPayloadMatch("GLS", "P3L11002"), CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_128"))
+        assertEquals(CarrierPayloadMatch("GLS", "T3ST1234"), CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("P3L11002"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("T3ST1234"))
-        assertNull(CarrierCodeMatcher.suggest("P3L11002"))
-        assertNull(CarrierCodeMatcher.suggest("T3ST1234"))
+        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", "QR-Code"))
+        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", ""))
         assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("12345678", "Barcode:CODE_128"))
         assertTrue(CarrierCodeMatcher.candidates("ABCDEFGH").isEmpty())
