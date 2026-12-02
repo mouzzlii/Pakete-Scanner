@@ -39,8 +39,6 @@ object CarrierCodeMatcher {
             code.any(Char::isLetter) && code.any(Char::isDigit)
         ) matches += "GLS"
 
-        if (Regex("^[0-9]{12}$").matches(code)) matches += "GLS"
-
         // DPD is not inferred from content length alone. Its complete Code 128
         // structure is evaluated only in resolvePayload(), where the scanner's
         // symbology is also known.
