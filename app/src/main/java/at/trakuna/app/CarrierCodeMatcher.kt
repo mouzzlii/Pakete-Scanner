@@ -237,12 +237,15 @@ object CarrierCodeMatcher {
         // may extract a shipment ID from a 2D payload.
         if (source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return null
 
-        // A decoded Code 93, EAN, ITF, UPC or Codabar value can be a
-        // customer reference or retail barcode. Do not infer a parcel carrier
-        // from its digits alone. Code 128/39 and manual input are handled above.
-        if (source.isNotEmpty() && source !in setOf("Barcode:CODE_128", "Barcode:CODE_39")) {
-            return null
-        }
+        // Code 39 is a possible GLS TrackID/reference field but is never
+        // sufficient for automatic carrier inference. Its candidate handling
+        // is performed by candidatesForScan() and requires manual confirmation.
+        if (source == "Barcode:CODE_39") return null
+
+        // No other scanner symbology may fall through to generic number
+        // inference. Only manual entry (source empty) and the validated
+        // Code 128 path may use the general carrier shape rules below.
+        if (source.isNotEmpty() && source != "Barcode:CODE_128") return null
 
         val directCarrier = suggest(raw)
         if (directCarrier != null) {
