@@ -65,12 +65,16 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus. Der Workflow enthält keine eingebetteten App-Quelldateien mehr.
 
 
-## Scanner-Grundlagen – Google Code Scanner (V4 TEST ONLY)
+## Scanner-Grundlagen – CameraX + ML Kit (TRAKUNA 3.0 TEST ONLY)
 
-- Google Code Scanner now accepts QR Code, Data Matrix, PDF417 and Aztec in addition to the existing linear barcode formats.
+- CameraX zeigt das vollständige Etikett als Live-Vorschau und markiert erkannte Codes. Live-Scan und Foto-Mehrfachscan nutzen den lokalen Barcode-/OCR-Prüfpfad.
+- Gebündeltes ML Kit liest Code 128, Code 39, QR, DataMatrix, PDF417 und Aztec. Retail-EAN/UPC, ITF und andere Produktcode-Formate werden ausgeschlossen.
+- Die lateinische Texterkennung sucht Paketdienstmarker und Versandhinweise. Ein OCR-Hinweis darf eine mehrdeutige Nummer nur auflösen, wenn der Anbieter bereits zur Format-Kandidatenmenge gehört und die Textbereiche räumlich zum Barcode passen.
+- Widersprüchliche, zu weit entfernte oder unvollständige Hinweise bleiben unzugeordnet. QR-/DataMatrix-/PDF417-/Aztec-Inhalte benötigen weiterhin einen carrier-spezifischen Parser; OCR allein darf keine Kunden-/Retourencodes annehmen.
+- Jede erkannte Sendungsnummer und der Anbieter werden vor dem lokalen Speichern einzeln bestätigt. Manuelle Eingabe bleibt als Fallback.
 - GLS ShipIT TrackID uses eight alphanumeric characters; GLS ParcelNumber uses 11/12 numeric digits. A bare 12-digit number remains ambiguous where carrier formats overlap and is confirmed against the label.
 - DPD's 28-character Code 128 payload is parsed to its 14-character tracking field.
 - DHL Express 10-digit AWBs are recognized; variable DHL eCommerce formats are not guessed.
 - UPS and FedEx numeric overlaps are kept for confirmation rather than force-assigned.
-- Carrier assignment remains conservative: unrecognized or ambiguous QR payloads are retained for manual partner selection.
 - The observed Hermes 22-digit business-label family beginning `104160` is prioritized over the Austrian Post checksum heuristic; this is based on the user's real test sample and requires validation against additional labels.
+- Die Kamera-Berechtigung wird nur für den CameraX-Livescan benötigt. Das Manifest enthält keine Netzwerk-, Internet-, WLAN-Scan- oder Bluetooth-Berechtigungen; die fertige APK muss dies in CI zusätzlich bestätigen.
