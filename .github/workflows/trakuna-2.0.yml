@@ -60,7 +60,7 @@ jobs:
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-2.0.1-MATRIX-1.0.0-Android
+          name: TRAKUNA-2.0.1-MATRIX-1.0.1-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
