@@ -107,7 +107,7 @@ object CarrierCodeMatcher {
         // On a real Code 128 scan, accept the documented shape (letters AND
         // digits), not only the historically observed Z-prefix. For 2D payloads
         // require explicit GLS/ShipIT context or the structured Austrian layout.
-        if (source == "Barcode:CODE_128" || source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
+        if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39", "Barcode:CODE_93") || source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
             val glsTrackId = glsTrackIdFromPayload(raw, source)
             if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
         }
@@ -116,7 +116,7 @@ object CarrierCodeMatcher {
         // its complete 28-character structure. The only locally verified
         // routing identifier is '%' from the user's real DPD label sample.
         // Unknown routing identifiers are deliberately left unassigned.
-        if (source == "Barcode:CODE_128") {
+        if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39", "Barcode:CODE_93")) {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
 
             // GLS ShipIT accepts an 11-digit numeric ParcelNumber. This
@@ -198,7 +198,7 @@ object CarrierCodeMatcher {
                 Regex("^[A-Z0-9]{8}$").matches(candidate) &&
                     candidate.any(Char::isLetter) &&
                     candidate.any(Char::isDigit)
-            if (source == "Barcode:CODE_128") {
+            if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39", "Barcode:CODE_93")) {
                 // GLS ShipIT TrackID is an eight-character alphanumeric value.
                 // Require both letters and digits. This only proposes GLS:
                 // the operator must confirm the label before adding the parcel.
