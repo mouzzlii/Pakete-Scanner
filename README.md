@@ -32,8 +32,8 @@ Eindeutige unterstützte Formate können automatisch vorgeschlagen werden. Über
 
 Der Scanner nutzt alle von Google ML Kit unterstützten Standardformate: Code 128, Code 39, Code 93, Codabar, EAN, ITF, UPC, QR, Data Matrix, PDF417 und Aztec. Retail-EAN/UPC-Warenbarcodes werden nicht in die Paketliste übernommen. Code 93, Codabar und ITF können gelesen werden, erfordern ohne eindeutiges Carrier-Mapping eine manuelle Paketdienstbestätigung. Der Google Code Scanner liefert einen Code pro Scan; weitere Codes auf demselben Etikett werden einzeln gescannt. Bei Data Matrix muss der Code den Bildmittelpunkt schneiden. Den gewünschten GLS-Primär-2D-Code deshalb gezielt mittig in den Scanbereich halten.
 
-### GLS – Regelwerk v1.0.5 maßgeblich
-Das aktuelle, GLS-spezifische Regelwerk [TRAKUNA-GLS-REGELWERK-v1.0.5](docs/TRAKUNA-GLS-REGELWERK-v1.0.5.md) ersetzt für GLS alle älteren Projektregeln und Beispiele. Die Regeln unterscheiden TrackID, ParcelNumber, Primary1D/2D, Secondary2D und optionale Zusatzbarcodes; Alt-Heuristiken wie Z-Präfix-Erkennung sind entfernt. GLS ShipIT unterscheidet `TrackID`, `ParcelNumber`, `Primary2D`, `Primary1D` und `Secondary2D`. TRAKUNA extrahiert die achtstellige alphanumerische TrackID aus offiziellen GLS-Primary2D-Payloads (u. a. deutsche und österreichische Layouts sowie Reprint-Variante). Empfänger-/Adressdaten im Secondary2D sind keine Sendungsnummer. Numerische 11-/12-stellige ParcelNumbers (Primary1D) werden wegen Überschneidungen zur manuellen Bestätigung angezeigt. Optionale Code-39-/EAN-128-Referenzbarcodes werden nicht blind als TrackID behandelt. GLS legt in der öffentlichen API keine einzige 2D-Symbologie für sämtliche Länder und Services fest; deshalb wird der Inhalt statt eines fest angenommenen Barcodeformats ausgewertet.
+### GLS – Regelwerk v1.0.6 maßgeblich
+Das aktuelle, GLS-spezifische Regelwerk [TRAKUNA-GLS-REGELWERK-v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) ersetzt für GLS alle älteren Projektregeln und Beispiele. Die Regeln unterscheiden TrackID, ParcelNumber, Primary1D/2D, Secondary2D und optionale Zusatzbarcodes; Alt-Heuristiken wie Z-Präfix-Erkennung sind entfernt. GLS ShipIT unterscheidet `TrackID`, `ParcelNumber`, `Primary2D`, `Primary1D` und `Secondary2D`. TRAKUNA extrahiert die achtstellige alphanumerische TrackID aus offiziellen GLS-Primary2D-Payloads (u. a. deutsche und österreichische Layouts sowie Reprint-Variante). Empfänger-/Adressdaten im Secondary2D sind keine Sendungsnummer. Numerische 11-/12-stellige ParcelNumbers (Primary1D) werden wegen Überschneidungen zur manuellen Bestätigung angezeigt. Optionale Code-39-/EAN-128-Referenzbarcodes werden nicht blind als TrackID behandelt. GLS legt in der öffentlichen API keine einzige 2D-Symbologie für sämtliche Länder und Services fest; deshalb wird der Inhalt statt eines fest angenommenen Barcodeformats ausgewertet.
 
 ### DPD
 Code 128: vollständige 28-Zeichen-Struktur mit 14-stelliger ParcelNumber extrahieren. Die BarcodeID am Anfang stammt aus der DPD-Routingdatenbank; unbekannte Kennungen werden nicht automatisch zugewiesen. Aztec: ISO-15434-Payload mit korrektem `[)>`-Nachrichtenkopf, RS/GS-Feldtrennern und SCAC `GEOP` auswerten. Bei bestätigter manueller DPD-Auswahl wird aus einer strukturell gültigen 28-Zeichenkennung ebenfalls nur die 14-stellige Nummer übernommen.
@@ -50,7 +50,7 @@ Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) a
 - versionCode: `7`
 - Google Code Scanner über Google Play-Dienste; die App fordert keine CAMERA-Berechtigung an.
 - Scanner-Konfiguration: alle von Google ML Kit unterstützten Standardformate.
-- GLS: offizielle ShipIT-Primary2D-Strukturen aus deutschen und österreichischen Beispielen; numerische ParcelNumbers und isolierte achtstellige Codes bleiben bei Mehrdeutigkeit manuell.
+- GLS: offizielle ShipIT-Primary2D-Strukturen aus deutschen, österreichischen, schweizerischen und niederländischen Beispielen; numerische ParcelNumbers und isolierte achtstellige Codes bleiben bei Mehrdeutigkeit manuell.
 - DPD: Code 128 und strukturierter Aztec-/ISO-15434-Payload.
 - Optionale GLS-Code-39-/EAN-128-Referenzcodes werden nicht automatisch als TrackID behandelt.
 - Retail-EAN/UPC-Codes werden nicht als Paketnummern übernommen.
@@ -58,7 +58,7 @@ Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) a
 
 ## Barcode-Regelwerk
 
-Die bisherigen paketdienstübergreifenden Regeln stehen im [TRAKUNA Carrier Barcode Specs v1.0.3](docs/TRAKUNA-CARRIER-BARCODE-SPECS-v1.0.3.md). Für GLS ist ausschließlich das neuere [GLS-Regelwerk v1.0.5](docs/TRAKUNA-GLS-REGELWERK-v1.0.5.md) maßgeblich; es überschreibt widersprechende GLS-Aussagen in älteren Dokumenten.
+Die bisherigen paketdienstübergreifenden Regeln stehen im [TRAKUNA Carrier Barcode Specs v1.0.3](docs/TRAKUNA-CARRIER-BARCODE-SPECS-v1.0.3.md). Für GLS ist ausschließlich das neuere [GLS-Regelwerk v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) maßgeblich; es überschreibt widersprechende GLS-Aussagen in älteren Dokumenten.
 
 ## Datenschutz und Grenzen
 - Die Paketliste bleibt lokal im privaten App-Speicher; TRAKUNA synchronisiert sie nicht mit einem Server.
