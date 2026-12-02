@@ -21,8 +21,8 @@ object CarrierCodeMatcher {
         val matches = linkedSetOf<String>()
 
         // UPS published parcel formats: 1Z + 16 characters, 12 digits,
-        // T + 10 digits, and 9 digits. Overlapping 12-digit formats remain
-        // ambiguous instead of being assigned to UPS automatically.
+        // T + 10 digits, and 9 digits. Twelve digits overlap GLS and FedEx,
+        // so all applicable providers remain candidates.
         if (
             Regex("^1Z[A-Z0-9]{16}$").matches(code) ||
             Regex("^T[0-9]{10}$").matches(code) ||
@@ -30,10 +30,11 @@ object CarrierCodeMatcher {
             Regex("^[0-9]{12}$").matches(code)
         ) matches += "UPS"
 
-        // GLS is deliberately not inferred from an isolated TrackID or numeric
-        // ParcelNumber in free text. ShipIT defines these as separate fields.
-        // The 1D ParcelNumber is accepted only in resolvePayload() when the
-        // scanner explicitly reports Code 128; Primary2D has its own parser.
+        // GLS ShipIT documents numeric ParcelNumbers up to 12 digits.
+        // A bare 12-digit value overlaps UPS and FedEx, so GLS must be shown
+        // as a candidate but must never win automatic assignment on length alone.
+        // TrackIDs are handled separately in resolvePayload() with symbology/context.
+        if (Regex("^[0-9]{12}$").matches(code)) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
         // structure is evaluated only in resolvePayload(), where the scanner's
