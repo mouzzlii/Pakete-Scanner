@@ -29,9 +29,9 @@
 
 ## Datenfluss und Sicherheit
 - Zwischenspeicherung lokal im App-Cache.
-- Automatische Zuordnung nur bei eindeutiger, getesteter Regel (z. B. GLS Code 128 31220879741/Z4EIOR5P, Hermes 104160… und erkannter DPD-Barcode). Überlappende Nummernlängen bleiben offen und verlangen manuelle Auswahl.
+- Automatische Zuordnung nur bei eindeutiger, getesteter Regel (z. B. Z-prefixed achtstellige GLS-TrackID im Code-128-Format, Hermes-22-stelliges 104160-Format und vollständiger DPD-Code-128-Aufbau). Numerische GLS-ParcelNumbers mit überlappender Länge bleiben manuell.
 - Ein widersprüchlicher manueller Partner wird nicht gespeichert, wenn ein eindeutiger Scanner-Treffer einen anderen Anbieter ergibt.
-- Die frühere Fehlzuordnung 8721335813708 zu GLS ist als Negativtest abgesichert.
+- Nicht passende 13-stellige Retail-/Fremdcodes werden nicht automatisch GLS zugeordnet; Negativtests verwenden synthetische Nummern.
 - Die Sammelliste wird nicht ohne Nutzerbestätigung übergeben.
 - Bei Übergabe werden die Nummern partnerweise in die Zwischenablage kopiert und das Portal geöffnet. Eine automatische Annahme durch das Portal ist davon unabhängig.
 - Tests verwenden ausschließlich die bereits dokumentierten synthetischen/Beispielcodes; keine realen Kundendaten oder Zugangsdaten in Quellcode oder Logs.
