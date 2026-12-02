@@ -16,10 +16,10 @@
 - Import von PDF-/Bildetiketten über Android Teilen.
 - Lokale Etikettenprüfung und Drucksimulation mit PASS/FAIL/UNKNOWN.
 - Österreichische GLS-ShipIT-Erkennungslogik und DPD-/Hermes-Parser mit Regressionstests.
-- Ein gemeinsamer CameraX-Live-Scanner für Einzel- und Mehrfacherfassung mit gebündeltem ML Kit für Barcode- und lateinische Texterkennung.
-- Carrier-OCR löst mehrdeutige Nummern nur auf, wenn ein eindeutiger Paketdienstmarker und ein Versandhinweis räumlich mit dem Barcode auf demselben Etikett verbunden sind; widersprüchliche Hinweise werden verworfen.
-- Retail-EAN/UPC und generische Formate werden nicht als Sendungscodes behandelt. Jeder gefundene Code durchläuft weiterhin die manuelle Einzelprüfung.
-- Live-Kandidaten werden nach 1,5 Sekunden ohne erneute Barcode-Erkennung verworfen, damit keine veraltete Nummer im Kamerabild zur Übernahme bereit bleibt.
+- Der Live-Scan verwendet Googles standardisierte Google-Code-Scanner-Oberfläche über Google Play-Dienste. Ein Live-Scan liefert einen Code; mehrere Pakete werden nacheinander erfasst.
+- Die App fordert keine CAMERA-Berechtigung an und enthält keinen eigenen CameraX-Live-Scanner. Der separate Foto-Mehrfachscan nutzt weiterhin gebündeltes ML Kit für Barcode- und lateinische Texterkennung.
+- Carrier-OCR darf mehrdeutige Nummern nur im Foto-Mehrfachscan auflösen, wenn Paketdienstmarker und Versandhinweis räumlich mit dem Barcode auf demselben Etikett verbunden sind; widersprüchliche Hinweise werden verworfen.
+- Retail-EAN/UPC, ITF und generische Formate werden nicht als Sendungscodes behandelt. Jeder gefundene Code durchläuft weiterhin die manuelle Einzelprüfung.
 
 ### Architekturgrundlagen aus TRAKUNA 3.0
 - Sechs Workflow-Typen: Versand aus QR, Paketannahme, Versand am Schalter, Kundenausgabe, Zustellerlieferung und Zustellerabholung.
@@ -48,12 +48,13 @@ Das Neon-/Backend-Dokument ist eine Planungsentscheidung, kein Nachweis eines er
 
 ## Scanner-Abnahme
 
-- Nur Paketlabel-Symbologien gelangen in die Kandidatenliste; Retail-EAN/UPC werden bereits beim Scan ausgeschlossen.
-- Mehrdeutige lineare Nummern können nur durch einen kompatiblen Codeformat-Kandidaten plus eindeutige räumliche OCR-Evidenz aufgelöst werden. Ein achtstelliges GLS-TrackID-Format mit Buchstaben und Ziffern wird nur zusammen mit einem räumlich verbundenen GLS-Marker und Versandhinweis akzeptiert; die Form allein genügt nicht.
-- Paketdienstmarker und Versandhinweis müssen räumlich zum Barcode passen. Widersprüchliche oder zu weit entfernte Marker bleiben UNKNOWN.
-- QR-/DataMatrix-/PDF417-/Aztec-Payloads benötigen weiterhin einen carrier-spezifischen Parser; OCR allein darf keine Kunden-/Retourencodes als Sendung übernehmen.
-- Jeder Vorschlag bleibt vor der Speicherung manuell zu bestätigen.
-- Unit-Tests für die Evidence-Regeln sind committed. Ein separater lokaler Kotlin-Test des OCR-Evidence-Analyzers bestand 8/8 Prüffälle. Ein Android-Gradle-Test, Android-Lint und APK-Build für den aktuellen PR-Head sind noch nicht ausgeführt; der ältere erfolgreiche CI-Lauf betrifft einen früheren Commit. Die tatsächliche Kamera-/OCR-Leistung auf einem Pixel und Testetiketten müssen weiterhin auf einem realen Gerät geprüft werden.
+- Live-Scan: Google Code Scanner über Google Play-Dienste; unterstützte Symbologien sind Code 128, Code 39, QR, DataMatrix, PDF417 und Aztec.
+- Ein Live-Scan liefert genau einen Code. Die App verarbeitet Mehrfachsendungen daher über wiederholte Einzel-Scans und nicht über eine eigene Kamera-Mehrfacherkennung.
+- Die Symbologie wird auf ein internes Quellenlabel abgebildet. Retail-EAN/UPC, ITF und unbekannte Formate werden verworfen.
+- Der Scanner selbst schlägt keinen Paketdienst vor. CarrierCodeMatcher prüft den Rohcode; mehrdeutige Nummern bleiben offen. Nummer und Anbieter müssen vor dem Speichern ausdrücklich bestätigt werden.
+- Der separate Foto-Mehrfachscan verwendet weiterhin die gebündelten ML-Kit-Modelle. Nur dort kann räumliche OCR-Evidenz eine kompatible, bereits mögliche Anbieterzuordnung unterstützen. OCR allein darf keine Kunden-/Retourencodes als Sendung übernehmen.
+- Google Code Scanner delegiert Kamerazugriff an Google Play-Dienste; die TRAKUNA-App selbst enthält keine CAMERA-Berechtigung. Verfügbarkeit und tatsächliches Scanverhalten müssen auf dem Zielgerät geprüft werden.
+- Neue Unit-Tests decken die Zuordnung unterstützter Symbologien sowie den Ausschluss von Retail-/unbekannten Formaten ab. Der Android-Gradle-Test, Android-Lint und APK-Build für den aktuellen Head stehen nach den Scanneränderungen noch aus. Ein früherer CI-Erfolg betrifft einen älteren Commit und gilt nicht als Nachweis für diesen Stand.
 
 ## Nächste technische Reihenfolge
 
