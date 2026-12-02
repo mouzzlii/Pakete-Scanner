@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - trakuna-2.0-hardening
 
 concurrency:
   group: trakuna-2-build-${{ github.head_ref || github.ref_name }}
