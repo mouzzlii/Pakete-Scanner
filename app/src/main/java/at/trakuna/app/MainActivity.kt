@@ -730,6 +730,13 @@ class MainActivity : ComponentActivity() {
         }
 
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
+            // Clear any previous review before validating the new scan. Otherwise
+            // an invalid/ambiguous scan could leave stale provider state available
+            // to the success callback and accidentally confirm the previous parcel.
+            reviewVisible = false
+            reviewCode = ""
+            reviewCarrier = ""
+            reviewSource = source
             // QR/DataMatrix labels can contain structured routing data and GS1
             // separators. Allow bounded payloads instead of rejecting valid long
             // Shop2Shop/2D codes at the old 160-character limit.
@@ -823,30 +830,35 @@ class MainActivity : ComponentActivity() {
             if (scannerBusy) return
             scannerBusy = true
             status = "Google Code Scanner wird geöffnet …"
-            codeScanner.startScan()
-                .addOnSuccessListener { result ->
-                    scannerBusy = false
-                    val raw = result.rawValue.orEmpty()
-                    if (raw.isBlank()) {
-                        status = "Der Scanner hat keinen lesbaren Inhalt zurückgegeben. Bitte erneut scannen."
-                    } else {
-                        val source = result.format.toSourceLabel()
-                        reviewParcel(raw, source = source)
-                        if (reviewVisible && reviewCarrier in providers) {
-                            confirmReviewedParcel()
-                        } else if (reviewVisible) {
-                            status = "Code gelesen, Anbieter noch nicht eindeutig. Bitte Anbieter prüfen."
+            try {
+                codeScanner.startScan()
+                    .addOnSuccessListener { result ->
+                        scannerBusy = false
+                        val raw = result.rawValue.orEmpty()
+                        if (raw.isBlank()) {
+                            status = "Der Scanner hat keinen lesbaren Inhalt zurückgegeben. Bitte erneut scannen."
+                        } else {
+                            val source = result.format.toSourceLabel()
+                            reviewParcel(raw, source = source)
+                            if (reviewVisible && reviewCarrier in providers) {
+                                confirmReviewedParcel()
+                            } else if (reviewVisible) {
+                                status = "Code gelesen, Anbieter noch nicht eindeutig. Bitte Anbieter prüfen."
+                            }
                         }
                     }
-                }
-                .addOnCanceledListener {
-                    scannerBusy = false
-                    status = "Scan abgebrochen. Du kannst jederzeit erneut scannen."
-                }
-                .addOnFailureListener {
-                    scannerBusy = false
-                    status = "Google Code Scanner konnte nicht gestartet werden. Prüfe Google Play-Dienste und versuche es erneut."
-                }
+                    .addOnCanceledListener {
+                        scannerBusy = false
+                        status = "Scan abgebrochen. Du kannst jederzeit erneut scannen."
+                    }
+                    .addOnFailureListener {
+                        scannerBusy = false
+                        status = "Google Code Scanner konnte nicht gestartet werden. Prüfe Google Play-Dienste und versuche es erneut."
+                    }
+            } catch (_: Exception) {
+                scannerBusy = false
+                status = "Google Code Scanner ist nicht verfügbar. Prüfe Google Play-Dienste und verwende die manuelle Eingabe."
+            }
         }
 
         MaterialTheme(colorScheme = darkColorScheme(
