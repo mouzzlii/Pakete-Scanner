@@ -335,8 +335,8 @@ object CarrierCodeMatcher {
      */
     private fun dpdParcelNumberFromAztec(raw: String): String? {
         val payload = withoutAimIdentifier(raw)
-        if (!payload.startsWith("]>\u001e")) return null
-        val body = payload.substring(3)
+        if (!payload.startsWith("[)>\u001e")) return null
+        val body = payload.substring(4)
         val formatTrailer = body.indexOf('\u001e')
         if (formatTrailer < 0) return null
 
