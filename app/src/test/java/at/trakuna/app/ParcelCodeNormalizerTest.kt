@@ -15,6 +15,7 @@ class ParcelCodeNormalizerTest {
         assertEquals("ABC123", ParcelCodeNormalizer.normalize("]D2ABC123"))
         assertEquals("ABC123", ParcelCodeNormalizer.normalize("(00)ABC123"))
         assertEquals("ABC123", ParcelCodeNormalizer.normalize("]C1(00)ABC123"))
+        assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]Q3Z4EIOR5P"))
     }
 
     @Test fun rejectsControlCharactersAndExcessivelyLongCodes() {
