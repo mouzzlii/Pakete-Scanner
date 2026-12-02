@@ -19,6 +19,14 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "CODE_128"))
     }
 
+    @Test fun zPrefixedMixedGlsTrackIdIsPreselectedOnlyWithLinearScannerEvidence() {
+        assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P", "CODE_128"))
+        assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P", "CODE_39"))
+        assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P", "QR_CODE"))
+        assertNull(CarrierCodeMatcher.suggest("A4EIOR5P", "CODE_128"))
+        assertNull(CarrierCodeMatcher.suggest("ZABCDEFG", "CODE_128"))
+    }
+
     @Test fun elevenDigitNumberIsAmbiguousBetweenGlsAndDhl() {
         assertEquals(setOf("GLS", "DHL"), CarrierCodeMatcher.candidates("31220879741"))
         assertNull(CarrierCodeMatcher.suggest("31220879741"))
@@ -171,8 +179,8 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.suggest(hermesObserved))
     }
     @Test fun appAndParserVersionsAreConsistent() {
-        assertEquals("2.0.3", BuildConfig.VERSION_NAME)
-        assertEquals(5, BuildConfig.VERSION_CODE)
+        assertEquals("2.0.4", BuildConfig.VERSION_NAME)
+        assertEquals(6, BuildConfig.VERSION_CODE)
         assertEquals("1.2.0", CarrierCodeMatcher.MATRIX_VERSION)
         assertEquals(CarrierCodeMatcher.MATRIX_VERSION, BuildConfig.CARRIER_MATRIX_VERSION)
     }

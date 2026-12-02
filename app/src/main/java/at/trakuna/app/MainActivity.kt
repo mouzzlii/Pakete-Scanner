@@ -411,6 +411,7 @@ class MainActivity : ComponentActivity() {
         var reviewCode by remember { mutableStateOf("") }
         var reviewCarrier by remember { mutableStateOf("") }
         var reviewSource by remember { mutableStateOf("Scan") }
+        var reviewDetectedCarrier by remember { mutableStateOf("") }
         var reviewCandidateHint by remember { mutableStateOf("") }
         var reviewIdentifierType by remember { mutableStateOf("UNKNOWN") }
         var reviewRawPayloadSha256 by remember { mutableStateOf("") }
@@ -428,10 +429,7 @@ class MainActivity : ComponentActivity() {
         var editCarrier by remember { mutableStateOf("") }
         var editMenu by remember { mutableStateOf(false) }
         val selectedParcels = batch.filter { it.id in selectedIds }
-        val visibleBatch = batch.filter {
-            searchQuery.isBlank() || it.code.contains(searchQuery.trim(), ignoreCase = true) ||
-                it.carrier.contains(searchQuery.trim(), ignoreCase = true)
-        }
+        val visibleBatch = batch.filter { ParcelSearchRules.matches(it, searchQuery) }
 
         LaunchedEffect(returnedLabel) {
             if (returnedLabel) {
@@ -465,7 +463,15 @@ class MainActivity : ComponentActivity() {
             }
             val candidateCarriers = CarrierCodeMatcher.candidates(raw, source)
                 .sortedBy { providers.indexOf(it) }
+            reviewDetectedCarrier = payloadMatch?.carrier
+                ?: CarrierCodeMatcher.suggest(raw, source).orEmpty()
+            val manualSelection = explicitlySelectedCarrier.takeIf { it in providers }
+            val selectionConflict = manualSelection != null &&
+                reviewDetectedCarrier.isNotBlank() &&
+                manualSelection != reviewDetectedCarrier
             reviewCandidateHint = when {
+                selectionConflict ->
+                    "WIDERSPRUCH: Der Scan spricht für $reviewDetectedCarrier, ausgewählt wurde $manualSelection. Bitte Anbieter korrigieren; TRAKUNA speichert nichts, solange beides nicht übereinstimmt."
                 payloadMatch?.carrier == "Hermes" ->
                     "Beobachteter Hermes-QR-Kandidat · ${CarrierCodeMatcher.identifierType(raw, source)}. Das ist kein allgemeingültiger Hermes-Formatnachweis; bitte Paketdienst und Sendungsnummer am Etikett kontrollieren."
                 payloadMatch != null ->
@@ -478,9 +484,9 @@ class MainActivity : ComponentActivity() {
                     "Kein eindeutig belegtes Format. Bitte Sendungsnummer und Anbieter anhand des Etiketts manuell prüfen."
             }
             reviewCode = normalized
-            reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
-                ?: payloadMatch?.carrier
-                ?: CarrierCodeMatcher.suggest(raw, source).orEmpty()
+            reviewCarrier = manualSelection
+                ?: reviewDetectedCarrier.takeIf { it in providers }
+                .orEmpty()
             reviewIdentifierType = CarrierCodeMatcher.identifierType(raw, source)
             reviewRawPayloadSha256 = if (source == "Manuelleingabe") "" else sha256Payload(raw)
             reviewSource = source
@@ -523,8 +529,17 @@ class MainActivity : ComponentActivity() {
         }
 
         fun confirmReviewedParcel() {
-            val finalCode = ParcelCodeNormalizer.normalize(reviewCode)
             val finalCarrier = reviewCarrier
+            CarrierAssignmentRules.validateSelection(
+                detectedCarrier = reviewDetectedCarrier.takeIf { it.isNotBlank() },
+                selectedCarrier = finalCarrier,
+                allowedCarriers = providers.toSet()
+            )?.let {
+                status = it
+                reviewEditing = true
+                return
+            }
+            val finalCode = ParcelCodeNormalizer.normalize(reviewCode)
             if (finalCode.isBlank() || finalCode.length > 120) {
                 status = "Bitte eine gültige Sendungsnummer eingeben."
                 return

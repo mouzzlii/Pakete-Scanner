@@ -24,7 +24,7 @@ Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Ber
 | DHL | https://www.dhl.com/at-de/home/login.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
-Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt und kann in der Sammelliste korrigiert werden. Nummernformate sind nicht zuverlässig genug, um die Partnerzugehörigkeit ohne Bestätigung festzulegen. DHL und FedEx sind als zusätzliche Geschäftskunden-Einstiege enthalten; ihre Zuordnung erfolgt ebenfalls manuell.
+Die Paketpartner-Zuordnung wird pro Paket ausdrücklich bestätigt und kann in der Sammelliste korrigiert werden. Bei einem Widerspruch zwischen einem eindeutigen Scan-Treffer und einer manuellen Auswahl blockiert TRAKUNA das Speichern, bis der Anbieter korrigiert wurde. Nummernformate sind nicht zuverlässig genug, um die Partnerzugehörigkeit ohne Bestätigung festzulegen. DHL und FedEx sind als zusätzliche Geschäftskunden-Einstiege enthalten; ihre Zuordnung erfolgt ebenfalls manuell.
 
 ## Etikettendruck
 Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) an TRAKUNA übergeben. Das Öffnen aus einem Dateimanager per ACTION_VIEW ist derzeit nicht als Intent-Filter registriert. TRAKUNA übernimmt die Datei und reicht sie über Android Print Framework an den gewählten Druckdienst weiter. WLAN/Bluetooth hängt vom installierten Android-Druckdienst/Treiber und Druckermodell ab; universelle Kompatibilität mit jedem Drucker wird nicht zugesichert.
@@ -55,9 +55,9 @@ Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der 
 
 ## Versionierte Anbietermatrix
 
-Maßgeblich ist ausschließlich die unveränderliche Datei **[TRAKUNA 2.0 – Anbietermatrix v1.1.0](docs/TRAKUNA-2.0-ANBIETERMATRIX-v1.1.0.md)**. Ältere Matrixdateien bleiben als historische Fassungen erhalten. Die frühere, unversionierte Matching-Notiz ist archiviert und nicht mehr normativ.
+Maßgeblich ist ausschließlich die unveränderliche Datei **[TRAKUNA 2.0 – Anbietermatrix v1.2.0](docs/TRAKUNA-2.0-ANBIETERMATRIX-v1.2.0.md)**. Ältere Matrixdateien bleiben als historische Fassungen erhalten. Die frühere, unversionierte Matching-Notiz ist archiviert und nicht mehr normativ. Der aktuelle konsolidierte Arbeitsstand ist TRAKUNA 2.0.4 (Android versionCode 6); ältere 3.x-Zweige sind historische Entwicklungsquellen, keine parallelen Produktversionen.
 
-Die Erkennung zeigt Formatkandidaten im Prüfdialog. Ein Kandidat ist kein sicherer Identitätsnachweis: 11 Ziffern können GLS oder DHL sein; 12 Ziffern GLS, UPS oder FedEx; 14 Ziffern DPD oder FedEx. Die beobachtete 22-stellige Hermes-Nummer kann zugleich die österreichische Post-Prüfzifferregel erfüllen. In diesen Fällen muss der Mitarbeiter anhand des gesamten Etiketts entscheiden.
+Die Suche in der Sendungsliste gleicht Sendungsnummern normalisiert ab und ignoriert Leerzeichen und Bindestriche; Paketdienstnamen können ebenfalls gesucht werden. Zu lange oder ungültige Suchanfragen liefern keine irreführenden Treffer. Die Erkennung zeigt Formatkandidaten im Prüfdialog. Ein Kandidat ist kein sicherer Identitätsnachweis: 11 Ziffern können GLS oder DHL sein; 12 Ziffern GLS, UPS oder FedEx; 14 Ziffern DPD oder FedEx. Die beobachtete 22-stellige Hermes-Nummer kann zugleich die österreichische Post-Prüfzifferregel erfüllen. In diesen Fällen muss der Mitarbeiter anhand des gesamten Etiketts entscheiden.
 
 Bekannte vollständige Strukturen werden separat geparst: GLS Österreich AAT-Primary2D, die begrenzten lokal belegten DPD-CODE_128-Testvarianten, Hermes' ausdrücklich als beobachtet markierte QR-Familie und UPS 1Z. DPD-Aztec, FedEx-ASTRA/FDX1D/PDF417 und mehrere produktspezifische DHL-Formate sind noch nicht vollständig implementiert.
 

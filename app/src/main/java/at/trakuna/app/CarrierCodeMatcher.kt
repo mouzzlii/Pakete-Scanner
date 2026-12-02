@@ -70,6 +70,17 @@ object CarrierCodeMatcher {
     fun suggest(raw: String, source: String = "", evidenceCarrier: String? = null): String? {
         resolvePayload(raw, source, evidenceCarrier)?.let { return it.carrier }
         val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
+        // GLS TrackID samples use an eight-character mixed alphanumeric token.
+        // Preselect only the distinctive Z-prefixed shape when the scanner
+        // explicitly reports a linear parcel-label symbology. The review dialog
+        // still requires operator confirmation; an isolated text token is not
+        // enough evidence for a carrier assignment.
+        if (
+            source in setOf("CODE_128", "CODE_39") &&
+            Regex("^Z[A-Z0-9]{7}$").matches(code) &&
+            code.any(Char::isLetter) &&
+            code.any(Char::isDigit)
+        ) return "GLS"
         return "UPS".takeIf {
             source !in twoDimensionalSources && Regex("^1Z[A-Z0-9]{16}$").matches(code)
         }
