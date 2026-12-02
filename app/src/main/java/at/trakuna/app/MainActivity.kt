@@ -410,7 +410,7 @@ class MainActivity : ComponentActivity() {
             SimulationStatus.FAIL -> "SIMULATION FEHLGESCHLAGEN"
             SimulationStatus.UNKNOWN -> "ERGEBNIS NICHT VOLLSTÄNDIG PRÜFBAR"
         }
-        printMessage = "TRAKUNA V4 · DRUCKTEST · $summary\n" + report.details.joinToString("\n")
+        printMessage = "TRAKUNA 3.0 V4 · DRUCKTEST · $summary\n" + report.details.joinToString("\n")
         auditEvent("DRUCKSIMULATION", detail = summary)
     }
 
