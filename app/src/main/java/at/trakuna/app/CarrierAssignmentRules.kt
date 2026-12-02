@@ -94,9 +94,8 @@ object CarrierAssignmentRules {
         // Only user-entered values and explicitly supported parcel-label
         // symbologies reach this point. Retail and general-purpose linear
         // symbologies are rejected above rather than retained as candidates.
-        // Code 39 may contain a GLS TrackID or a customer reference; it is
-        // never sufficient for automatic provider assignment. Code 128 is
-        // the only supported linear format for automatic shape-based rules.
+        // Code 39 is not accepted as shipment evidence. Code 128 is the only
+        // supported linear format for carrier-specific shape-based rules.
         val allowsAutomaticShapeInference = source == null || source == "Barcode:CODE_128"
         val detected = parsed?.carrier?.takeIf { it != "GLS" } ?: if (!is2d && allowsAutomaticShapeInference) {
             CarrierCodeMatcher.suggest(canonicalCode)
