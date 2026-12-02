@@ -700,6 +700,11 @@ class MainActivity : ComponentActivity() {
             scannerBusy = false
             if (result.resultCode == Activity.RESULT_OK) {
                 val data = result.data
+                val scannerError = data?.getStringExtra(GoogleBarcodeScannerActivity.EXTRA_ERROR)
+                if (!scannerError.isNullOrBlank()) {
+                    status = scannerError
+                    return@rememberLauncherForActivityResult
+                }
                 val rawValues = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_RAWS).orEmpty()
                 val sources = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_SOURCES).orEmpty()
                 val carriers = data?.getStringArrayListExtra(GoogleBarcodeScannerActivity.EXTRA_CARRIERS).orEmpty()
