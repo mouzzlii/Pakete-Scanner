@@ -23,11 +23,8 @@ class CarrierCodeMatcherTest {
         assertFalse(sanitized.joinToString("\n").contains("8721335813708"))
     }
 
-    @Test fun recognizesConfirmedFourteenDigitGlsShipmentNumberAsCode128() {
-        assertEquals(
-            CarrierPayloadMatch("GLS", "38217720161559"),
-            CarrierCodeMatcher.resolvePayload("38217720161559", "Barcode:CODE_128")
-        )
+    @Test fun doesNotGuessGlsForUnverifiedFourteenDigitNumber() {
+        assertNull(CarrierCodeMatcher.resolvePayload("38217720161559", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("38217720161559", ""))
     }
 
@@ -72,12 +69,10 @@ class CarrierCodeMatcherTest {
         ))
     }
 
-    @Test fun extractsGlsParcelNumberFromShipItPrimary1dCode128() {
+    @Test fun doesNotGuessGlsForUnverifiedElevenDigitNumber() {
         assertNull(CarrierCodeMatcher.suggest("38217720195"))
-        assertEquals(
-            CarrierPayloadMatch("GLS", "38217720195"),
-            CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
-        )
+        assertEquals(setOf("GLS", "DHL"), CarrierCodeMatcher.candidates("38217720195"))
+        assertNull(CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("Z7M8FBSZ"))
     }
@@ -155,10 +150,6 @@ class CarrierCodeMatcherTest {
             CarrierCodeMatcher.resolvePayload("31220879741", "Barcode:CODE_128")
         )
         assertNull(CarrierCodeMatcher.resolvePayload("31220879741", "Barcode:CODE_39"))
-        assertEquals(
-            CarrierPayloadMatch("GLS", "38217720195"),
-            CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
-        )
         assertNull(CarrierCodeMatcher.resolvePayload("8721335813708", "Barcode:CODE_128"))
     }
 
