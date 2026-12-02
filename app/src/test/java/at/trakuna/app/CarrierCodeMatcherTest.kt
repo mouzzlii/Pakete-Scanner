@@ -88,6 +88,9 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.resolvePayload(
             "SHOP2SHOP 1041606105947440140304", "QR_CODE"
         ))
+        assertTrue(CarrierCodeMatcher.candidates(
+            "SHOP2SHOP 1041606105947440140304", "QR_CODE"
+        ).isEmpty())
     }
 
     @Test fun observedHermesIdAlsoMatchesAustrianPostChecksumAndMustRemainAmbiguousAlone() {
@@ -105,26 +108,48 @@ class CarrierCodeMatcherTest {
         assertFalse("Österreichische Post" in CarrierCodeMatcher.candidates("1012345123456784510107"))
     }
 
-    @Test fun extractsDpdTrackingOnlyFromFullVerifiedCode128Payload() {
+    @Test fun extractsDpdTrackingCandidateButNeverAutoAssignsWithoutRoutesTable() {
         val barcode = "%007110601632532948375179276"
         assertEquals(28, barcode.length)
+        assertEquals(setOf("DPD"), CarrierCodeMatcher.candidates(barcode, "CODE_128"))
+        assertNull(CarrierCodeMatcher.resolvePayload(barcode, "CODE_128"))
+        assertNull(CarrierCodeMatcher.suggest(barcode, "CODE_128"))
+        assertEquals("01632532948375", CarrierCodeMatcher.canonicalCandidateCode(barcode, "CODE_128"))
+        assertEquals("DPD_CODE128_TRACKING_CANDIDATE", CarrierCodeMatcher.identifierType(barcode, "CODE_128"))
         assertEquals(
             CarrierPayloadMatch("DPD", "01632532948375"),
-            CarrierCodeMatcher.resolvePayload(barcode, "CODE_128")
+            CarrierCodeMatcher.resolvePayload(barcode, "CODE_128", "DPD")
         )
-        assertEquals("01632532948375", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
     }
 
-    @Test fun acceptsObservedDpdAlphanumericRoutingIdOnlyWithCompleteStructure() {
-        val barcode = "A000650006425410147007136100"
+    @Test fun unknownDpdBarcodeIdIsNotRejectedByAnIncompleteLocalAllowlist() {
+        val barcode = "B000650006425410147007136100"
         assertEquals(28, barcode.length)
+        assertEquals(setOf("DPD"), CarrierCodeMatcher.candidates(barcode, "CODE_128"))
+        assertNull(CarrierCodeMatcher.suggest(barcode, "CODE_128"))
+        assertEquals("06425410147007", CarrierCodeMatcher.canonicalCandidateCode(barcode, "CODE_128"))
+    }
+
+    @Test fun malformedDpd28CharacterFieldsAreRejected() {
+        assertTrue(CarrierCodeMatcher.candidates("B00065000642541014700713X100", "CODE_128").isEmpty())
+        assertNull(CarrierCodeMatcher.canonicalCandidateCode("B000650006425410147007136100", "CODE_39"))
+    }
+
+    @Test fun fedexAstraAndFdx1dFieldsAreExtractedAsCandidatesOnly() {
+        val astra = "1234567890123456" + "123456789012" + "ABCD"
+        val fdx1d = "12345678901234567890" + "00123456789012"
+        assertEquals(32, astra.length)
+        assertEquals(34, fdx1d.length)
+        assertEquals(setOf("FedEx"), CarrierCodeMatcher.candidates(astra, "CODE_128"))
+        assertEquals(setOf("FedEx"), CarrierCodeMatcher.candidates(fdx1d, "CODE_128"))
+        assertEquals("123456789012", CarrierCodeMatcher.canonicalCandidateCode(astra, "CODE_128"))
+        assertEquals("123456789012", CarrierCodeMatcher.canonicalCandidateCode(fdx1d, "CODE_128"))
+        assertNull(CarrierCodeMatcher.suggest(astra, "CODE_128"))
+        assertNull(CarrierCodeMatcher.suggest(fdx1d, "CODE_128"))
         assertEquals(
-            CarrierPayloadMatch("DPD", "06425410147007"),
-            CarrierCodeMatcher.resolvePayload(barcode, "CODE_128")
+            CarrierPayloadMatch("FedEx", "123456789012"),
+            CarrierCodeMatcher.resolvePayload(fdx1d, "CODE_128", "FedEx")
         )
-        assertNull(CarrierCodeMatcher.resolvePayload(
-            "B000650006425410147007136100", "CODE_128"
-        ))
     }
 
     @Test fun dpd28CharacterDataDoesNotResolveWithoutCode128Symbology() {
@@ -146,9 +171,9 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.suggest(hermesObserved))
     }
     @Test fun appAndParserVersionsAreConsistent() {
-        assertEquals("2.0.2", BuildConfig.VERSION_NAME)
-        assertEquals(4, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.0", CarrierCodeMatcher.MATRIX_VERSION)
+        assertEquals("2.0.3", BuildConfig.VERSION_NAME)
+        assertEquals(5, BuildConfig.VERSION_CODE)
+        assertEquals("1.2.0", CarrierCodeMatcher.MATRIX_VERSION)
         assertEquals(CarrierCodeMatcher.MATRIX_VERSION, BuildConfig.CARRIER_MATRIX_VERSION)
     }
 
