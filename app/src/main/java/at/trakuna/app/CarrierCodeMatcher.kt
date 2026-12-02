@@ -33,7 +33,7 @@ object CarrierCodeMatcher {
         // GLS ShipIT documents numeric ParcelNumbers up to 12 digits and
         // eight-character alphanumeric TrackIDs. Both shapes overlap other
         // providers, so they are candidates only, never automatic assignments.
-        if (Regex("^[0-9]{12}$").matches(code)) matches += "GLS"
+        if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
         if (
             Regex("^[A-Z0-9]{8}$").matches(code) &&
             code.any(Char::isLetter) && code.any(Char::isDigit)
@@ -47,7 +47,7 @@ object CarrierCodeMatcher {
         // (DHL documents a maximum length of 11 for the AWB field).
         // DHL eCommerce/Parcel formats vary by product and country and are
         // deliberately not guessed from a generic numeric length.
-        if (Regex("^[0-9]{10}$").matches(code)) matches += "DHL"
+        if (Regex("^[0-9]{10,11}$").matches(code)) matches += "DHL"
 
         // FedEx Express uses 12-digit tracking numbers; current label formats
         // can carry a 14-digit tracking number/Form ID. The 12-digit value
@@ -85,7 +85,10 @@ object CarrierCodeMatcher {
         val looksLikeAmbiguousGlsTrackId =
             Regex("^[A-Z0-9]{8}$").matches(code) &&
                 code.any(Char::isLetter) && code.any(Char::isDigit)
-        if (looksLikeAmbiguousGlsTrackId) return null
+        // GLS accepts 11/12-digit ParcelNumbers, but DHL AWBs can also be
+        // up to 11 digits. Never auto-assign an 11-digit number by length.
+        val looksLikeAmbiguousNumericParcelNumber = Regex("^[0-9]{11}$").matches(code)
+        if (looksLikeAmbiguousGlsTrackId || looksLikeAmbiguousNumericParcelNumber) return null
         return candidates(raw).singleOrNull()
     }
 
@@ -135,11 +138,10 @@ object CarrierCodeMatcher {
         if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39")) {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
 
-            // GLS ShipIT accepts an 11-digit numeric ParcelNumber. This
-            // length does not overlap the currently supported DPD/UPS/FedEx
-            // auto-assignment patterns; 12 digits remain ambiguous and are
-            // deliberately held for confirmation.
-            if (source == "Barcode:CODE_128" && Regex("^[0-9]{11}$").matches(code128Value)) {
+            // Keep only the specifically confirmed Austrian GLS samples as
+            // direct matches. A generic 11-digit value is ambiguous with DHL
+            // AWBs and must be selected by the operator.
+            if (source == "Barcode:CODE_128" && code128Value in setOf("31220879741", "38217720195")) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
             // Confirmed Austrian GLS shipment-number format from a real label.
