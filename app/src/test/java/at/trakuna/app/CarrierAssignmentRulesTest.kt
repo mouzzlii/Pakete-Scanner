@@ -272,15 +272,50 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
-    fun decodesAdditionalLinearFormatsButRequiresManualCarrierConfirmation() {
-        val code93 = CarrierAssignmentRules.resolve(
-            "1Z9999999999999999",
-            "Barcode:CODE_93",
-            allowedCarriers = providers
-        )
-        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, code93.status)
-        assertNull(code93.carrier)
+    fun rejectsGenericCode93CodabarAndItfBarcodesInsteadOfTreatingThemAsParcels() {
+        listOf("Barcode:CODE_93", "Barcode:CODABAR", "Barcode:ITF").forEach { source ->
+            val result = CarrierAssignmentRules.resolve(
+                "31220879741", source, allowedCarriers = providers
+            )
+            assertEquals(source, CarrierAssignmentStatus.INVALID, result.status)
+            assertNull(result.carrier)
+        }
+    }
 
+    @Test
+    fun confirmsAmbiguousGlsPrimary1dOnlyAfterExplicitPartnerSelection() {
+        val code = "206200100109"
+        val unresolved = CarrierAssignmentRules.resolve(
+            code, "Barcode:CODE_128", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, unresolved.status)
+        assertTrue(unresolved.message.contains("GLS"))
+
+        val confirmed = CarrierAssignmentRules.resolve(
+            code, "Barcode:CODE_128", manualCarrier = "GLS", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.MANUAL, confirmed.status)
+        assertEquals("GLS", confirmed.carrier)
+        assertEquals(code, confirmed.code)
+    }
+
+    @Test
+    fun refusesManualPartnerSelectionThatDoesNotMatchScannedBarcodeEvidence() {
+        val result = CarrierAssignmentRules.resolve(
+            "ABCDEF123456789012345", "Barcode:CODE_128",
+            manualCarrier = "GLS", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.INVALID, result.status)
+        assertEquals("GLS", result.selectedCarrier)
+    }
+
+    @Test
+    fun code39CannotAutoAssignAnUnrelatedUpsLookingReference() {
+        val result = CarrierAssignmentRules.resolve(
+            "1Z9999999999999999", "Barcode:CODE_39", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.INVALID, result.status)
+        assertNull(result.carrier)
     }
 
     @Test
