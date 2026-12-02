@@ -52,7 +52,7 @@ object CarrierCodeMatcher {
 
         // FedEx Express uses 12-digit tracking numbers; current label formats
         // can carry a 14-digit tracking number/Form ID. The 12-digit value
-        // overlaps with GLS ParcelNumber and UPS tracking formats.
+        // overlaps with other carrier formats.
         if (Regex("^[0-9]{12}$").matches(code) || Regex("^[0-9]{14}$").matches(code)) {
             matches += "FedEx"
         }
