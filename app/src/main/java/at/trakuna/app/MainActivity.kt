@@ -611,11 +611,15 @@ class MainActivity : ComponentActivity() {
                 return
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
-            if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
-                status = "2D-Code erkannt, aber kein eindeutig verifizierter Sendungs-Identifier. Ein Shop2Shop-Abgabecode ist nicht automatisch eine Trackingnummer. Bitte direkt im offiziellen Partnerprogramm verarbeiten."
+            val unresolved2d = CarrierCodeMatcher.isUnresolved2dPayload(raw, source)
+            // Keep an unknown but readable QR/2D payload in the review dialog.
+            // Never infer a provider from generic substrings in a 2D payload;
+            // the operator must inspect/edit the value and choose the provider.
+            val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
+            if (unresolved2d && normalized.length > 120) {
+                status = "Unbekannter 2D-Code erkannt. Der Inhalt ist zu lang für eine sichere manuelle Prüfung; bitte Sendungsnummer am Etikett manuell eingeben."
                 return
             }
-            val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
                 status = if (source == "QR-Code" || source == "DataMatrix" || source == "PDF417") {
                     "2D-Code gelesen, aber keine eindeutige Sendungsnummer erkannt. Es wird nichts falsch weitergeleitet."
@@ -625,12 +629,18 @@ class MainActivity : ComponentActivity() {
                 return
             }
             reviewCode = normalized
-            reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
-                ?: payloadMatch?.carrier
-                ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
+            reviewCarrier = if (unresolved2d) {
+                ""
+            } else {
+                explicitlySelectedCarrier.takeIf { it in providers }
+                    ?: payloadMatch?.carrier
+                    ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
+            }
             reviewSource = source
             reviewVisible = true
-            status = ""
+            status = if (unresolved2d) {
+                "Unbekannter QR-/2D-Inhalt: bitte Sendungsnummer prüfen oder bearbeiten und Paketpartner selbst auswählen. Keine automatische Zuordnung."
+            } else ""
         }
 
         fun saveEditedParcel() {
@@ -1295,7 +1305,8 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (reviewVisible) {
-                        val candidateCarriers = CarrierCodeMatcher.candidates(reviewCode)
+                        val isTwoDimensionalReview = reviewSource in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")
+                        val candidateCarriers = if (isTwoDimensionalReview) emptySet() else CarrierCodeMatcher.candidates(reviewCode)
                         val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
                         val providerOptions = orderedCandidates + providers.filterNot { it in orderedCandidates }
                         AlertDialog(
@@ -1309,6 +1320,13 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextMuted
                                     )
+                                    if (isTwoDimensionalReview) {
+                                        Text(
+                                            "2D-/QR-Inhalt: nicht automatisch zugeordnet. Kunden-, Auftrags- und Retourenreferenzen können wie Trackingnummern aussehen. Bitte nur die echte Sendungsnummer übernehmen und den Paketpartner am Etikett prüfen.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Copper
+                                        )
+                                    }
                                     if (reviewCarrier.isBlank() && orderedCandidates.size > 1) {
                                         Text(
                                             "Mehrdeutiges Nummernformat. Mögliche Anbieter: ${orderedCandidates.joinToString(", ")}. Bitte den Anbieter anhand des Paketlabels auswählen.",
