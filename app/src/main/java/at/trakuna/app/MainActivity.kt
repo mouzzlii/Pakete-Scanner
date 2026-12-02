@@ -40,7 +40,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
@@ -48,6 +47,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
+import java.security.MessageDigest
 
 private val Forest = Color(0xFF0B3D24)
 private val Gold = Color(0xFFD6A53A)
@@ -62,7 +62,15 @@ private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", 
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
-data class ParcelEntry(val id: String, val code: String, val carrier: String)
+data class ParcelEntry(
+    val id: String,
+    val code: String,
+    val carrier: String,
+    val identifierType: String = "UNKNOWN",
+    val symbology: String = "LEGACY",
+    val matrixVersion: String = "UNRECORDED",
+    val rawPayloadSha256: String = ""
+)
 
 object ParcelCodeNormalizer {
     fun normalize(raw: String): String {
@@ -296,6 +304,11 @@ class MainActivity : ComponentActivity() {
         if (!target.exists() && legacy.exists()) runCatching { legacy.copyTo(target, overwrite = false) }
         return target
     }
+    private fun sha256Payload(raw: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(raw.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
+
     private fun auditEvent(action: String, id: String = "", code: String = "", carrier: String = "", detail: String = "") {
         val row = listOf(System.currentTimeMillis().toString(), action, id, code, carrier, detail)
             .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
@@ -343,10 +356,20 @@ class MainActivity : ComponentActivity() {
     private fun loadBatch(): List<ParcelEntry> = try {
         AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.mapNotNull { line ->
-                val parts = line.split('\t', limit = 3)
-                if (parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120 && parts[2] in providers) {
-                    ParcelEntry(parts[0], parts[1], parts[2])
-                } else null
+                val parts = line.split('\t', limit = 7)
+                when {
+                    parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120 && parts[2] in providers ->
+                        ParcelEntry(parts[0], parts[1], parts[2], matrixVersion = "UNRECORDED")
+                    parts.size == 7 && parts[0].isNotBlank() && parts[1].length in 1..120 && parts[2] in providers ->
+                        ParcelEntry(
+                            parts[0], parts[1], parts[2],
+                            parts[3].ifBlank { "UNKNOWN" },
+                            parts[4].ifBlank { "UNKNOWN" },
+                            parts[5].ifBlank { "UNRECORDED" },
+                            parts[6]
+                        )
+                    else -> null
+                }
             }.toList()
         }
     } catch (_: Exception) {
@@ -358,7 +381,12 @@ class MainActivity : ComponentActivity() {
         val atomic = AtomicFile(cacheFile())
         val output = atomic.startWrite()
         try {
-            val content = entries.joinToString("\n") { "${it.id}\t${it.code}\t${it.carrier}" }
+            val content = entries.joinToString("\n") { entry ->
+                listOf(
+                    entry.id, entry.code, entry.carrier, entry.identifierType,
+                    entry.symbology, entry.matrixVersion, entry.rawPayloadSha256
+                ).joinToString("\t") { value -> value.replace("\t", " ").replace("\n", " ") }
+            }
             output.write(content.toByteArray(Charsets.UTF_8))
             output.fd.sync()
             atomic.finishWrite(output)
@@ -381,6 +409,9 @@ class MainActivity : ComponentActivity() {
         var reviewCode by remember { mutableStateOf("") }
         var reviewCarrier by remember { mutableStateOf("") }
         var reviewSource by remember { mutableStateOf("Scan") }
+        var reviewCandidateHint by remember { mutableStateOf("") }
+        var reviewIdentifierType by remember { mutableStateOf("UNKNOWN") }
+        var reviewRawPayloadSha256 by remember { mutableStateOf("") }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
         var printSelectionConfirmVisible by remember { mutableStateOf(false) }
@@ -408,13 +439,19 @@ class MainActivity : ComponentActivity() {
         }
 
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
-            if (raw.length > 160 || raw.any { it.isISOControl() }) {
+            if (raw.toByteArray(Charsets.UTF_8).size > CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES ||
+                raw.any { it.isISOControl() }
+            ) {
                 status = "Barcode-Payload ist ungültig oder größer als 4 KB."
+                return
+            }
+            CarrierCodeMatcher.rejectionReason(raw, source)?.let {
+                status = it
                 return
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
             if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
-                status = "Der 2D-Code enthält keine eindeutig extrahierbare Sendungsnummer. Es kann ein Kunden-, Retouren- oder Abgabecode sein. Bitte die Sendungsnummer manuell eingeben oder den Code direkt im Anbieterprogramm verarbeiten."
+                status = "Der 2D-Code passt zu keinem vollständig unterstützten Anbieterschema. Bitte den gedruckten 1D-Sendungsbarcode scannen oder die sichtbare Sendungsnummer manuell eingeben. Unbekannte QR-/2D-Payloads werden nicht als Nummern durchsucht."
                 return
             }
             val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
@@ -422,10 +459,24 @@ class MainActivity : ComponentActivity() {
                 status = "Kein gültiger Barcode-Inhalt."
                 return
             }
+            val candidateCarriers = CarrierCodeMatcher.candidates(raw, source)
+                .sortedBy { providers.indexOf(it) }
+            reviewCandidateHint = when {
+                payloadMatch != null ->
+                    "Strukturiertes Format: ${payloadMatch.carrier} · ${CarrierCodeMatcher.identifierType(raw, source)}. Bitte Nummer und Anbieter auf dem Etikett kontrollieren."
+                candidateCarriers.size > 1 ->
+                    "Mehrdeutige Formatkandidaten: ${candidateCarriers.joinToString(" / ")}. Bitte anhand des vollständigen Etiketts auswählen; die Nummer allein entscheidet nicht."
+                candidateCarriers.size == 1 ->
+                    "Formatkandidat: ${candidateCarriers.single()}. Das Format allein beweist den Anbieter nicht; bitte Etikettenkontext kontrollieren."
+                else ->
+                    "Kein eindeutig belegtes Format. Bitte Sendungsnummer und Anbieter anhand des Etiketts manuell prüfen."
+            }
             reviewCode = normalized
             reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
                 ?: payloadMatch?.carrier
-                ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
+                ?: CarrierCodeMatcher.suggest(raw, source).orEmpty()
+            reviewIdentifierType = CarrierCodeMatcher.identifierType(raw, source)
+            reviewRawPayloadSha256 = if (source == "Manuelleingabe") "" else sha256Payload(raw)
             reviewSource = source
             reviewEditing = false
             reviewVisible = true
@@ -443,13 +494,21 @@ class MainActivity : ComponentActivity() {
                 return
             }
             val previous = batch.firstOrNull { it.id == editId } ?: return
-            val updatedParcel = previous.copy(code = normalized, carrier = editCarrier)
+            val updatedParcel = previous.copy(
+                code = normalized,
+                carrier = editCarrier,
+                identifierType = "MANUALLY_EDITED",
+                symbology = "MANUAL",
+                matrixVersion = CarrierCodeMatcher.MATRIX_VERSION,
+                rawPayloadSha256 = ""
+            )
             val updated = batch.map { if (it.id == editId) updatedParcel else it }
             try {
                 saveBatch(updated)
-                audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Neue Nummer: $normalized; neuer Partner: $editCarrier")
+                audit("SENDUNGSNUMMER_GEÄNDERT", updatedParcel, "Vorher: ${previous.code} / ${previous.carrier}; Matrix: ${updatedParcel.matrixVersion}; Kennung: MANUALLY_EDITED")
                 batch = updated
-                confirmed = false                selectedHandoffReady = false
+                confirmed = false
+                selectedHandoffReady = false
                 editVisible = false
                 status = "Sendungsnummer und Paketpartner wurden aktualisiert."
             } catch (_: Exception) {
@@ -473,11 +532,23 @@ class MainActivity : ComponentActivity() {
                 reviewVisible = false
                 return
             }
-            val newParcel = ParcelEntry(UUID.randomUUID().toString(), finalCode, finalCarrier)
+            val newParcel = ParcelEntry(
+                id = UUID.randomUUID().toString(),
+                code = finalCode,
+                carrier = finalCarrier,
+                identifierType = reviewIdentifierType,
+                symbology = reviewSource,
+                matrixVersion = CarrierCodeMatcher.MATRIX_VERSION,
+                rawPayloadSha256 = reviewRawPayloadSha256
+            )
             val updated = batch + newParcel
             try {
                 saveBatch(updated)
-                audit("PAKET_HINZUGEFÜGT", newParcel, "$reviewSource bestätigt")
+                audit(
+                    "PAKET_HINZUGEFÜGT",
+                    newParcel,
+                    "$reviewSource bestätigt; Matrix ${newParcel.matrixVersion}; Typ ${newParcel.identifierType}; Symbologie ${newParcel.symbology}; Payload-SHA256 ${newParcel.rawPayloadSha256.ifBlank { "nicht vorhanden" }}"
+                )
                 batch = updated
                 code = ""
                 carrier = ""
@@ -779,6 +850,7 @@ class MainActivity : ComponentActivity() {
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Vor dem Hinzufügen bitte die erkannte Sendungsnummer und den Paketpartner kontrollieren.")
+                                    Text(reviewCandidateHint, color = Copper, style = MaterialTheme.typography.bodySmall)
                                     OutlinedTextField(
                                         value = reviewCode,
                                         onValueChange = { reviewCode = it },

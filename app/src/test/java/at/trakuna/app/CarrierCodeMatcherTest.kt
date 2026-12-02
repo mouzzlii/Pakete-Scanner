@@ -30,7 +30,7 @@ class CarrierCodeMatcherTest {
     }
 
     @Test fun fourteenDigitNumberIsAmbiguousAndNeverAutoAssigned() {
-        assertEquals(setOf("DPD", "Hermes", "FedEx"), CarrierCodeMatcher.candidates("06425410147007"))
+        assertEquals(setOf("DPD", "FedEx"), CarrierCodeMatcher.candidates("06425410147007"))
         assertNull(CarrierCodeMatcher.suggest("06425410147007"))
         assertNull(CarrierCodeMatcher.resolvePayload("06425410147007"))
     }
@@ -145,4 +145,30 @@ class CarrierCodeMatcherTest {
         assertEquals(setOf("Hermes", "Österreichische Post"), CarrierCodeMatcher.candidates(hermesObserved))
         assertNull(CarrierCodeMatcher.suggest(hermesObserved))
     }
+    @Test fun eightNumericCharactersAreNotAGlsTrackIdCandidate() {
+        assertFalse("GLS" in CarrierCodeMatcher.candidates("12345678"))
+        assertNull(CarrierCodeMatcher.suggest("12345678"))
+    }
+
+    @Test fun dpdPinIsRejectedAsNonTrackingIdentifier() {
+        assertTrue(CarrierCodeMatcher.rejectionReason("P123456789012")?.contains("DPD-PIN") == true)
+        assertEquals("DPD_PIN_NOT_TRACKING", CarrierCodeMatcher.identifierType("P123456789012"))
+    }
+
+    @Test fun twoDimensionalCandidatesRequireACompleteKnownSchema() {
+        assertEquals(emptySet<String>(), CarrierCodeMatcher.candidates("RETURN QR 1Z9999999999999999", "QR_CODE"))
+        assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates(
+            "AAT 520AT 3201234567890040RRD554 TEST5678AA 0 04018970 02320001001", "QR_CODE"
+        ))
+    }
+
+    @Test fun observedHermesPostCollisionIsExplicitlyTypedAsAmbiguous() {
+        assertEquals("AMBIGUOUS_OBSERVED_HERMES_POST_NUMBER",
+            CarrierCodeMatcher.identifierType("1041606105947440140304"))
+    }
+
+    @Test fun candidateMatrixDoesNotClaimHermesForEveryFourteenDigitNumber() {
+        assertFalse("Hermes" in CarrierCodeMatcher.candidates("06425410147007"))
+    }
+
 }

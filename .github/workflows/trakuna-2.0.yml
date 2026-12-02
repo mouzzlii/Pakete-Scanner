@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - trakuna-2.0-hardening
+      - trakuna-2.0-carrier-detection
   pull_request:
     branches:
       - trakuna-2.0-hardening
@@ -53,14 +54,14 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           test "$(apkanalyzer manifest application-id "$APK")" = "at.trakuna.app"
-          test "$(apkanalyzer manifest version-name "$APK")" = "2.0.1"
-          test "$(apkanalyzer manifest version-code "$APK")" = "3"
+          test "$(apkanalyzer manifest version-name "$APK")" = "2.0.2"
+          test "$(apkanalyzer manifest version-code "$APK")" = "4"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-2.0.1-MATRIX-1.0.2-Android
+          name: TRAKUNA-2.0.2-MATRIX-1.1.0-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
