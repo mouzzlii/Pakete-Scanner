@@ -21,6 +21,31 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun keepsOfficialGlsPrimary1dParcelNumberAsGlsCandidateForManualConfirmation() {
+        val result = CarrierAssignmentRules.resolve(
+            "206200100109",
+            "Barcode:CODE_128",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, result.status)
+        assertTrue(result.message.contains("GLS"))
+        assertNull(result.carrier)
+    }
+
+    @Test
+    fun recognizesAustrianPostIdentCodeUsingOfficialV63ChecksumExample() {
+        // 10 + customer reference + sequential number + PPC 01 + postcode 1010 + check digit 3
+        val result = CarrierAssignmentRules.resolve(
+            "1012345123456780110103",
+            "Barcode:CODE_128",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
+        assertEquals("Österreichische Post", result.carrier)
+        assertEquals("1012345123456780110103", result.code)
+    }
+
+    @Test
     fun keepsNumericGlsShapeManualAndRejectsUnrelatedThirteenDigitCode() {
         val numeric = CarrierAssignmentRules.resolve(
             "31220000001", "Barcode:CODE_128", allowedCarriers = providers
