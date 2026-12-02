@@ -439,6 +439,11 @@ class MainActivity : ComponentActivity() {
                     }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                         Text("NÄCHSTES PAKET SCANNEN")
                     }
+                    Text(
+                        "GLS/DPD: gewünschten Etikettencode einzeln mittig scannen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
                     OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(),
                         label = { Text("Paketnummer manuell eingeben") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
