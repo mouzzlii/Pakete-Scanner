@@ -96,11 +96,14 @@ object CarrierCodeMatcher {
         val code = ParcelCodeNormalizer.normalize(raw)
         return when (source) {
             "Barcode:CODE_128" -> {
-                // GS1-128 is often used for goods, pallet and internal logistics
-                // identifiers. Do not treat it as a carrier parcel label based
-                // solely on a coincidentally matching digit sequence.
+                // A GS1-128 AIM prefix by itself is not a carrier proof.
+                // GLS custom EAN-128 labels may contain either TrackID or
+                // ShipmentReference, so keep only the exact known GLS shapes
+                // as manual candidates and reject generic reference payloads.
                 if (raw.trimStart().startsWith("]C1", ignoreCase = true)) {
-                    emptySet()
+                    if (isMixedEightCharacterTrackId(code) || Regex("^[0-9]{11,12}$").matches(code)) {
+                        setOf("GLS")
+                    } else emptySet()
                 } else buildSet {
                     // GLS TrackID/Primary1D: keep only documented shapes as
                     // manual candidates; shape alone never triggers auto-assign.
