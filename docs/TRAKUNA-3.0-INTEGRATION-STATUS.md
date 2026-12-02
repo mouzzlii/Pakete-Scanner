@@ -65,6 +65,14 @@ Das Neon-/Backend-Dokument ist eine Planungsentscheidung, kein Nachweis eines er
 - Google Code Scanner delegiert Kamerazugriff an Google Play-Dienste; die TRAKUNA-App selbst enthält keine CAMERA-Berechtigung. Verfügbarkeit und tatsächliches Scanverhalten müssen auf dem Zielgerät geprüft werden.
 - Neue Unit-Tests decken die Zuordnung unterstützter Symbologien sowie den Ausschluss von Retail-/unbekannten Formaten ab. Der Android-Gradle-Test, Android-Lint und APK-Build für den aktuellen Head stehen nach den Scanneränderungen noch aus. Ein früherer CI-Erfolg betrifft einen älteren Commit und gilt nicht als Nachweis für diesen Stand.
 
+## Businessportal-Übergabe
+
+- Für alle sieben Anbieter ist ein österreichisches HTTPS-Geschäftskundenziel in PartnerPortalDirectory hinterlegt und durch Unit-Tests abgesichert.
+- Die TEST-ONLY-Übergabe prüft vor der Simulation, dass alle Pakete derselben Anbietergruppe zugeordnet sind, die Sendungsnummern nicht leer sind und ein gültiges HTTPS-Businessziel existiert.
+- Die Statusmeldung zeigt das Zielportal an; es werden weiterhin weder Portal geöffnet noch Sendungsnummern kopiert oder Buchungen ausgeführt.
+- GLS verwendet standardmäßig YourGLS als Geschäftskundenportal. ShipIT ist die separate professionelle Lösung für regelmäßige Versandmengen über 30 Pakete pro Tag und benötigt eine eigene Freischaltung; GLS-ONE wird nicht als Ersatz für das Businessportal verwendet.
+- Lokaler Kotlin-Harness: fünf Portal-Routing-Prüfungen über alle sieben Anbieter bestanden. Ein vollständiger Android-Gradle-Test bleibt wegen des fehlenden Workflow-Dispatch-Zugriffs offen.
+
 ## Nächste technische Reihenfolge
 
 1. Scanner-Ergebnis als typisierten ScanResult an die Domain-Workflow-Prüfung übergeben.
