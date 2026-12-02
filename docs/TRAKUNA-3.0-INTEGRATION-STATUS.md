@@ -46,6 +46,13 @@ Die Domainmodelle und ihre Unit-Tests liegen jetzt im gemeinsamen Android-Projek
 
 Das Neon-/Backend-Dokument ist eine Planungsentscheidung, kein Nachweis eines erstellten oder bereitgestellten Backends. Es wurde kein kostenpflichtiger Dienst eingerichtet.
 
+## CI-Infrastruktur – 02.12.2026
+
+- Der bisherige Workflow auf main enthielt keinen Pull-Request-Trigger für den aktuellen TRAKUNA-Arbeitszweig und führte keine Unit-Tests bzw. Android-Lint-Prüfung aus.
+- PR #33 wurde in main übernommen; Merge-Commit: bbbfe032ffaf33335a5ddbc7577156982a830e68.
+- Der zentrale Workflow löst jetzt Android-Unit-Tests, Lint, APK-Build und für TEST ONLY eine Prüfung der effektiven APK-Berechtigungen sowie der aktiven Drucker-/Bluetooth-Aufrufpfade aus.
+- Der aktuelle Google-Code-Scanner-Stand benötigt nach dieser Workflow-Aktualisierung einen neuen Push, damit der vollständige Android-CI-Lauf auf dem aktuellen Commit ausgeführt wird. Ein früherer grüner Lauf auf dem CameraX-Stand wird nicht als aktueller Nachweis gewertet.
+
 ## Scanner-Abnahme
 
 - Live-Scan: Google Code Scanner über Google Play-Dienste; unterstützte Symbologien sind Code 128, Code 39, QR, DataMatrix, PDF417 und Aztec.
