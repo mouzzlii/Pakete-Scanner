@@ -33,7 +33,7 @@ Eindeutige unterstützte Formate können automatisch vorgeschlagen werden. Über
 Der Scanner nutzt alle von Google ML Kit unterstützten Standardformate: Code 128, Code 39, Code 93, Codabar, EAN, ITF, UPC, QR, Data Matrix, PDF417 und Aztec. Retail-EAN/UPC-Warenbarcodes werden nicht in die Paketliste übernommen. Code 93, Codabar und ITF können gelesen werden, erfordern ohne eindeutiges Carrier-Mapping eine manuelle Paketdienstbestätigung. Der Google Code Scanner liefert einen Code pro Scan; weitere Codes auf demselben Etikett werden einzeln gescannt. Bei Data Matrix muss der Code den Bildmittelpunkt schneiden. Den gewünschten GLS-Primär-2D-Code deshalb gezielt mittig in den Scanbereich halten.
 
 ### GLS – Regelwerk v1.0.6 maßgeblich
-Das aktuelle, GLS-spezifische Regelwerk [TRAKUNA-GLS-REGELWERK-v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) ersetzt für GLS alle älteren Projektregeln und Beispiele. Die Regeln unterscheiden TrackID, ParcelNumber, Primary1D/2D, Secondary2D und optionale Zusatzbarcodes; Alt-Heuristiken wie Z-Präfix-Erkennung sind entfernt. GLS ShipIT unterscheidet `TrackID`, `ParcelNumber`, `Primary2D`, `Primary1D` und `Secondary2D`. TRAKUNA extrahiert die achtstellige alphanumerische TrackID aus offiziellen GLS-Primary2D-Payloads (u. a. deutsche und österreichische Layouts sowie Reprint-Variante). Empfänger-/Adressdaten im Secondary2D sind keine Sendungsnummer. Numerische 11-/12-stellige ParcelNumbers (Primary1D) werden wegen Überschneidungen zur manuellen Bestätigung angezeigt. Optionale Code-39-/EAN-128-Referenzbarcodes werden nicht blind als TrackID behandelt. GLS legt in der öffentlichen API keine einzige 2D-Symbologie für sämtliche Länder und Services fest; deshalb wird der Inhalt statt eines fest angenommenen Barcodeformats ausgewertet.
+Das aktuelle, GLS-spezifische Regelwerk [TRAKUNA-GLS-REGELWERK-v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) ersetzt für GLS alle älteren Projektregeln und Beispiele. Die Regeln unterscheiden TrackID, ParcelNumber, Primary1D/2D, Secondary2D und optionale Zusatzbarcodes; Alt-Heuristiken wie Z-Präfix-Erkennung sind entfernt. GLS ShipIT unterscheidet `TrackID`, `ParcelNumber`, `Primary2D`, `Primary1D` und `Secondary2D`. TRAKUNA extrahiert die achtstellige alphanumerische TrackID automatisch nur aus den unterstützten GLS-Primary2D-Strukturen (DE/AT/CH/NL; Marker AA/CC, dokumentierte AA-Suffixvarianten). Isolierte 8-Zeichen-Codes – auch mit Z-Präfix – werden nicht automatisch zugewiesen. Empfänger-/Adressdaten im Secondary2D sind keine Sendungsnummer. Numerische 11-/12-stellige Primary1D-Kandidaten benötigen wegen Überschneidungen eine manuelle Bestätigung. Optionale Code-39-/EAN-128-Zusatzcodes können laut API TrackID oder Sendungsreferenz enthalten und werden ohne unabhängigen GLS-Kontext nicht automatisch interpretiert. Nicht belegte internationale Speziallayouts bleiben offen.
 
 ### DPD
 Code 128: vollständige 28-Zeichen-Struktur mit 14-stelliger ParcelNumber extrahieren. Die BarcodeID am Anfang stammt aus der DPD-Routingdatenbank; unbekannte Kennungen werden nicht automatisch zugewiesen. Aztec: ISO-15434-Payload mit korrektem `[)>`-Nachrichtenkopf, RS/GS-Feldtrennern und SCAC `GEOP` auswerten. Bei bestätigter manueller DPD-Auswahl wird aus einer strukturell gültigen 28-Zeichenkennung ebenfalls nur die 14-stellige Nummer übernommen.
@@ -64,7 +64,7 @@ Die bisherigen paketdienstübergreifenden Regeln stehen im [TRAKUNA Carrier Barc
 - Die Paketliste bleibt lokal im privaten App-Speicher; TRAKUNA synchronisiert sie nicht mit einem Server.
 - Vor der Partnerübergabe muss die Sammelliste ausdrücklich bestätigt werden.
 - Die Portalübergabe erfolgt über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
-- Scanner-Teststand v7: Unit-Tests, Android-Lint und APK-Build werden durch GitHub Actions für den aktuellen Head neu geprüft. Bis zum Abschluss wird kein CI-Erfolg behauptet.
+- Scanner-Teststand v8: Unit-Tests, Android-Lint und APK-Build werden durch GitHub Actions für den aktuellen Head neu geprüft. Bis zum Abschluss wird kein CI-Erfolg behauptet.
 - CI-Erfolg belegt keine reale Geräte-, Portal- oder Drucker-Ende-zu-Ende-Abnahme.
 
 ## Technischer Aufbau
@@ -72,6 +72,6 @@ Der Android-Quellcode liegt unter `app/` und wird mit Gradle gebaut. GitHub Acti
 
 ## Aktueller Prüfstatus
 - Der frühere v5-Build [Run #46953728577](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46953728577) ist erfolgreich; er enthält die neuen Scannerregeln noch nicht.
-- Der v7-Build prüft die GLS-Primary2D-Varianten, Secondary2D-Abweisung, DPD-Code128-/Aztec-Feldextraktion, unbekannte Routingkennungen, manuelle DPD-Auswahl, AIM-Normalisierung und Regressionstests.
+- Der v8-Build prüft die GLS-Primary2D-Varianten, Secondary2D-Abweisung, DPD-Code128-/Aztec-Feldextraktion, unbekannte Routingkennungen, manuelle DPD-Auswahl, AIM-Normalisierung und Regressionstests.
 - Reale Scanner-, Portal- und physische Drucktests: noch offen.
 - `main` unverändert; PR #36 bleibt Draft.
