@@ -51,7 +51,9 @@ Das Neon-/Backend-Dokument ist eine Planungsentscheidung, kein Nachweis eines er
 - Der bisherige Workflow auf main enthielt keinen Pull-Request-Trigger für den aktuellen TRAKUNA-Arbeitszweig und führte keine Unit-Tests bzw. Android-Lint-Prüfung aus.
 - PR #33 wurde in main übernommen; Merge-Commit: bbbfe032ffaf33335a5ddbc7577156982a830e68.
 - Der zentrale Workflow löst jetzt Android-Unit-Tests, Lint, APK-Build und für TEST ONLY eine Prüfung der effektiven APK-Berechtigungen sowie der aktiven Drucker-/Bluetooth-Aufrufpfade aus.
-- Der aktuelle Google-Code-Scanner-Stand benötigt nach dieser Workflow-Aktualisierung einen neuen Push, damit der vollständige Android-CI-Lauf auf dem aktuellen Commit ausgeführt wird. Ein früherer grüner Lauf auf dem CameraX-Stand wird nicht als aktueller Nachweis gewertet.
+- Nach Merge des CI-Workflows wurde der Testzweig auf Commit 3b9a93ea8591afcc025b0482aee25e65c2cfea19 aktualisiert. GitHub meldet dafür derzeit weder einen Push- noch einen Pull-Request-Workflow-Lauf; auch die Run-Liste des Branches ist leer.
+- Die verbundene GitHub-Schnittstelle kann Workflow-Läufe lesen, stellt aber keine Aktion zum manuellen Workflow-Dispatch bereit. Deshalb ist der vollständige Android-Gradle-Lauf aktuell ein externer Ausführungsblocker; der Workflow selbst ist auf main vorhanden.
+- Ein früherer grüner Lauf auf dem CameraX-Stand wird nicht als aktueller Nachweis gewertet.
 
 ## Scanner-Abnahme
 
