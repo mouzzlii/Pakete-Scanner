@@ -553,6 +553,7 @@ class MainActivity : ComponentActivity() {
         var batch by remember { mutableStateOf(loadBatch()) }
         var scannerBusy by remember { mutableStateOf(false) }
         var multiScanCandidates by remember { mutableStateOf(emptyList<MultiScanCandidate>()) }
+        var activeMultiScanCandidate by remember { mutableStateOf<MultiScanCandidate?>(null) }
         var multiScanQueue by remember { mutableStateOf(emptyList<MultiScanCandidate>()) }
         var multiScanDialogVisible by remember { mutableStateOf(false) }
         var multiScanBusy by remember { mutableStateOf(false) }
@@ -645,7 +646,7 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
-        fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
+        fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan", multiCandidate: MultiScanCandidate? = null) {
             // Clear any previous review before validating the new scan. Otherwise
             // an invalid/ambiguous scan could leave stale provider state available
             // to the success callback and accidentally confirm the previous parcel.
@@ -653,6 +654,7 @@ class MainActivity : ComponentActivity() {
             reviewCode = ""
             reviewCarrier = ""
             reviewSource = source
+            activeMultiScanCandidate = multiCandidate
             // QR/DataMatrix labels can contain structured routing data and GS1
             // separators. Allow bounded payloads instead of rejecting valid long
             // Shop2Shop/2D codes at the old 160-character limit.
@@ -698,7 +700,7 @@ class MainActivity : ComponentActivity() {
             while (multiScanQueue.isNotEmpty()) {
                 val nextCandidate = multiScanQueue.first()
                 multiScanQueue = multiScanQueue.drop(1)
-                reviewParcel(nextCandidate.rawValue, source = nextCandidate.source)
+                reviewParcel(nextCandidate.rawValue, source = nextCandidate.source, multiCandidate = nextCandidate)
                 if (reviewVisible) {
                     if (skipped > 0) {
                         status = "$skipped nicht sicher prüfbare(r) Code(s) übersprungen. Der nächste lesbare Code wird einzeln geprüft."
@@ -1491,6 +1493,13 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextMuted
                                     )
+                                    activeMultiScanCandidate?.let { candidate ->
+                                        Text(
+                                            "Position auf dem Foto: ${candidate.positionLabel()}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Gold
+                                        )
+                                    }
                                     if (isTwoDimensionalReview) {
                                         Text(
                                             "2D-/QR-Inhalt: nicht automatisch zugeordnet. Kunden-, Auftrags- und Retourenreferenzen können wie Trackingnummern aussehen. Bitte nur die echte Sendungsnummer übernehmen und den Paketpartner am Etikett prüfen.",
