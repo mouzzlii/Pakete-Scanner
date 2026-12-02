@@ -34,9 +34,9 @@ object CarrierCodeMatcher {
         // eight-character alphanumeric TrackIDs. Both shapes overlap other
         // providers, so they are candidates only, never automatic assignments.
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
-        // Only TrackIDs observed on the user's actual GLS labels are resolved
-        // without the surrounding ShipIT label structure. Do not turn every
-        // random eight-character alphanumeric barcode into a GLS parcel.
+        // Eight-character mixed values remain candidates, not automatic
+        // assignments. The stricter Z-prefixed Code 128/39 rule is applied
+        // only after the scanner symbology is known in resolvePayload().
         if (Regex("^[A-Z0-9]{8}$").matches(code) && code.any(Char::isLetter) && code.any(Char::isDigit)) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
