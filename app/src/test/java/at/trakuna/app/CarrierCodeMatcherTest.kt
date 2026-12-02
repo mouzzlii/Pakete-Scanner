@@ -145,6 +145,11 @@ class CarrierCodeMatcherTest {
         assertEquals(setOf("Hermes", "Österreichische Post"), CarrierCodeMatcher.candidates(hermesObserved))
         assertNull(CarrierCodeMatcher.suggest(hermesObserved))
     }
+    @Test fun parserAndBuildUseTheSameVersionedCarrierMatrix() {
+        assertEquals("1.1.0", CarrierCodeMatcher.MATRIX_VERSION)
+        assertEquals(CarrierCodeMatcher.MATRIX_VERSION, BuildConfig.CARRIER_MATRIX_VERSION)
+    }
+
     @Test fun eightNumericCharactersAreNotAGlsTrackIdCandidate() {
         assertFalse("GLS" in CarrierCodeMatcher.candidates("12345678"))
         assertNull(CarrierCodeMatcher.suggest("12345678"))

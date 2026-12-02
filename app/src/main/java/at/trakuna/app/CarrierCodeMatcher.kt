@@ -19,9 +19,9 @@ object CarrierCodeMatcher {
      * For 2D symbols only complete known schemas may produce candidates.
      */
     fun candidates(raw: String, source: String = ""): Set<String> {
-        if (source in twoDimensionalSources) {
-            return resolvePayload(raw, source)?.let { linkedSetOf(it.carrier) } ?: emptySet()
-        }
+        val structured = resolvePayload(raw, source)
+        if (structured != null) return linkedSetOf(structured.carrier)
+        if (source in twoDimensionalSources) return emptySet()
         val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
         if (code.isBlank()) return emptySet()
 
