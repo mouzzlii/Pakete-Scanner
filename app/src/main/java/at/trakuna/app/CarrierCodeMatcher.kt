@@ -353,7 +353,10 @@ object CarrierCodeMatcher {
 
     /** Removes known AIM symbology identifiers returned by some scanners. */
     private fun withoutAimIdentifier(raw: String): String =
-        raw.trim().replace(Regex("^\\](?:Q3|d2|z0|L3|C1|C0|D2)"), "")
+        raw.trim().replace(
+            Regex("^\\](?:Q[0-6]|d[0-6]|z[0-9A-C]|L[0-5]|C[0-4]|G0|F[024]|I[013]|A[013457]|E[034])"),
+            ""
+        )
 
     /**
      * Extract the actual DPD tracking number from its complete 28-character
