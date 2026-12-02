@@ -198,7 +198,7 @@ object CarrierCodeMatcher {
             ) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
-            if (source == "Barcode:CODE_128") {
+            if (source == "Barcode:CODE_128" && !isGs1Code128) {
                 val dpdTrackingNumber = dpdTrackingNumberFromBarcode(code128Value)
                 if (dpdTrackingNumber != null) {
                     return CarrierPayloadMatch("DPD", dpdTrackingNumber)
