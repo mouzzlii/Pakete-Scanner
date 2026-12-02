@@ -39,9 +39,17 @@ object CarrierAssignmentRules {
         manualCarrier: String? = null,
         allowedCarriers: Set<String>
     ): CarrierAssignmentResult {
+        // ISO/IEC 15434 uses GS/RS/US/EOT as structural separators inside
+        // DPD Aztec and some 2D label payloads. Permit only those known
+        // separators for these symbologies; reject every other control byte.
+        val structured2d = source in setOf("Aztec", "DataMatrix")
+        val permittedSeparators = setOf('\u001d', '\u001e', '\u001f', '\u0004')
+        val hasForbiddenControl = raw.any {
+            it.isISOControl() && !(structured2d && it in permittedSeparators)
+        }
         if (
             raw.toByteArray(Charsets.UTF_8).size > CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES ||
-            raw.any { it.isISOControl() }
+            hasForbiddenControl
         ) {
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.INVALID, "", message = "Barcode-Payload ist ungültig oder größer als 4 KB."
@@ -108,10 +116,21 @@ object CarrierAssignmentRules {
 
         val assigned = detected ?: selected
         if (assigned == null) {
+            val candidates = if (!is2d) {
+                CarrierCodeMatcher.candidates(canonicalCode).filter { it in allowedCarriers }.sorted()
+            } else emptyList()
+            val message = when {
+                candidates.isNotEmpty() && "GLS" in candidates ->
+                    "Barcode gelesen. Die GLS-Primärnummer (11/12 Ziffern) ist möglich, überschneidet sich aber mit ${candidates.filterNot { it == "GLS" }.joinToString(", ")}. Bitte Paketdienst bestätigen."
+                candidates.isNotEmpty() ->
+                    "Barcode gelesen. Mögliche Paketdienste: ${candidates.joinToString(", ")}. Bitte Paketdienst anhand des Etiketts auswählen."
+                else ->
+                    "Barcode gelesen, aber keine eindeutige Sendungsnummer oder Paketdienst-Zuordnung erkannt. Bitte Etikett prüfen."
+            }
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.NEEDS_MANUAL,
                 canonicalCode,
-                message = "Paketnummer erfasst, Paketdienst aber nicht eindeutig. Bitte manuell auswählen und prüfen."
+                message = message
             )
         }
 
