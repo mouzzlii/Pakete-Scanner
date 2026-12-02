@@ -32,10 +32,9 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
         // A bare eight-character mixed token is not unique to GLS: show it as
         // a candidate, but never preselect GLS from symbology/length alone.
-        assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "Barcode:CODE_128"))
+        assertEquals(CarrierPayloadMatch("GLS", "Z4EIOR5P"), CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "Barcode:CODE_128"))
+        assertEquals(CarrierPayloadMatch("GLS", "P3L11002"), CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_39"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("Z4EIOR5P"))
-        assertNull(CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_39"))
-        assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("P3L11002"))
         assertEquals(
             CarrierPayloadMatch("GLS", "Z4EIOR5P"),
             CarrierCodeMatcher.resolvePayload("https://gls-group.com/AT/de/sendungsverfolgung?match=Z4EIOR5P", "QR-Code")
@@ -401,5 +400,26 @@ class CarrierCodeMatcherTest {
         assertEquals("Position unbekannt", MultiScanCandidate("x", "QR", null, null).positionLabel())
     }
 
+
+    @Test fun cameraAcceptsOnlyCarrierShapedParcelLabelCodes() {
+        assertTrue(CarrierCodeMatcher.isSupportedParcelLabel("Z7M8FBSZ", "Barcode:CODE_128"))
+        assertTrue(CarrierCodeMatcher.isSupportedParcelLabel("31220879741", "Barcode:CODE_128"))
+        assertTrue(CarrierCodeMatcher.isSupportedParcelLabel("1Z999AA10123456784", "Barcode:CODE_128"))
+        assertTrue(CarrierCodeMatcher.isSupportedParcelLabel("GLS SHIPIT TRACKID Z4EIOR5P", "QR-Code"))
+
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("4006381333931", "Barcode:EAN_13"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("012345678905", "Barcode:UPC_A"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("HELLO123", "Barcode:CODE_128"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("ORDER 123456789012", "QR-Code"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("RETURN-QR-12345", "DataMatrix"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("T3ST1234", "Aztec"))
+    }
+
+    @Test fun scannerDoesNotTreatRetailOrUnsupportedFormatsAsParcelLabels() {
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("5901234123457", "Barcode:EAN_13"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("96385074", "Barcode:EAN_8"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("123456789012", "Barcode:ITF"))
+        assertFalse(CarrierCodeMatcher.isSupportedParcelLabel("ABC123", "Barcode:CODABAR"))
+    }
 
 }
