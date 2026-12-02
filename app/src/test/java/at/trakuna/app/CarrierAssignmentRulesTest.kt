@@ -190,6 +190,25 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun keepsBareNumericUpsAndDhlLengthsForManualConfirmation() {
+        val upsNine = CarrierAssignmentRules.resolve(
+            "123456789",
+            "Barcode:CODE_128",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, upsNine.status)
+        assertTrue(upsNine.message.contains("UPS"))
+
+        val dhlTen = CarrierAssignmentRules.resolve(
+            "1234567890",
+            "Barcode:CODE_128",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, dhlTen.status)
+        assertTrue(dhlTen.message.contains("DHL"))
+    }
+
+    @Test
     fun rejectsRawPayloadsAboveFourKilobytes() {
         val payload = "HERMES SHOP2SHOP " + "INFO ".repeat(900) + "1041600000000000000000"
         val result = CarrierAssignmentRules.resolve(payload, "QR-Code", allowedCarriers = providers)
