@@ -176,6 +176,41 @@ object CarrierCodeMatcher {
         return matches.singleOrNull()
     }
 
+    /**
+     * Only auto-add a scanned parcel when the payload contains strong,
+     * carrier-specific evidence. Generic numeric lengths remain review-only:
+     * they can be valid tracking numbers without proving the carrier.
+     */
+    fun isHighConfidenceAutoMatch(raw: String, source: String): Boolean {
+        val match = resolvePayload(raw, source) ?: return false
+        val normalized = ParcelCodeNormalizer.normalize(raw)
+        val is2d = source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")
+        return when (match.carrier) {
+            "GLS" -> when {
+                source == "Barcode:CODE_128" ->
+                    Regex("^Z[A-Z0-9]{7}$").matches(normalized) &&
+                        normalized.any(Char::isDigit)
+                is2d ->
+                    raw.uppercase(java.util.Locale.ROOT).let {
+                        it.contains("GLS") || it.contains("SHIPIT") ||
+                            it.trimStart().startsWith("AAT ")
+                    }
+                else -> false
+            }
+            "DPD" -> source == "Barcode:CODE_128" &&
+                dpdTrackingNumberFromBarcode(normalized) != null
+            "Hermes" ->
+                Regex("^104160[0-9]{16}$").matches(normalized) ||
+                    Regex("^H[0-9]{19}$").matches(normalized) ||
+                    (is2d && hermesIdFromQr(raw) == match.code)
+            "Österreichische Post" -> isAustrianPostIdentCode(normalized)
+            // UPS, DHL and FedEx numeric patterns overlap with unrelated
+            // shipment identifiers. Keep them reviewable until label context
+            // or a carrier-specific checksum is available.
+            else -> false
+        }
+    }
+
     private fun glsTrackIdFromPayload(raw: String, source: String): String? {
         val normalized = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
         // For 2D payloads, require explicit GLS/ShipIT context. A coincidental
