@@ -1417,7 +1417,7 @@ class MainActivity : ComponentActivity() {
                         val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
                         val providerOptions = orderedCandidates + providers.filterNot { it in orderedCandidates }
                         AlertDialog(
-                            onDismissRequest = { reviewVisible = false },
+                            onDismissRequest = { reviewVisible = false; multiScanQueue = emptyList() },
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1491,6 +1491,7 @@ class MainActivity : ComponentActivity() {
                             dismissButton = {
                                 TextButton(onClick = {
                                     reviewVisible = false
+                                    multiScanQueue = emptyList()
                                     status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
                                 }) { Text("ABBRECHEN") }
                             }
