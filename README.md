@@ -65,16 +65,13 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus. Der Workflow enthält keine eingebetteten App-Quelldateien mehr.
 
 
-## Scanner-Grundlagen – CameraX + ML Kit (TRAKUNA 3.0 TEST ONLY)
+## Scanner-Grundlagen – Google Code Scanner + lokale Fotoanalyse (TRAKUNA 3.0 TEST ONLY)
 
-- CameraX zeigt das vollständige Etikett als Live-Vorschau und markiert erkannte Codes. Live-Scan und Foto-Mehrfachscan nutzen den lokalen Barcode-/OCR-Prüfpfad.
-- Gebündeltes ML Kit liest Code 128, Code 39, QR, DataMatrix, PDF417 und Aztec. Retail-EAN/UPC, ITF und andere Produktcode-Formate werden ausgeschlossen.
-- Die lateinische Texterkennung sucht Paketdienstmarker und Versandhinweise. Ein OCR-Hinweis darf eine mehrdeutige Nummer nur auflösen, wenn der Anbieter bereits zur Format-Kandidatenmenge gehört und die Textbereiche räumlich zum Barcode passen.
-- Widersprüchliche, zu weit entfernte oder unvollständige Hinweise bleiben unzugeordnet. QR-/DataMatrix-/PDF417-/Aztec-Inhalte benötigen weiterhin einen carrier-spezifischen Parser; OCR allein darf keine Kunden-/Retourencodes annehmen.
-- Jede erkannte Sendungsnummer und der Anbieter werden vor dem lokalen Speichern einzeln bestätigt. Live-Kandidaten verfallen nach 1,5 Sekunden ohne Barcode-Erkennung, damit kein alter Scan stehen bleibt. Manuelle Eingabe bleibt als Fallback.
-- GLS ShipIT TrackID uses eight alphanumeric characters; GLS ParcelNumber uses 11/12 numeric digits. A bare 12-digit number remains ambiguous where carrier formats overlap and is confirmed against the label.
-- DPD's 28-character Code 128 payload is parsed to its 14-character tracking field.
-- DHL Express 10-digit AWBs are recognized; variable DHL eCommerce formats are not guessed.
-- UPS and FedEx numeric overlaps are kept for confirmation rather than force-assigned.
-- The observed Hermes 22-digit business-label family beginning `104160` is prioritized over the Austrian Post checksum heuristic; this is based on the user's real test sample and requires validation against additional labels.
-- Die Kamera-Berechtigung wird nur für den CameraX-Livescan benötigt. Das Manifest enthält keine Netzwerk-, Internet-, WLAN-Scan- oder Bluetooth-Berechtigungen; die fertige APK muss dies in CI zusätzlich bestätigen.
+- Der Live-Scan verwendet Googles standardisierte **Google Code Scanner**-Oberfläche über Google Play-Dienste. TRAKUNA startet keine eigene CameraX-Livekamera und fordert keine CAMERA-Berechtigung an.
+- Ein Live-Scan liefert einen Code pro Scan. Mehrere Pakete werden nacheinander erfasst; jeder Code durchläuft die vorhandene Carrier-Prüfung und muss vor dem lokalen Speichern ausdrücklich bestätigt werden.
+- Zugelassen sind Code 128, Code 39, QR, DataMatrix, PDF417 und Aztec. Retail-EAN/UPC, ITF und unbekannte Symbologien werden bereits bei der Formatzuordnung ausgeschlossen.
+- Die Zuordnung bleibt in `CarrierCodeMatcher`: Mehrdeutige Nummern werden nicht allein anhand ihrer Länge einem Anbieter zugewiesen. GLS-TrackIDs und GLS-ParcelNumbers werden nur anhand der vorhandenen, dokumentierten Regeln erkannt; die abschließende Prüfung bleibt sichtbar.
+- Der separate Foto-Mehrfachscan bleibt lokal und nutzt die gebündelten ML-Kit-Barcode-/OCR-Modelle. OCR-Hinweise aus einem Etikettenfoto können nur innerhalb der bestehenden räumlichen und formatbezogenen Evidenzregeln helfen; OCR allein darf keine Sendung zuordnen.
+- Der Google-Scanner benötigt kompatible Google Play-Dienste. Die App fordert keine Kamera-Berechtigung an; die tatsächliche Verfügbarkeit der Google-Scannerkomponente muss auf dem Zielgerät geprüft werden. Der Foto-Mehrfachscan bleibt davon getrennt.
+- Die Manifest-Merge-Regeln entfernen geerbte Internet-/Netzwerkstatus-Berechtigungen sowie WLAN-/Bluetooth-Berechtigungen. Der Testbuild führt keine Portal-, Versand- oder Druckaktion aus.
+
