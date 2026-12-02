@@ -107,6 +107,21 @@ object CarrierCodeMatcher {
     }
 
     /**
+     * Fail-closed gate for camera results: only carrier-shaped parcel-label
+     * identifiers from parcel-label symbologies may enter the review queue.
+     * Retail EAN/UPC and arbitrary QR/order/return codes are not parcels.
+     */
+    fun isSupportedParcelLabel(raw: String, source: String): Boolean {
+        val linearParcelFormats = setOf("Barcode:CODE_128", "Barcode:CODE_39")
+        val twoDimensionalFormats = setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")
+        if (source in twoDimensionalFormats) return resolvePayload(raw, source) != null
+        if (source !in linearParcelFormats) return false
+        val normalized = ParcelCodeNormalizer.normalize(raw)
+        if (normalized.isBlank() || normalized.length !in 8..28) return false
+        return resolvePayload(raw, source) != null || candidates(normalized).isNotEmpty()
+    }
+
+    /**
      * Extracts an unambiguous parcel identifier from a QR/barcode payload.
      * URLs and structured text often wrap the actual tracking ID in other data.
      * Only complete tokens that independently match a known carrier format are accepted.
@@ -141,6 +156,18 @@ object CarrierCodeMatcher {
             // Keep only the specifically confirmed Austrian GLS samples as
             // direct matches. A generic 11-digit value is ambiguous with DHL
             // AWBs and must be selected by the operator.
+            // GLS ShipIT TrackIDs are eight-character alphanumeric IDs.
+            // Treat a mixed letter/digit Code 128 or Code 39 value as a GLS
+            // partner match; the app still requires an explicit human review
+            // and confirmation before saving or handing off the parcel.
+            if (
+                Regex("^[A-Z0-9]{8}$").matches(code128Value) &&
+                code128Value.any(Char::isLetter) &&
+                code128Value.any(Char::isDigit)
+            ) {
+                return CarrierPayloadMatch("GLS", code128Value)
+            }
+
             if (
                 source == "Barcode:CODE_128" &&
                 code128Value in setOf("31220879741", "38217720195")
