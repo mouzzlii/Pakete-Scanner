@@ -60,7 +60,7 @@ class CarrierAssignmentRulesTest {
         val unrelated = CarrierAssignmentRules.resolve(
             "8721000000000", "Barcode:CODE_128", allowedCarriers = providers
         )
-        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, unrelated.status)
+        assertEquals(CarrierAssignmentStatus.INVALID, unrelated.status)
         assertNull(unrelated.carrier)
     }
 
@@ -215,7 +215,7 @@ class CarrierAssignmentRulesTest {
             "Barcode:CODE_128",
             allowedCarriers = providers
         )
-        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, result.status)
+        assertEquals(CarrierAssignmentStatus.INVALID, result.status)
         assertNull(result.carrier)
     }
 
@@ -327,26 +327,18 @@ class CarrierAssignmentRulesTest {
         )
         assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, result.status)
         assertTrue(result.message.contains("GLS"))
-        assertTrue(result.message.contains("DHL"))
+        assertFalse(result.message.contains("DHL"))
     }
 
     @Test
-    fun keepsBareNumericUpsAndDhlLengthsForManualConfirmation() {
-        val upsNine = CarrierAssignmentRules.resolve(
-            "123456789",
-            "Barcode:CODE_128",
-            allowedCarriers = providers
-        )
-        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, upsNine.status)
-        assertTrue(upsNine.message.contains("UPS"))
-
-        val dhlTen = CarrierAssignmentRules.resolve(
-            "1234567890",
-            "Barcode:CODE_128",
-            allowedCarriers = providers
-        )
-        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, dhlTen.status)
-        assertTrue(dhlTen.message.contains("DHL"))
+    fun rejectsBareNumericCarrierLengthsWithoutSpecificLabelStructure() {
+        listOf("123456789", "1234567890", "12345678901234").forEach { value ->
+            val result = CarrierAssignmentRules.resolve(
+                value, "Barcode:CODE_128", allowedCarriers = providers
+            )
+            assertEquals("$value must not infer a provider from length alone", CarrierAssignmentStatus.INVALID, result.status)
+            assertNull(result.carrier)
+        }
     }
 
     @Test
