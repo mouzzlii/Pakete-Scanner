@@ -66,7 +66,7 @@ data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
 object ParcelCodeNormalizer {
     fun normalize(raw: String): String {
-        if (raw.length > 160 || raw.any { it.isISOControl() }) return ""
+        if (raw.length > 4096 || raw.any { it.isISOControl() }) return ""
         var value = raw.trim().uppercase(Locale.ROOT)
         listOf("]C1", "]C0", "]D2", "(00)").forEach { prefix ->
             if (value.startsWith(prefix)) value = value.removePrefix(prefix)
@@ -409,7 +409,7 @@ class MainActivity : ComponentActivity() {
 
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             if (raw.length > 160 || raw.any { it.isISOControl() }) {
-                status = "Barcode ist ungültig oder zu lang."
+                status = "Barcode-Payload ist ungültig oder größer als 4 KB."
                 return
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
