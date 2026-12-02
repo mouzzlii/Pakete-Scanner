@@ -36,7 +36,7 @@ import java.util.concurrent.Executors
  * should enter TRAKUNA's existing carrier-assignment rules.
  */
 class MultiBarcodeScannerActivity : ComponentActivity() {
-    private data class Candidate(val rawValue: String, val format: Int)
+    private data class Candidate(val rawValue: String, val format: Int, val bounds: String?)
 
     private lateinit var previewView: PreviewView
     private lateinit var statusView: TextView
@@ -182,7 +182,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         if (changed) {
             candidateList.removeAllViews()
             candidates.values.forEach { candidate ->
-                val label = "${formatName(candidate.format)} · ${candidate.rawValue.replace('\n', ' ').take(56)}"
+                val position = candidate.bounds?.let { " · Position $it" }.orEmpty()
+                val label = "${formatName(candidate.format)} · ${candidate.rawValue.replace('\n', ' ').take(56)}$position"
                 val choose = Button(this).apply {
                     text = label
                     isAllCaps = false
@@ -249,7 +250,8 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
                         if (raw.isBlank() || raw.toByteArray(Charsets.UTF_8).size > MAX_RAW_BYTES) {
                             return@mapNotNull null
                         }
-                        Candidate(raw, barcode.format)
+                        val bounds = barcode.boundingBox?.let { "${it.left},${it.top},${it.right},${it.bottom}" }
+                        Candidate(raw, barcode.format, bounds)
                     }
                     if (found.isNotEmpty()) onBarcodes(found)
                 }
