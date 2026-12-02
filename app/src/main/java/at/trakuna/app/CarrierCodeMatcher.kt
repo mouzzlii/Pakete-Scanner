@@ -10,8 +10,6 @@ package at.trakuna.app
 data class CarrierPayloadMatch(val carrier: String, val code: String)
 
 object CarrierCodeMatcher {
-    private val confirmedGlsTrackIds = setOf("Z4EIOR5P", "Z7M8FBSZ")
-
     fun candidates(raw: String): Set<String> {
         // Scanner libraries may prepend AIM symbology identifiers (e.g. ]Q3 for QR).
         // Strip the identifier before normalization so the same shipment format
@@ -36,10 +34,10 @@ object CarrierCodeMatcher {
         // eight-character alphanumeric TrackIDs. Both shapes overlap other
         // providers, so they are candidates only, never automatic assignments.
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
-        // Only TrackIDs observed on the user's actual GLS labels are resolved
-        // without the surrounding ShipIT label structure. Do not turn every
-        // random eight-character alphanumeric barcode into a GLS parcel.
-        if (code in confirmedGlsTrackIds) matches += "GLS"
+        // Eight-character mixed values remain candidates, not automatic
+        // assignments. The stricter Z-prefixed Code 128/39 rule is applied
+        // only after the scanner symbology is known in resolvePayload().
+        if (Regex("^[A-Z0-9]{8}$").matches(code) && code.any(Char::isLetter) && code.any(Char::isDigit)) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
         // structure is evaluated only in resolvePayload(), where the scanner's
@@ -65,7 +63,7 @@ object CarrierCodeMatcher {
             matches += "Hermes"
         }
 
-        // Observed Hermes business-label family from the user's test sample.
+        // Hermes business-label family with a 104160 prefix and 16 numeric suffix digits.
         if (Regex("^104160[0-9]{16}$").matches(code)) matches += "Hermes"
         // Hermes H-prefixed 19-digit family.
         if (Regex("^H[0-9]{19}$").matches(code)) matches += "Hermes"
@@ -165,28 +163,16 @@ object CarrierCodeMatcher {
         }
 
         // DPD Code 128 must be confirmed by scanner symbology as well as
-        // its complete 28-character structure. The only locally verified
-        // routing identifier is '%' from the user's real DPD label sample.
-        // Unknown routing identifiers are deliberately left unassigned.
+        // its complete 28-character structure. Unknown routing identifiers
+        // are deliberately left unassigned.
         if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39")) {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
 
-            // Keep only the specifically confirmed Austrian GLS samples as
-            // direct matches. A generic 11-digit value is ambiguous with DHL
-            // AWBs and must be selected by the operator.
-            // The isolated eight-character shape is not sufficient proof:
-            // accept only TrackIDs confirmed from the user's real GLS labels.
-            if (code128Value in confirmedGlsTrackIds) {
-                return CarrierPayloadMatch("GLS", code128Value)
-            }
-
-            if (
-                source == "Barcode:CODE_128" &&
-                code128Value in setOf("31220879741", "38217720195")
-            ) {
-                // Both values are explicitly confirmed from the user's real GLS labels.
-                // Keep the exception exact: generic 11-digit Code 128 values remain
-                // ambiguous with DHL and must never be assigned by length alone.
+            // GLS alphanumeric TrackIDs use an eight-character Z-prefixed
+            // format. Restrict automatic assignment to that distinctive
+            // Code 128/39 shape; other mixed values and numeric 11-digit
+            // ParcelNumbers remain manual because their formats overlap.
+            if (code128Value.matches(Regex("^Z[A-Z0-9]{7}$"))) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
             if (source == "Barcode:CODE_128") {
@@ -333,8 +319,7 @@ object CarrierCodeMatcher {
     }
 
     private fun isAustrianPostIdentCode(code: String): Boolean {
-        // The 104160-prefixed 22-digit family is an observed Hermes business-label
-        // format. Do not let its checksum-shaped value also trigger Austrian Post.
+        // The Hermes 104160-prefixed 22-digit family must not also trigger Austrian Post.
         if (code.startsWith("104160")) return false
         if (code.length != 22 || !code.startsWith("10") || !code.all(Char::isDigit)) return false
         // Austrian Post product-process codes documented in the July 2025
