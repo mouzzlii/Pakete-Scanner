@@ -64,7 +64,7 @@ Die bisherigen paketdienstübergreifenden Regeln stehen im [TRAKUNA Carrier Barc
 - Die Paketliste bleibt lokal im privaten App-Speicher; TRAKUNA synchronisiert sie nicht mit einem Server.
 - Vor der Partnerübergabe muss die Sammelliste ausdrücklich bestätigt werden.
 - Die Portalübergabe erfolgt über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
-- Scanner-Teststand v10: Paketlabel-Whitelist, Ablehnung nicht unterstützter Symbologien, GLS-Kandidatenhinweis und Erhalt der Scanner-Symbologie bei manueller Bestätigung werden durch Unit-Tests und CI geprüft.
+- Scanner-Teststand v11: Paketlabel-Whitelist, Ablehnung nicht unterstützter Symbologien, GLS-Kandidatenhinweis und Erhalt der Scanner-Symbologie bei manueller Bestätigung werden durch Unit-Tests und CI geprüft.
 - CI-Erfolg belegt keine reale Geräte-, Portal- oder Drucker-Ende-zu-Ende-Abnahme.
 
 ## Technischer Aufbau
@@ -72,6 +72,6 @@ Der Android-Quellcode liegt unter `app/` und wird mit Gradle gebaut. GitHub Acti
 
 ## Aktueller Prüfstatus
 - Der frühere v5-Build [Run #46953728577](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46953728577) ist erfolgreich; er enthält die neuen Scannerregeln noch nicht.
-- Der v10-Build prüft GLS-Primary2D-Varianten, Kandidatenanzeige für GLS-1D, Ablehnung nicht unterstützter Symbologien, falsche manuelle Partnerauswahl, Secondary2D-Abweisung, DPD Code128/Aztec, AIM-Normalisierung und Regressionstests.
+- Der v11-Code enthält GLS-Primary2D-Varianten, Kandidatenanzeige für GLS-1D, Ablehnung nicht unterstützter Symbologien, falsche manuelle Partnerauswahl, Secondary2D-Abweisung, DPD Code128/Aztec, AIM-Normalisierung und Regressionstests.
 - Reale Scanner-, Portal- und physische Drucktests: noch offen.
 - `main` unverändert; PR #36 bleibt Draft.
