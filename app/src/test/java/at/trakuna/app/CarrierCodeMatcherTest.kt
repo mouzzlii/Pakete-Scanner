@@ -69,10 +69,15 @@ class CarrierCodeMatcherTest {
         ))
     }
 
-    @Test fun doesNotGuessGlsForUnverifiedElevenDigitNumber() {
+    @Test fun recognizesObservedGlsParcelNumberWithoutGuessingOtherElevenDigitCodes() {
         assertNull(CarrierCodeMatcher.suggest("38217720195"))
         assertEquals(setOf("GLS", "DHL"), CarrierCodeMatcher.candidates("38217720195"))
-        assertNull(CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128"))
+        assertEquals(
+            CarrierPayloadMatch("GLS", "38217720195"),
+            CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("38217720195", "Barcode:CODE_39"))
+        assertNull(CarrierCodeMatcher.resolvePayload("12345678901", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
         assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("Z7M8FBSZ"))
     }
