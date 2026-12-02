@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
 import java.io.FileInputStream
@@ -304,32 +306,56 @@ class MainActivity : ComponentActivity() {
         var status by remember { mutableStateOf("") }
         val grouped = ParcelBatchRules.groupByPartner(batch)
 
-        fun addParcel(raw: String) {
-            if (raw.length > 160 || raw.any { it.isISOControl() }) {
-                status = "Barcode ist ungültig oder zu lang."
+        fun addParcel(raw: String, source: String? = null, manualCarrier: String? = null) {
+            val assignment = CarrierAssignmentRules.resolve(
+                raw = raw,
+                source = source,
+                manualCarrier = manualCarrier,
+                allowedCarriers = providers.toSet()
+            )
+            when (assignment.status) {
+                CarrierAssignmentStatus.INVALID -> {
+                    code = ""
+                    carrier = ""
+                    status = assignment.message
+                    return
+                }
+                CarrierAssignmentStatus.CONFLICT -> {
+                    code = assignment.code
+                    carrier = assignment.selectedCarrier.orEmpty()
+                    status = assignment.message
+                    return
+                }
+                CarrierAssignmentStatus.NEEDS_MANUAL -> {
+                    code = assignment.code
+                    carrier = ""
+                    status = assignment.message
+                    return
+                }
+                CarrierAssignmentStatus.AUTOMATIC,
+                CarrierAssignmentStatus.MANUAL -> Unit
+            }
+
+            val assignedCarrier = assignment.carrier ?: run {
+                status = "Paketdienst konnte nicht sicher bestimmt werden."
                 return
             }
-            val normalized = ParcelCodeNormalizer.normalize(raw)
-            if (normalized.isBlank() || normalized.length > 120) {
-                status = "Kein gültiger Barcode-Inhalt."
-                return
-            }
-            if (carrier !in providers) {
-                status = "Bitte zuerst den richtigen Paketpartner auswählen."
-                return
-            }
-            if (ParcelBatchRules.alreadyCollected(batch, normalized)) {
+            if (ParcelBatchRules.alreadyCollected(batch, assignment.code)) {
                 status = "Dieses Paket ist bereits in der Sammelliste."
                 return
             }
-            val updated = batch + ParcelEntry(UUID.randomUUID().toString(), normalized, carrier)
+            val updated = batch + ParcelEntry(
+                UUID.randomUUID().toString(),
+                assignment.code,
+                assignedCarrier
+            )
             try {
                 saveBatch(updated)
                 batch = updated
                 code = ""
                 carrier = ""
                 confirmed = false
-                status = "Paket hinzugefügt. Bitte den Partner für das nächste Paket erneut auswählen."
+                status = assignment.message
             } catch (_: Exception) {
                 status = "Sammelliste konnte nicht sicher im App-Cache gespeichert werden. Bitte erneut versuchen."
             }
@@ -339,7 +365,7 @@ class MainActivity : ComponentActivity() {
             "Österreichische Post" -> "https://plc.post.at/"
             "Hermes" -> "https://www.myhermes.at/geschaeftskunden/uebersicht/"
             "DPD" -> "https://business.dpd.at/"
-            "GLS" -> "https://gls-group.eu/AT/de/home"
+            "GLS" -> "https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT"
             "UPS" -> "https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship"
             "DHL" -> "https://www.dhl.com/at-de/home/anmelden.html"
             "FedEx" -> "https://www.fedex.com/de-at/shipping-tools/online-shipping.html"
@@ -356,18 +382,48 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Gold)
                     Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Gold)
-                    Text("Mehrere Pakete scannen. Gemeinsam prüfen. Mit deiner Bestätigung übergeben.",
+                    Text("Mehrere Pakete scannen. Paketdienst automatisch erkennen, prüfen und erst nach Bestätigung übergeben.",
                         style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = {
                         try {
-                            GmsBarcodeScanning.getClient(this@MainActivity).startScan()
+                            val options = GmsBarcodeScannerOptions.Builder()
+                                .setBarcodeFormats(
+                                    Barcode.FORMAT_CODE_128,
+                                    Barcode.FORMAT_CODE_39,
+                                    Barcode.FORMAT_QR_CODE,
+                                    Barcode.FORMAT_DATA_MATRIX,
+                                    Barcode.FORMAT_PDF417,
+                                    Barcode.FORMAT_AZTEC
+                                )
+                                .enableAutoZoom()
+                                .build()
+                            GmsBarcodeScanning.getClient(this@MainActivity, options).startScan()
                                 .addOnSuccessListener { result ->
                                     val scanned = result.rawValue.orEmpty()
-                                    if (scanned.isNotBlank()) addParcel(scanned) else status = "Kein Barcode gelesen."
+                                    val source = when (result.format) {
+                                        Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
+                                        Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+                                        Barcode.FORMAT_QR_CODE -> "QR-Code"
+                                        Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+                                        Barcode.FORMAT_PDF417 -> "PDF417"
+                                        Barcode.FORMAT_AZTEC -> "Aztec"
+                                        else -> null
+                                    }
+                                    if (scanned.isBlank()) {
+                                        status = "Kein Barcode gelesen."
+                                    } else if (source == null) {
+                                        status = "Barcodeformat wird nicht als Paketetikett unterstützt."
+                                    } else {
+                                        addParcel(scanned, source = source, manualCarrier = null)
+                                    }
                                 }
-                                .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                        } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                    }, enabled = carrier in providers, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                .addOnFailureListener {
+                                    status = "Google Code Scanner nicht verfügbar. Prüfe Google Play-Dienste oder gib die Nummer manuell ein."
+                                }
+                        } catch (_: Exception) {
+                            status = "Google Code Scanner nicht verfügbar. Prüfe Google Play-Dienste oder gib die Nummer manuell ein."
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                         Text("NÄCHSTES PAKET SCANNEN")
                     }
                     OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(),
@@ -382,7 +438,7 @@ class MainActivity : ComponentActivity() {
                                 onClick = { carrier = p; menu = false }) }
                         }
                     }
-                    OutlinedButton(onClick = { addParcel(code) }, enabled = code.isNotBlank() && carrier in providers,
+                    OutlinedButton(onClick = { addParcel(code, manualCarrier = carrier) }, enabled = code.isNotBlank() && carrier in providers,
                         modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                     HorizontalDivider(color = Gold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
