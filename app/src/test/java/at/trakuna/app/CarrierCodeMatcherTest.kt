@@ -49,6 +49,15 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("GLS", "T3ST1234"),
             CarrierCodeMatcher.resolvePayload("T3ST1234", "Barcode:CODE_128")
         )
+        // ShipIT TrackID is not limited to Code 128; only recognized linear formats qualify.
+        assertEquals(
+            CarrierPayloadMatch("GLS", "P3L11002"),
+            CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_39")
+        )
+        assertEquals(
+            CarrierPayloadMatch("GLS", "P3L11002"),
+            CarrierCodeMatcher.resolvePayload("P3L11002", "Barcode:CODE_93")
+        )
         assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "QR-Code"))
         assertNull(CarrierCodeMatcher.resolvePayload("ABCDEFGH", "Barcode:CODE_128"))
         assertNull(CarrierCodeMatcher.resolvePayload("81234567", "Barcode:CODE_128"))
