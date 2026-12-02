@@ -214,7 +214,9 @@ object CarrierCodeMatcher {
         // text. Use a 14-digit Hermes ID only when the payload itself carries
         // explicit Hermes/Shop2Shop context; otherwise 14 digits overlap with
         // DPD and FedEx and must not be guessed.
-        val hermesQrId = hermesIdFromQr(raw)
+        val mayContainHermes2dLabel = source.isEmpty() ||
+            source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")
+        val hermesQrId = if (mayContainHermes2dLabel) hermesIdFromQr(raw) else null
         if (hermesQrId != null) {
             // Hermes context must not hide a second carrier token in the same
             // QR payload. Refuse mixed/ambiguous payloads instead of choosing
@@ -236,6 +238,13 @@ object CarrierCodeMatcher {
         // 1Z or DHL 10-digit). Only the explicit, carrier-context parsers above
         // may extract a shipment ID from a 2D payload.
         if (source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return null
+
+        // A decoded Code 93, EAN, ITF, UPC or Codabar value can be a
+        // customer reference or retail barcode. Do not infer a parcel carrier
+        // from its digits alone. Code 128/39 and manual input are handled above.
+        if (source.isNotEmpty() && source !in setOf("Barcode:CODE_128", "Barcode:CODE_39")) {
+            return null
+        }
 
         val directCarrier = suggest(raw)
         if (directCarrier != null) {
