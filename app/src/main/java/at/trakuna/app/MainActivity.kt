@@ -559,9 +559,7 @@ class MainActivity : ComponentActivity() {
         var multiScanBusy by remember { mutableStateOf(false) }
         val multiBarcodeOptions = remember {
             BarcodeScannerOptions.Builder().setBarcodeFormats(
-                Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39, Barcode.FORMAT_CODE_93,
-                Barcode.FORMAT_CODABAR, Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8,
-                Barcode.FORMAT_ITF, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
+                Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39,
                 Barcode.FORMAT_QR_CODE, Barcode.FORMAT_DATA_MATRIX,
                 Barcode.FORMAT_PDF417, Barcode.FORMAT_AZTEC
             ).build()
@@ -572,13 +570,6 @@ class MainActivity : ComponentActivity() {
                 .setBarcodeFormats(
                     Barcode.FORMAT_CODE_128,
                     Barcode.FORMAT_CODE_39,
-                    Barcode.FORMAT_CODE_93,
-                    Barcode.FORMAT_CODABAR,
-                    Barcode.FORMAT_EAN_13,
-                    Barcode.FORMAT_EAN_8,
-                    Barcode.FORMAT_ITF,
-                    Barcode.FORMAT_UPC_A,
-                    Barcode.FORMAT_UPC_E,
                     Barcode.FORMAT_QR_CODE,
                     Barcode.FORMAT_DATA_MATRIX,
                     Barcode.FORMAT_PDF417,
@@ -663,6 +654,13 @@ class MainActivity : ComponentActivity() {
                 return
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
+            if (
+                source != "Manuelleingabe" &&
+                !CarrierCodeMatcher.isSupportedParcelLabel(raw, source)
+            ) {
+                status = "Kein gültiges Paketlabel erkannt. Produktcodes, fremde QR-Codes und unbekannte Barcodes werden ignoriert. Bitte den vollständigen Paketaufkleber scannen."
+                return
+            }
             val unresolved2d = CarrierCodeMatcher.isUnresolved2dPayload(raw, source)
             // Keep an unknown but readable QR/2D payload in the review dialog.
             // Never infer a provider from generic substrings in a 2D payload;
@@ -797,23 +795,27 @@ class MainActivity : ComponentActivity() {
                         .addOnSuccessListener { barcodes ->
                             val found = barcodes.mapNotNull { barcode ->
                                 val value = barcode.rawValue ?: barcode.displayValue
-                                if (value.isNullOrBlank()) {
+                                val source = barcode.format.toSourceLabel()
+                                if (
+                                    value.isNullOrBlank() ||
+                                    !CarrierCodeMatcher.isSupportedParcelLabel(value, source)
+                                ) {
                                     null
                                 } else {
                                     val bounds = barcode.boundingBox
                                     val centerX = bounds?.let { (it.exactCenterX() / image.width).coerceIn(0f, 1f) }
                                     val centerY = bounds?.let { (it.exactCenterY() / image.height).coerceIn(0f, 1f) }
-                                    MultiScanCandidate(value, barcode.format.toSourceLabel(), centerX, centerY)
+                                    MultiScanCandidate(value, source, centerX, centerY)
                                 }
                             }.distinctBy { it.source + "|" + it.rawValue }
                             val orderedFound = MultiScanCandidateRules.ordered(found)
                             multiScanCandidates = orderedFound
                             multiScanQueue = orderedFound
                             if (found.isEmpty()) {
-                                status = "Auf diesem Bild wurde kein lesbarer Barcode erkannt. Bitte ein scharfes, vollständiges Etikettenfoto auswählen."
+                                status = "Kein unterstützter Paketlabel-Code erkannt. Produkt-, Kunden-, Auftrags- und Retourencodes werden ignoriert. Bitte ein scharfes Foto des vollständigen Paketaufklebers auswählen."
                             } else {
                                 multiScanDialogVisible = true
-                                status = "${found.size} Code(s) auf dem Etikett gefunden. Bitte den tatsächlichen Sendungscode auswählen."
+                                status = "${found.size} passende Paketlabel-Code(s) erkannt. Nicht passende Produkt- und Fremdcodes wurden ausgefiltert."
                             }
                         }
                         .addOnFailureListener {
@@ -984,7 +986,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Text(if (scannerBusy) "SCANNER WIRD GEÖFFNET …" else "BARCODE / QR-CODE SCANNEN", fontWeight = FontWeight.Bold)
                         }
-                        Text("Google Code Scanner · automatischer Zoom · QR, DataMatrix, PDF417, Aztec und lineare Paketbarcodes.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                        Text("Paketlabel-Modus · Code 128/39 sowie carrier-geprüfte QR-, DataMatrix-, PDF417- und Aztec-Codes. Produktcodes und unbekannte Barcodes werden verworfen.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(
                             onClick = { labelImagePicker.launch("image/*") },
                             enabled = !scannerBusy && !multiScanBusy,
