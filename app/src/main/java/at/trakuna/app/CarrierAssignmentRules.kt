@@ -91,10 +91,9 @@ object CarrierAssignmentRules {
             )
         }
 
-        // Only use identifier inference for user-entered values and the
-        // linear formats whose parcel payload rules are defined below. Other
-        // symbologies are decoded and retained for manual carrier review, not
-        // guessed from a coincidental digit length (e.g. retail EAN labels).
+        // Only user-entered values and explicitly supported parcel-label
+        // symbologies reach this point. Retail and general-purpose linear
+        // symbologies are rejected above rather than retained as candidates.
         // Code 39 may contain a GLS TrackID or a customer reference; it is
         // never sufficient for automatic provider assignment. Code 128 is
         // the only supported linear format for automatic shape-based rules.
