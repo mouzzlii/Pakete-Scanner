@@ -18,6 +18,22 @@ class PrintSimulationTest {
         expectedPageCount = 1
     )
 
+    @Test fun testOnlyWithoutLivePrinterEvidenceRemainsUnknown() {
+        val report = PrintSimulation.evaluate(
+            validInput().copy(
+                labelCarrier = null,
+                exactlyOnePrinterSelected = false,
+                printerServiceConfigured = false,
+                printerConnectionVerified = false,
+                expectedPageCount = null
+            )
+        )
+        assertEquals(SimulationStatus.UNKNOWN, report.routingStatus)
+        assertEquals(SimulationStatus.UNKNOWN, report.labelStatus)
+        assertEquals(SimulationStatus.UNKNOWN, report.overallStatus)
+        assert(report.details.any { it.contains("kein realer Druck", ignoreCase = true) })
+    }
+
     @Test fun matchingTestDataCanPassWithoutClaimingRealPrint() {
         val report = PrintSimulation.evaluate(validInput())
         assertEquals(SimulationStatus.PASS, report.overallStatus)
