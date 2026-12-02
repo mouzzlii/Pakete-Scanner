@@ -26,6 +26,25 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun confirmsBothObservedGlsTrackIdAndNumericPrimary1dFromScanner() {
+        val trackId = CarrierAssignmentRules.resolve(
+            "Z4EIOR5P", "Barcode:CODE_128",
+            manualCarrier = "GLS", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.MANUAL, trackId.status)
+        assertEquals("GLS", trackId.carrier)
+        assertEquals("Z4EIOR5P", trackId.code)
+
+        val primary1d = CarrierAssignmentRules.resolve(
+            "31220879741", "Barcode:CODE_128",
+            manualCarrier = "GLS", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.MANUAL, primary1d.status)
+        assertEquals("GLS", primary1d.carrier)
+        assertEquals("31220879741", primary1d.code)
+    }
+
+    @Test
     fun keepsOfficialGlsPrimary1dParcelNumberAsGlsCandidateForManualConfirmation() {
         val result = CarrierAssignmentRules.resolve(
             "206200100109",
