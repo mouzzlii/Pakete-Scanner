@@ -840,10 +840,14 @@ class MainActivity : ComponentActivity() {
                         } else {
                             val source = result.format.toSourceLabel()
                             reviewParcel(raw, source = source)
-                            if (reviewVisible && reviewCarrier in providers) {
+                            if (reviewVisible && CarrierCodeMatcher.isHighConfidenceAutoMatch(raw, source)) {
                                 confirmReviewedParcel()
                             } else if (reviewVisible) {
-                                status = "Code gelesen, Anbieter noch nicht eindeutig. Bitte Anbieter prüfen."
+                                status = if (reviewCarrier in providers) {
+                                    "Code gelesen · $reviewCarrier vorgeschlagen. Bitte Sendung kurz prüfen und bestätigen."
+                                } else {
+                                    "Code gelesen, Anbieter noch nicht eindeutig. Bitte Anbieter prüfen."
+                                }
                             }
                         }
                     }
