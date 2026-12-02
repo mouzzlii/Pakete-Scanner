@@ -45,7 +45,7 @@ object CarrierAssignmentRules {
         // ISO/IEC 15434 uses GS/RS/US/EOT as structural separators inside
         // DPD Aztec and some 2D label payloads. Permit only those known
         // separators for these symbologies; reject every other control byte.
-        val structured2d = source in setOf("Aztec", "DataMatrix")
+        val structured2d = source in twoDimensionalSources
         val permittedSeparators = setOf('\u001d', '\u001e', '\u001f', '\u0004')
         val hasForbiddenControl = raw.any {
             it.isISOControl() && !(structured2d && it in permittedSeparators)
