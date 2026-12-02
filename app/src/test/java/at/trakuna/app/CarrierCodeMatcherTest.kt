@@ -116,12 +116,13 @@ class CarrierCodeMatcherTest {
     }
 
     @Test
-    fun unrelatedThirteenDigitValueIsNotAutomaticallyAssignedToGls() {
+    fun knownPreviouslyMisclassifiedThirteenDigitValueIsRejected() {
         val result = CarrierAssignmentRules.resolve(
             "8721335813708", "Barcode:CODE_128",
             allowedCarriers = setOf("GLS", "DPD", "DHL")
         )
-        assertFalse(result.status == CarrierAssignmentStatus.AUTOMATIC && result.carrier == "GLS")
+        assertTrue(result.status == CarrierAssignmentStatus.INVALID)
+        assertFalse(result.carrier == "GLS")
     }
 
     @Test
