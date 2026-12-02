@@ -720,7 +720,11 @@ class MainActivity : ComponentActivity() {
                     val nextCandidate = multiScanQueue.first()
                     multiScanQueue = multiScanQueue.drop(1)
                     reviewParcel(nextCandidate.first, source = nextCandidate.second)
-                    status = "Paket hinzugefügt · $finalCarrier. Der nächste erkannte Code wird jetzt einzeln geprüft (${multiScanQueue.size} danach noch offen)."
+                    if (reviewVisible) {
+                        status = "Paket hinzugefügt · $finalCarrier. Der nächste erkannte Code wird jetzt einzeln geprüft (${multiScanQueue.size} danach noch offen)."
+                    } else {
+                        multiScanQueue = emptyList()
+                    }
                 } else {
                     status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
                 }
@@ -1402,7 +1406,11 @@ class MainActivity : ComponentActivity() {
                                         val firstCandidate = multiScanQueue.first()
                                         multiScanQueue = multiScanQueue.drop(1)
                                         reviewParcel(firstCandidate.first, source = firstCandidate.second)
-                                        status = "Erster von ${multiScanCandidates.size} Codes einzeln zur Prüfung geöffnet. Nach Übernahme folgt automatisch der nächste."
+                                        if (reviewVisible) {
+                                            status = "Erster von ${multiScanCandidates.size} Codes einzeln zur Prüfung geöffnet. Nach Übernahme folgt automatisch der nächste."
+                                        } else {
+                                            multiScanQueue = emptyList()
+                                        }
                                     }
                                 }) { Text("ALLE EINZELN PRÜFEN") }
                             },
