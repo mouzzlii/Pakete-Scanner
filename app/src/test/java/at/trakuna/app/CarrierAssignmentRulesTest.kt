@@ -129,6 +129,25 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun parsesOfficialGlsShipItTrackIdFromPrimary2dResponseAndRejectsSecondary2d() {
+        val primary = CarrierAssignmentRules.resolve(
+            "ADE 777DE 777abcdefghij2761234567YZ8YO12SAAz 3esa081538106 02320001001",
+            "DataMatrix",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, primary.status)
+        assertEquals("GLS", primary.carrier)
+        assertEquals("YZ8YO12S", primary.code)
+
+        val secondary = CarrierAssignmentRules.resolve(
+            "A|Max Mustermann|Falkenbergstrasse 47|Braunschweig|| Ref-Unit-0815| Ref-Ship-4711|",
+            "DataMatrix",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.INVALID, secondary.status)
+    }
+
+    @Test
     fun doesNotTreatOptionalGlsCode39ReferenceAsTrackingId() {
         val result = CarrierAssignmentRules.resolve(
             "Z1A2B3C4",
