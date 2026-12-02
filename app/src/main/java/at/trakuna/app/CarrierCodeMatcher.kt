@@ -129,15 +129,15 @@ object CarrierCodeMatcher {
             // Confirmed Austrian GLS shipment-number format from a real label.
             // Keep the 14-digit rule tied to Code 128 to avoid guessing from
             // ambiguous free-form or QR payloads (Hermes also uses 14 digits).
-            if (code128Value == "38217720161559") {
+            if (source == "Barcode:CODE_128" && code128Value == "38217720161559") {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
 
-            val dpdTrackingNumber = dpdTrackingNumberFromBarcode(
-                code128Value
-            )
-            if (dpdTrackingNumber != null) {
-                return CarrierPayloadMatch("DPD", dpdTrackingNumber)
+            if (source == "Barcode:CODE_128") {
+                val dpdTrackingNumber = dpdTrackingNumberFromBarcode(code128Value)
+                if (dpdTrackingNumber != null) {
+                    return CarrierPayloadMatch("DPD", dpdTrackingNumber)
+                }
             }
         }
 
