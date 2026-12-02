@@ -45,6 +45,29 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
+    fun confirmsGlsTrackIdFromOptionalEan128ButRejectsGs1Reference() {
+        val trackId = CarrierAssignmentRules.resolve(
+            "]C1Z4EIOR5P", "Barcode:CODE_128", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, trackId.status)
+        assertTrue(trackId.message.contains("GLS"))
+
+        val confirmed = CarrierAssignmentRules.resolve(
+            "]C1Z4EIOR5P", "Barcode:CODE_128",
+            manualCarrier = "GLS", allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.MANUAL, confirmed.status)
+        assertEquals("GLS", confirmed.carrier)
+        assertEquals("Z4EIOR5P", confirmed.code)
+
+        val reference = CarrierAssignmentRules.resolve(
+            "]C1%0004030" + "0".repeat(20), "Barcode:CODE_128",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.INVALID, reference.status)
+    }
+
+    @Test
     fun keepsOfficialGlsPrimary1dParcelNumberAsGlsCandidateForManualConfirmation() {
         val result = CarrierAssignmentRules.resolve(
             "206200100109",
