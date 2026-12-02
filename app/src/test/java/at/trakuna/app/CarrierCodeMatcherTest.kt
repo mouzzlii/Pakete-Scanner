@@ -1,117 +1,148 @@
 package at.trakuna.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarrierCodeMatcherTest {
-    @Test fun recognizesObservedAlphanumericGlsCode() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("Z4EIOR5P"))
+    @Test fun onlyFullUpsOneZFormatIsAutomaticallySuggested() {
+        assertEquals("UPS", CarrierCodeMatcher.suggest("1Z9999999999999999"))
+        assertNull(CarrierCodeMatcher.suggest("123456789"))
+        assertNull(CarrierCodeMatcher.suggest("T1234567890"))
     }
 
-    @Test fun recognizesAlphabeticEightCharacterGlsTrackId() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("ABCDEFGH"))
+    @Test fun eightCharacterGlsTrackIdIsOnlyACandidateWithoutLabelContext() {
+        assertEquals(setOf("GLS"), CarrierCodeMatcher.candidates("Z4EIOR5P"))
+        assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
+        assertNull(CarrierCodeMatcher.resolvePayload("Z4EIOR5P", "CODE_128"))
     }
 
-    @Test fun recognizesNumericEightCharacterGlsTrackId() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("81234567"))
+    @Test fun elevenDigitNumberIsAmbiguousBetweenGlsAndDhl() {
+        assertEquals(setOf("GLS", "DHL"), CarrierCodeMatcher.candidates("31220879741"))
+        assertNull(CarrierCodeMatcher.suggest("31220879741"))
     }
 
-    @Test fun extractsGlsTrackIdFromQrUrlPayload() {
-        val result = CarrierCodeMatcher.resolvePayload(
-            "https://gls-group.com/AT/de/sendungsverfolgung?match=Z4EIOR5P"
-        )
-        assertEquals(CarrierPayloadMatch("GLS", "Z4EIOR5P"), result)
-    }
-
-    @Test fun extractsGlsTrackIdFromOfficialPrimary2dQrSample() {
-        val result = CarrierCodeMatcher.resolvePayload(
-            "ADE 777DE 77727602208452769995N0EYZIDFFZNAAe 3esa081565760 02400001001564887 "
-        )
-        assertEquals(CarrierPayloadMatch("GLS", "YZIDFFZN"), result)
-    }
-
-    @Test fun extractsGlsTrackIdFromOfficialQrSampleWithSeparator() {
-        val result = CarrierCodeMatcher.resolvePayload(
-            "ADE 777DE 7771234567890 1234567890 TEST1234AA 3esa123465760 02320001001 "
-        )
-        assertEquals(CarrierPayloadMatch("GLS", "TEST1234"), result)
-    }
-
-    @Test fun refusesQrPayloadWithMoreThanOneRecognizedTrackingToken() {
-        val result = CarrierCodeMatcher.resolvePayload(
-            "https://example.test/track?gls=Z4EIOR5P&ups=1Z9999999999999999"
-        )
-        assertNull(result)
-    }
-
-    @Test fun recognizesElevenDigitGlsParcelNumber() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("12345678901"))
-    }
-
-    @Test fun doesNotAutoAssignTwelveDigitsBecauseFedExAndGlsOverlap() {
-        assertEquals(setOf("GLS", "FedEx"), CarrierCodeMatcher.candidates("123456789012"))
+    @Test fun twelveDigitNumberIsAmbiguousBetweenGlsUpsAndFedex() {
+        assertEquals(setOf("GLS", "UPS", "FedEx"), CarrierCodeMatcher.candidates("123456789012"))
         assertNull(CarrierCodeMatcher.suggest("123456789012"))
     }
 
-    @Test fun keepsObservedSevenDigitGlsFormatAsProvisional() {
-        assertEquals("GLS", CarrierCodeMatcher.suggest("8123456"))
+    @Test fun fourteenDigitNumberIsAmbiguousAndNeverAutoAssigned() {
+        assertEquals(setOf("DPD", "Hermes", "FedEx"), CarrierCodeMatcher.candidates("06425410147007"))
+        assertNull(CarrierCodeMatcher.suggest("06425410147007"))
+        assertNull(CarrierCodeMatcher.resolvePayload("06425410147007"))
     }
 
-    @Test fun rejectsPreviouslyMisroutedThirteenDigitCodeAsGls() {
+    @Test fun previouslyMisroutedThirteenDigitNumberIsNeverGuessedAsGls() {
         assertNull(CarrierCodeMatcher.suggest("8721335813708"))
+        assertFalse("GLS" in CarrierCodeMatcher.candidates("8721335813708"))
     }
 
-    @Test fun extractsDpdTrackingNumberFromOfficialTwentyEightCharacterBarcode() {
-        val barcode = "1" + "0071106" + "01632532948375" + "179" + "276"
+    @Test fun parsesOnlyCompleteAustrianGlsPrimary2dStructure() {
+        val payload = "AAT 520AT 3201234567890040RRD554 TEST5678AA 0 04018970 02320001001"
+        assertEquals(
+            CarrierPayloadMatch("GLS", "TEST5678"),
+            CarrierCodeMatcher.resolvePayload(payload, "QR_CODE")
+        )
+    }
+
+    @Test fun acceptsTabSeparatedAustrianGlsPrimary2dStructure() {
+        val payload = "AAT\t520AT\t3201234567890040RRD554\tTEST5678AA\t0\t04018970\t02320001001"
+        assertEquals(
+            CarrierPayloadMatch("GLS", "TEST5678"),
+            CarrierCodeMatcher.resolvePayload(payload, "DATA_MATRIX")
+        )
+    }
+
+    @Test fun rejectsGermanOrIncompleteGlsPayloadForAustrianParser() {
+        assertNull(CarrierCodeMatcher.resolvePayload(
+            "ADE 777DE 77727602208452769995N0EYZIDFFZNAAe 3esa081538106 00560001001",
+            "QR_CODE"
+        ))
+        assertNull(CarrierCodeMatcher.resolvePayload(
+            "AAT 520AT 3201234567890040RRD554 TEST5678 0 04018970",
+            "QR_CODE"
+        ))
+    }
+
+    @Test fun arbitraryQrPayloadDoesNotGetSubstringMatchedAsUps() {
+        val payload = "CUSTOMER RETURN QR 1Z9999999999999999"
+        assertNull(CarrierCodeMatcher.resolvePayload(payload, "QR_CODE"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload(payload, "QR_CODE"))
+    }
+
+    @Test fun opaqueShop2ShopQrDoesNotBecomeATrackingNumber() {
+        val payload = "SHOP2SHOP DROP TOKEN 987654321012345678"
+        assertNull(CarrierCodeMatcher.resolvePayload(payload, "QR_CODE"))
+        assertTrue(CarrierCodeMatcher.isUnresolved2dPayload(payload, "QR_CODE"))
+    }
+
+    @Test fun hermesQrRequiresExplicitContextAndOneObservedId() {
+        val payload = "HERMES SHOP2SHOP 1041606105947440140304"
+        assertEquals(
+            CarrierPayloadMatch("Hermes", "1041606105947440140304"),
+            CarrierCodeMatcher.resolvePayload(payload, "QR_CODE")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload(
+            "SHOP2SHOP 1041606105947440140304", "QR_CODE"
+        ))
+    }
+
+    @Test fun observedHermesIdAlsoMatchesAustrianPostChecksumAndMustRemainAmbiguousAlone() {
+        val sample = "1041606105947440140304"
+        assertTrue("Hermes" in CarrierCodeMatcher.candidates(sample))
+        assertTrue("Österreichische Post" in CarrierCodeMatcher.candidates(sample))
+        assertNull(CarrierCodeMatcher.suggest(sample))
+    }
+
+    @Test fun validatesAustrianPostIdentCodeChecksumAndPpc() {
+        val valid = "1012345123456780110103"
+        assertTrue("Österreichische Post" in CarrierCodeMatcher.candidates(valid))
+        assertNull(CarrierCodeMatcher.suggest(valid))
+        assertFalse("Österreichische Post" in CarrierCodeMatcher.candidates("1012345123456780110104"))
+        assertFalse("Österreichische Post" in CarrierCodeMatcher.candidates("1012345123456784510107"))
+    }
+
+    @Test fun extractsDpdTrackingOnlyFromFullVerifiedCode128Payload() {
+        val barcode = "%007110601632532948375179276"
         assertEquals(28, barcode.length)
-        assertEquals("DPD", CarrierCodeMatcher.suggest(barcode))
+        assertEquals(
+            CarrierPayloadMatch("DPD", "01632532948375"),
+            CarrierCodeMatcher.resolvePayload(barcode, "CODE_128")
+        )
         assertEquals("01632532948375", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
-
-        val alphanumericTracking = "1" + "0071106" + "A1632532948375" + "179" + "276"
-        assertEquals(28, alphanumericTracking.length)
-        assertEquals("DPD", CarrierCodeMatcher.suggest(alphanumericTracking))
-        assertEquals("A1632532948375", CarrierCodeMatcher.parcelNumberFor(alphanumericTracking, "DPD"))
     }
 
-    @Test fun recognizesStandaloneAlphanumericDpdTrackingField() {
-        assertEquals("DPD", CarrierCodeMatcher.suggest("A1632532948375"))
+    @Test fun acceptsObservedDpdAlphanumericRoutingIdOnlyWithCompleteStructure() {
+        val barcode = "A000650006425410147007136100"
+        assertEquals(28, barcode.length)
+        assertEquals(
+            CarrierPayloadMatch("DPD", "06425410147007"),
+            CarrierCodeMatcher.resolvePayload(barcode, "CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload(
+            "B000650006425410147007136100", "CODE_128"
+        ))
     }
 
-    @Test fun doesNotGuessBetweenBareFourteenDigitDpdHermesAndFedExFormats() {
-        assertEquals(setOf("FedEx", "DPD", "Hermes"), CarrierCodeMatcher.candidates("01234567890123"))
-        assertNull(CarrierCodeMatcher.suggest("01234567890123"))
+    @Test fun dpd28CharacterDataDoesNotResolveWithoutCode128Symbology() {
+        val barcode = "%007110601632532948375179276"
+        assertNull(CarrierCodeMatcher.resolvePayload(barcode, "CODE_39"))
+        assertNull(CarrierCodeMatcher.resolvePayload(barcode, "AZTEC"))
     }
 
-    @Test fun recognizesHermesHPrefixedNineteenDigitFamily() {
-        assertEquals("Hermes", CarrierCodeMatcher.suggest("H1234567890123456789"))
+    @Test fun unknownTwoDimensionalFormatsFailClosed() {
+        for (source in listOf("QR_CODE", "DATA_MATRIX", "PDF417", "AZTEC")) {
+            assertNull(CarrierCodeMatcher.resolvePayload("UNKNOWN 12345678901234", source))
+            assertTrue(CarrierCodeMatcher.isUnresolved2dPayload("UNKNOWN 12345678901234", source))
+        }
     }
 
-    @Test fun prioritizesObservedHermesTwentyTwoDigitBusinessLabelFamily() {
-        val sample = "1041606105947440140304"
-        assertEquals(setOf("Hermes"), CarrierCodeMatcher.candidates(sample))
-        assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
-    }
-
-    @Test fun recognizesObservedAustrianHermesTwentyTwoDigitTrackingNumber() {
-        val sample = "1041606105947440140304"
-        assertEquals(setOf("Hermes"), CarrierCodeMatcher.candidates(sample))
-        assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
-    }
-
-    @Test fun recognizesAustrianPostIdentCodeWhenChecksumIsValid() {
-        assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345678901234567897"))
-    }
-
-    @Test fun rejectsAustrianPostIdentCodeWithInvalidChecksum() {
-        assertNull(CarrierCodeMatcher.suggest("1012345678901234567898"))
-    }
-
-    @Test fun recognizesUpsStandardCode() {
-        assertEquals("UPS", CarrierCodeMatcher.suggest("1Z9999999999999999"))
-    }
-
-    @Test fun unknownCodesRequireManualPartnerSelection() {
-        assertNull(CarrierCodeMatcher.suggest("123456789012345"))
+    @Test fun postAndHermesObservedPrefixesDoNotOverrideEachOther() {
+        val hermesObserved = "1041606105947440140304"
+        assertEquals(setOf("Hermes", "Österreichische Post"), CarrierCodeMatcher.candidates(hermesObserved))
+        assertNull(CarrierCodeMatcher.suggest(hermesObserved))
     }
 }
