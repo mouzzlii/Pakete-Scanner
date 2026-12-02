@@ -16,6 +16,13 @@ class ParcelCodeNormalizerTest {
         assertEquals("ABC123", ParcelCodeNormalizer.normalize("(00)ABC123"))
         assertEquals("ABC123", ParcelCodeNormalizer.normalize("]C1(00)ABC123"))
         assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]Q3Z4EIOR5P"))
+        assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]C0Z4EIOR5P"))
+        assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]A0Z4EIOR5P"))
+        assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]G0Z4EIOR5P"))
+        assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]F0Z4EIOR5P"))
+        assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]I0Z4EIOR5P"))
+        assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]d2Z4EIOR5P"))
+        assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]z0Z4EIOR5P"))
     }
 
     @Test fun enforcesFourKilobytesInUtf8Bytes() {
