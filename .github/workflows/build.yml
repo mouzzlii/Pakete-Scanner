@@ -42,6 +42,20 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: V4 TEST ONLY – Netzwerk- und Druckersperre prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest="app/src/main/AndroidManifest.xml"
+          activity="app/src/main/java/at/trakuna/app/MainActivity.kt"
+          if grep -Eq 'android.permission.(INTERNET|CHANGE_WIFI_MULTICAST_STATE|ACCESS_WIFI_STATE|BLUETOOTH|BLUETOOTH_ADMIN|BLUETOOTH_CONNECT)' "$manifest"; then
+            echo "::error::V4 TEST ONLY darf keine Netzwerk- oder Bluetooth-Berechtigungen deklarieren."
+            exit 1
+          fi
+          if grep -Eq 'IppPrinterProbe\.probe|IppPrintJobSender\.sendPdf|printerDiscovery\.start|Settings\.ACTION_BLUETOOTH_SETTINGS' "$activity"; then
+            echo "::error::V4 TEST ONLY enthält einen aktiven Drucker-/Bluetooth-Aufrufpfad."
+            exit 1
+          fi
       - name: Unit Tests und Android Lint
         run: gradle testDebugUnitTest lintDebug
 
