@@ -392,14 +392,10 @@ class MainActivity : ComponentActivity() {
                     Button(onClick = {
                         try {
                             val options = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(
-                                    Barcode.FORMAT_CODE_128,
-                                    Barcode.FORMAT_CODE_39,
-                                    Barcode.FORMAT_QR_CODE,
-                                    Barcode.FORMAT_DATA_MATRIX,
-                                    Barcode.FORMAT_PDF417,
-                                    Barcode.FORMAT_AZTEC
-                                )
+                                // Carrier labels are not limited to one linear/2D format.
+                                // Detect all ML Kit-supported types; provider assignment
+                                // remains separate and fail-closed after decoding.
+                                .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
                                 .enableAutoZoom()
                                 .build()
                             GmsBarcodeScanning.getClient(this@MainActivity, options).startScan()
@@ -408,6 +404,13 @@ class MainActivity : ComponentActivity() {
                                     val source = when (result.format) {
                                         Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
                                         Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+                                        Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+                                        Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+                                        Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+                                        Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+                                        Barcode.FORMAT_ITF -> "Barcode:ITF"
+                                        Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+                                        Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
                                         Barcode.FORMAT_QR_CODE -> "QR-Code"
                                         Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
                                         Barcode.FORMAT_PDF417 -> "PDF417"
