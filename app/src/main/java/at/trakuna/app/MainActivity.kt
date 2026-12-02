@@ -394,7 +394,6 @@ class MainActivity : ComponentActivity() {
             "Österreichische Post" -> "https://plc.post.at/"
             "Hermes" -> "https://www.myhermes.at/geschaeftskunden/uebersicht/"
             "DPD" -> "https://business.dpd.at/"
-            "GLS" -> "https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT"
             "UPS" -> "https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship"
             "DHL" -> "https://www.dhl.com/at-de/home/anmelden.html"
             "FedEx" -> "https://www.fedex.com/de-at/shipping-tools/online-shipping.html"
