@@ -1,6 +1,6 @@
 # TRAKUNA 3.0 – Zusammengeführter Entwicklungsstand
 
-**Kanonischer Arbeitszweig:** `feat/trakuna-camerax-multi-scan-2026-12-01`  
+**Kanonischer Arbeitszweig:** `feat/trakuna-google-code-scanner-test-2026-12-02`  
 **Produktversion des Testbuilds:** `3.0`  
 **Android versionCode:** `41`  
 **Build-Kennung:** `TRAKUNA 3.0 TEST ONLY`  
