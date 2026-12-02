@@ -103,9 +103,10 @@ object CarrierCodeMatcher {
             return CarrierPayloadMatch("GLS", glsPrimary2dTrackId)
         }
 
-        // GLS ShipIT TrackIDs are eight-character alphanumeric identifiers
-        // beginning with Z. Require a real scanner symbology (Code 128 or a
-        // supported 2D code); never infer GLS from a manually typed bare token.
+        // GLS ShipIT defines TrackID as an eight-character alphanumeric value.
+        // On a real Code 128 scan, accept the documented shape (letters AND
+        // digits), not only the historically observed Z-prefix. For 2D payloads
+        // require explicit GLS/ShipIT context or the structured Austrian layout.
         if (source == "Barcode:CODE_128" || source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
             val glsTrackId = glsTrackIdFromPayload(raw, source)
             if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
@@ -118,10 +119,11 @@ object CarrierCodeMatcher {
         if (source == "Barcode:CODE_128") {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
 
-            // Numeric GLS Primary1D examples confirmed in this project are
-            // accepted individually. Do not turn one observed 11-digit value
-            // into a blanket rule that could misroute unrelated carriers.
-            if (code128Value in setOf("31220879741", "38217720195")) {
+            // GLS ShipIT accepts an 11-digit numeric ParcelNumber. This
+            // length does not overlap the currently supported DPD/UPS/FedEx
+            // auto-assignment patterns; 12 digits remain ambiguous and are
+            // deliberately held for confirmation.
+            if (Regex("^[0-9]{11}$").matches(code128Value)) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
             // Confirmed Austrian GLS shipment-number format from a real label.
@@ -192,7 +194,7 @@ object CarrierCodeMatcher {
                 .toList()
         }
         return candidates.singleOrNull()?.takeIf { candidate ->
-            Regex("^Z[A-Z0-9]{7}$").matches(candidate) &&
+            Regex("^[A-Z0-9]{8}$").matches(candidate) &&
                 candidate.any(Char::isLetter) && candidate.any(Char::isDigit)
         }
     }
