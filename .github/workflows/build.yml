@@ -85,7 +85,8 @@ jobs:
           grep -Fq 'android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui"' "$manifest"
           grep -Fq 'play-services-code-scanner:16.1.0' app/build.gradle.kts
           grep -Fq 'GmsBarcodeScanning.getClient' app/src/main/java/at/trakuna/app/GoogleBarcodeScannerActivity.kt
-          if grep -Fq 'android.permission.CAMERA' "$manifest"; then
+          grep -Fq 'android:name="android.permission.CAMERA" tools:node="remove"' "$manifest"
+          if grep -E 'uses-permission[^>]*android:name="android.permission.CAMERA"' "$manifest" | grep -v 'tools:node="remove"' >/dev/null; then
             echo "::error::Google Code Scanner benötigt keine CAMERA-Berechtigung der App."
             exit 1
           fi
