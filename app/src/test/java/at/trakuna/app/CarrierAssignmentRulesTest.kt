@@ -126,6 +126,25 @@ class CarrierAssignmentRulesTest {
         assertEquals(CarrierAssignmentStatus.AUTOMATIC, austrian.status)
         assertEquals("GLS", austrian.carrier)
         assertEquals("TEST5678", austrian.code)
+
+        // Official GLS reprint response also uses a compact "777" route
+        // field without a country suffix and places TrackID in its own field.
+        val reprint = CarrierAssignmentRules.resolve(
+            "ADE 777 abcdefghij276equiul YQ26KY68AA 1 081965760 00420001001",
+            "DataMatrix",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, reprint.status)
+        assertEquals("GLS", reprint.carrier)
+        assertEquals("YQ26KY68", reprint.code)
+
+        val aimPrefixedReprint = CarrierAssignmentRules.resolve(
+            "]d2ADE 777 abcdefghij276equiul YQ26KY68AA 1 081965760 00420001001",
+            "DataMatrix",
+            allowedCarriers = providers
+        )
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, aimPrefixedReprint.status)
+        assertEquals("YQ26KY68", aimPrefixedReprint.code)
     }
 
     @Test
