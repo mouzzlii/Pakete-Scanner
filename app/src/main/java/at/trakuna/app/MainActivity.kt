@@ -445,7 +445,7 @@ class MainActivity : ComponentActivity() {
                 status = "Barcode-Payload ist ungültig oder größer als 4 KB."
                 return
             }
-            CarrierCodeMatcher.rejectionReason(raw, source)?.let {
+            CarrierCodeMatcher.rejectionReason(raw)?.let {
                 status = it
                 return
             }

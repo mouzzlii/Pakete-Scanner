@@ -73,7 +73,7 @@ object CarrierCodeMatcher {
         }
     }
 
-    fun rejectionReason(raw: String, source: String = ""): String? {
+    fun rejectionReason(raw: String): String? {
         val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
         if (Regex("^P[0-9]{12}$").matches(code)) {
             return "Das ist eine DPD-PIN (P + 12 Ziffern), keine Sendungsnummer. Bitte den Paketbarcode scannen oder die tatsächliche Sendungsnummer manuell eingeben."
