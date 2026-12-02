@@ -23,7 +23,7 @@ EAN-8/13, UPC-A/E, ITF, Codabar und Code 93 werden nicht mehr angefordert. Diese
 - Ein später ausgewählter Partner darf einen unpassenden gescannten Code nicht nachträglich in eine Sendungsnummer umwandeln.
 - Retail-/Referenzsymbologien sind nicht als Versandbarcodes zugelassen.
 - Ein 2D-Code wird nur akzeptiert, wenn sein vollständiger Payload eine unterstützte carrier-spezifische Struktur erfüllt. Eine zufällige Ziffernfolge im QR-/DataMatrix-Code reicht nicht.
-- Der Google Code Scanner liefert einen Barcode pro Vorgang. Mehrere Codes auf einem Etikett müssen gezielt einzeln gescannt werden. Data Matrix muss den Bildmittelpunkt schneiden.
+- Der eigene CameraX-/ML-Kit-Scanner sammelt mehrere decodierte Barcodes aus aufeinanderfolgenden Kameraframes (bis zu 10 Treffer pro ML-Kit-Bildanalyse-Aufruf). Rohwert, Symbologie und Bildkoordinaten bleiben je Kandidat getrennt; der Nutzer wählt den zu prüfenden Code aus. Nicht decodierte potenzielle Barcodes werden nicht als Sendungsnummer übernommen.
 
 ## 3. GLS – vorübergehend deaktiviert
 
@@ -61,7 +61,8 @@ Ein Partnerkandidat wird nur bei folgender konkreter Evidenz angeboten:
 
 ## Offizielle Spezifikationsbezüge
 
-- Google Code Scanner: https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner
+- ML Kit Barcode Scanning (gebündeltes Modell): https://developers.google.com/ml-kit/vision/barcode-scanning/android
+- CameraX Release Notes: https://developer.android.com/jetpack/androidx/releases/camera
 - Google ML Kit Barcode Scanning: https://developers.google.com/ml-kit/vision/barcode-scanning/android
 
 ## Neustart-Hinweis
