@@ -44,9 +44,10 @@ object CarrierCodeMatcher {
         // ParcelNumber (11 or 12 digits). These values overlap other carriers
         // and therefore remain candidates for manual confirmation only.
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
-        // TrackID is eight alphanumeric characters, but the shape alone does
-        // not prove GLS. It is only a manual candidate without Primary2D context.
-        if (Regex("^[A-Z0-9]{8}$").matches(code)) matches += "GLS"
+        // In this project, a standalone GLS TrackID candidate must contain
+        // both letters and digits. This avoids treating all-numeric retail
+        // barcodes as GLS. It remains a manual candidate without Primary2D.
+        if (isMixedEightCharacterTrackId(code)) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
         // structure is evaluated only in resolvePayload(), where the scanner's
@@ -83,6 +84,33 @@ object CarrierCodeMatcher {
 
         return matches
     }
+
+    /**
+     * Candidate providers depend on scanner symbology. Only Code 128 carries
+     * the supported carrier-specific linear formats. Code 39 may be a GLS
+     * TrackID or a customer reference, so it remains a manual GLS candidate
+     * only for the eight-character mixed alphanumeric TrackID shape.
+     * Other linear symbologies are deliberately not parcel evidence.
+     */
+    fun candidatesForScan(raw: String, source: String): Set<String> {
+        val code = ParcelCodeNormalizer.normalize(raw)
+        return when (source) {
+            "Barcode:CODE_128" -> candidates(raw).toMutableSet().apply {
+                // Unknown DPD routing tags are not auto-detected, but a full
+                // structurally valid DPD Code 128 can be manually confirmed.
+                if (dpdTrackingNumberFromManuallyConfirmedBarcode(code) != null) add("DPD")
+            }
+            "Barcode:CODE_39" ->
+                if (isMixedEightCharacterTrackId(code)) setOf("GLS") else emptySet()
+            else -> emptySet()
+        }
+    }
+
+    fun canManuallyConfirmScannedCode(raw: String, source: String, carrier: String): Boolean =
+        carrier in candidatesForScan(raw, source)
+
+    private fun isMixedEightCharacterTrackId(code: String): Boolean =
+        Regex("^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{8}$").matches(code)
 
     /**
      * Returns a carrier only when the format is sufficiently distinctive.
