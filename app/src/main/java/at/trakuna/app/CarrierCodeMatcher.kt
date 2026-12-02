@@ -10,6 +10,8 @@ package at.trakuna.app
 data class CarrierPayloadMatch(val carrier: String, val code: String)
 
 object CarrierCodeMatcher {
+    private val confirmedGlsTrackIds = setOf("Z4EIOR5P", "Z7M8FBSZ")
+
     fun candidates(raw: String): Set<String> {
         // Scanner libraries may prepend AIM symbology identifiers (e.g. ]Q3 for QR).
         // Strip the identifier before normalization so the same shipment format
@@ -34,10 +36,10 @@ object CarrierCodeMatcher {
         // eight-character alphanumeric TrackIDs. Both shapes overlap other
         // providers, so they are candidates only, never automatic assignments.
         if (Regex("^[0-9]{11,12}$").matches(code)) matches += "GLS"
-        if (
-            Regex("^[A-Z0-9]{8}$").matches(code) &&
-            code.any(Char::isLetter) && code.any(Char::isDigit)
-        ) matches += "GLS"
+        // Only TrackIDs observed on the user's actual GLS labels are resolved
+        // without the surrounding ShipIT label structure. Do not turn every
+        // random eight-character alphanumeric barcode into a GLS parcel.
+        if (code in confirmedGlsTrackIds) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
         // structure is evaluated only in resolvePayload(), where the scanner's
@@ -118,7 +120,8 @@ object CarrierCodeMatcher {
         if (source !in linearParcelFormats) return false
         val normalized = ParcelCodeNormalizer.normalize(raw)
         if (normalized.isBlank() || normalized.length !in 8..28) return false
-        return resolvePayload(raw, source) != null || candidates(normalized).isNotEmpty()
+        // A mere candidate/length match is not proof of a parcel label.
+        return resolvePayload(raw, source) != null
     }
 
     /**
@@ -156,15 +159,9 @@ object CarrierCodeMatcher {
             // Keep only the specifically confirmed Austrian GLS samples as
             // direct matches. A generic 11-digit value is ambiguous with DHL
             // AWBs and must be selected by the operator.
-            // GLS ShipIT TrackIDs are eight-character alphanumeric IDs.
-            // Treat a mixed letter/digit Code 128 or Code 39 value as a GLS
-            // partner match; the app still requires an explicit human review
-            // and confirmation before saving or handing off the parcel.
-            if (
-                Regex("^[A-Z0-9]{8}$").matches(code128Value) &&
-                code128Value.any(Char::isLetter) &&
-                code128Value.any(Char::isDigit)
-            ) {
+            // The isolated eight-character shape is not sufficient proof:
+            // accept only TrackIDs confirmed from the user's real GLS labels.
+            if (code128Value in confirmedGlsTrackIds) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
 
