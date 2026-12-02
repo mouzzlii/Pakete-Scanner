@@ -439,11 +439,11 @@ class GoogleBarcodeScannerActivity : ComponentActivity() {
             putStringArrayListExtra(EXTRA_SOURCES, ArrayList(selected.map { it.source }))
             putStringArrayListExtra(EXTRA_CARRIERS, ArrayList(selected.map { it.providerHint.orEmpty() }))
             putStringArrayListExtra(EXTRA_EVIDENCE, ArrayList(selected.map { it.evidenceSource.orEmpty() }))
-            putFloatArrayExtra(EXTRA_CENTER_XS, FloatArray(selected.size) { index ->
+            putExtra(EXTRA_CENTER_XS, FloatArray(selected.size) { index ->
                 selected[index].previewBounds?.let { (it.centerX() / previewView.width.coerceAtLeast(1)).coerceIn(0f, 1f) }
                     ?: Float.NaN
             })
-            putFloatArrayExtra(EXTRA_CENTER_YS, FloatArray(selected.size) { index ->
+            putExtra(EXTRA_CENTER_YS, FloatArray(selected.size) { index ->
                 selected[index].previewBounds?.let { (it.centerY() / previewView.height.coerceAtLeast(1)).coerceIn(0f, 1f) }
                     ?: Float.NaN
             })
