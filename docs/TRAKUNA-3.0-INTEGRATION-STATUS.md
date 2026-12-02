@@ -4,7 +4,7 @@
 **Produktversion des Testbuilds:** `3.0`  
 **Android versionCode:** `41`  
 **Build-Kennung:** `TRAKUNA 3.0 TEST ONLY`  
-**Arbeits-PR:** [#30](https://github.com/mouzzlii/Pakete-Scanner/pull/30)  
+**Arbeits-PR:** [#32](https://github.com/mouzzlii/Pakete-Scanner/pull/32)  
 **main:** unverändert
 
 ## Zusammengeführte Grundlagen
@@ -67,4 +67,4 @@ Das Neon-/Backend-Dokument ist eine Planungsentscheidung, kein Nachweis eines er
 
 ## Nachweisgrenzen
 
-CI-Tests und APK-Build belegen keine echte Kameraerkennung auf dem Pixel, keine Partnerportal-Automatisierung und keinen physischen Druck. Diese Praxistests bleiben offen. PR #30 bleibt Draft; es wird nichts nach `main` gemergt.
+CI-Tests und APK-Build belegen keine echte Kameraerkennung auf dem Pixel, keine Partnerportal-Automatisierung und keinen physischen Druck. Diese Praxistests bleiben offen. PR #32 bleibt Draft; PR #30 wurde als überholte CameraX-Variante geschlossen. Es wurde nichts nach `main` gemergt.
