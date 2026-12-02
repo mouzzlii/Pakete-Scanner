@@ -13,10 +13,13 @@ class CarrierCodeMatcherTest {
         assertTrue(good.status == CarrierAssignmentStatus.AUTOMATIC)
         assertTrue(good.carrier == "GLS")
 
+        // ShipIT TrackID is documented as eight-character alphanumeric;
+        // it does not have to contain a digit.
         val lettersOnly = CarrierAssignmentRules.resolve(
             "ZABCDEFG", "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
         )
-        assertFalse(lettersOnly.status == CarrierAssignmentStatus.AUTOMATIC)
+        assertTrue(lettersOnly.status == CarrierAssignmentStatus.AUTOMATIC)
+        assertTrue(lettersOnly.carrier == "GLS")
 
         val numericOnly = CarrierAssignmentRules.resolve(
             "12345678", "Barcode:CODE_128", allowedCarriers = setOf("GLS", "DPD")
