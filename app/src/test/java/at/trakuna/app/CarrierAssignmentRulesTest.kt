@@ -93,8 +93,9 @@ class CarrierAssignmentRulesTest {
         assertEquals(CarrierAssignmentStatus.MANUAL, manual.status)
         assertEquals("UPS", manual.carrier)
 
+        val officialGlsPrimary2d = "ADE 777DE 7771234567890 TEST1234AA 3esa123465760 02320001001"
         val conflict = CarrierAssignmentRules.resolve(
-            "Z1A2B3C4", "Barcode:CODE_128", "DPD", providers
+            officialGlsPrimary2d, "DataMatrix", "DPD", providers
         )
         assertEquals(CarrierAssignmentStatus.CONFLICT, conflict.status)
         assertEquals("GLS", conflict.detectedCarrier)
