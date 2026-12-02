@@ -365,7 +365,13 @@ object CarrierCodeMatcher {
      */
     fun parcelNumberFor(raw: String, provider: String): String {
         val code = ParcelCodeNormalizer.normalize(raw)
-        return if (provider == "DPD") dpdTrackingNumberFromBarcode(code) ?: code else code
+        if (provider != "DPD") return code
+        val parsedDpdTrackingNumber = dpdTrackingNumberFromBarcode(code)
+        // Do not save an entire 28-character routing barcode as a tracking
+        // number when its route-database BarcodeID is unknown. The operator
+        // must enter the actual 14-digit parcel number instead.
+        if (code.length == 28 && parsedDpdTrackingNumber == null) return ""
+        return parsedDpdTrackingNumber ?: code
     }
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
