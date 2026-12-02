@@ -30,10 +30,15 @@ object CarrierCodeMatcher {
             Regex("^[0-9]{12}$").matches(code)
         ) matches += "UPS"
 
-        // GLS ShipIT documents numeric ParcelNumbers up to 12 digits.
-        // A bare 12-digit value overlaps UPS and FedEx, so GLS must be shown
-        // as a candidate but must never win automatic assignment on length alone.
-        // TrackIDs are handled separately in resolvePayload() with symbology/context.
+        // GLS ShipIT documents numeric ParcelNumbers up to 12 digits and
+        // eight-character alphanumeric TrackIDs. Both shapes overlap other
+        // providers, so they are candidates only, never automatic assignments.
+        if (Regex("^[0-9]{12}$").matches(code)) matches += "GLS"
+        if (
+            Regex("^[A-Z0-9]{8}$").matches(code) &&
+            code.any(Char::isLetter) && code.any(Char::isDigit)
+        ) matches += "GLS"
+
         if (Regex("^[0-9]{12}$").matches(code)) matches += "GLS"
 
         // DPD is not inferred from content length alone. Its complete Code 128
@@ -110,7 +115,7 @@ object CarrierCodeMatcher {
         // On a real Code 128 scan, accept the documented shape (letters AND
         // digits), not only the historically observed Z-prefix. For 2D payloads
         // require explicit GLS/ShipIT context or the structured Austrian layout.
-        if (source in setOf("Barcode:CODE_128", "Barcode:CODE_39") || source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
+        if (source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) {
             val glsTrackId = glsTrackIdFromPayload(raw, source)
             if (glsTrackId != null) return CarrierPayloadMatch("GLS", glsTrackId)
         }
