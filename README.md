@@ -4,7 +4,7 @@ TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe
 
 ## Kernablauf
 1. Mehrere Paketbarcodes nacheinander scannen oder Nummern manuell ergänzen.
-2. Erfasste Pakete lokal im App-Cache sammeln.
+2. Erfasste Pakete lokal und dauerhaft im privaten App-Speicher sammeln.
 3. Die Paketdienstzuordnung aus Barcodeformat und eindeutigen Nummernregeln automatisch vorschlagen; mehrdeutige Nummern bleiben offen und werden manuell zugeordnet.
 4. Die Sammelliste ausdrücklich bestätigen.
 5. Die Sendungen in der Liste suchen, prüfen und je Partnergruppe an das jeweilige Geschäftskundenportal übergeben. Die Nummern der Gruppe werden gemeinsam in die Zwischenablage kopiert; das Portal wird geöffnet. Eine automatische Eingabe in fremde Webseiten wird nicht behauptet.
@@ -35,7 +35,7 @@ W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Prim�
 - Live-Scan über Google Code Scanner/Google Play-Dienste; TRAKUNA fordert keine CAMERA-Berechtigung an.
 
 ## Datenschutz und Grenzen
-- Paketliste bleibt lokal im App-Cache; keine Serverübertragung durch TRAKUNA.
+- Paketliste bleibt lokal im privaten App-Speicher; keine Serverübertragung durch TRAKUNA. Ältere Cache-Daten werden beim ersten Start verlustfrei übernommen.
 - Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
 - Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
 - CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.

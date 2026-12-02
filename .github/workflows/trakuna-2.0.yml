@@ -70,7 +70,7 @@ jobs:
           test -s "$APK"
           test "$(apkanalyzer manifest application-id "$APK")" = "at.trakuna.app.test"
           test "$(apkanalyzer manifest version-name "$APK")" = "2.0-test"
-          test "$(apkanalyzer manifest version-code "$APK")" = "4"
+          test "$(apkanalyzer manifest version-code "$APK")" = "5"
           aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$aapt" dump permissions "$APK" | tee /tmp/trakuna-permissions.txt
           if grep -Eq "android.permission.(CAMERA|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)" /tmp/trakuna-permissions.txt; then
@@ -82,7 +82,7 @@ jobs:
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-2.0-TEST-v4-Android
+          name: TRAKUNA-2.0-TEST-v5-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

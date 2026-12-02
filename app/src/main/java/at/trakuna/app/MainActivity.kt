@@ -269,7 +269,7 @@ class MainActivity : ComponentActivity() {
         }, PrintAttributes.Builder().build())
     }
 
-    private fun cacheFile() = File(cacheDir, "trakuna-parcels-v2.txt")
+    private fun cacheFile(): File = ParcelStoreFile.resolve(cacheDir, filesDir)
 
     private fun loadBatch(): List<ParcelEntry> = try {
         AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
