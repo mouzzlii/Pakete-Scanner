@@ -324,15 +324,6 @@ class MainActivity : ComponentActivity() {
         val grouped = ParcelBatchRules.groupByPartner(batch)
         val visibleBatch = batch.filter { ParcelSearchRules.matches(it, searchQuery) }
 
-        LaunchedEffect(scannedCode) {
-            val raw = scannedCode
-            if (!raw.isNullOrBlank()) {
-                addParcel(raw, source = scannedCodeSource, manualCarrier = null)
-                scannedCode = null
-                scannedCodeSource = null
-            }
-        }
-
         fun addParcel(raw: String, source: String? = null, manualCarrier: String? = null) {
             val assignment = CarrierAssignmentRules.resolve(
                 raw = raw,
@@ -402,6 +393,15 @@ class MainActivity : ComponentActivity() {
                 status = assignment.message
             } catch (_: Exception) {
                 status = "Sammelliste konnte nicht sicher im App-Cache gespeichert werden. Bitte erneut versuchen."
+            }
+        }
+
+        LaunchedEffect(scannedCode) {
+            val raw = scannedCode
+            if (!raw.isNullOrBlank()) {
+                addParcel(raw, source = scannedCodeSource, manualCarrier = null)
+                scannedCode = null
+                scannedCodeSource = null
             }
         }
 
