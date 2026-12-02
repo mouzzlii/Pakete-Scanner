@@ -1,18 +1,18 @@
-# TRAKUNA 2.0 – V4 TEST ONLY
+# TRAKUNA 3.0 – V4 TEST ONLY
 
-**Produktlinie:** TRAKUNA 2.0  
+**Produktlinie:** TRAKUNA 3.0  
 **Testbuild-Kennzeichnung:** V4 TEST ONLY  
 **Android package (Debug-Testbuild):** `at.trakuna.app.test`  
 **Produktiv-Package (Basis):** `at.trakuna.app`  
-**Android versionName:** `2.0`  
-**Android versionCode:** `39` (monotoner interner Update-Zähler; nicht die Produktversion)  
+**Android versionName:** `3.0`  
+**Android versionCode:** `41` (monotoner interner Update-Zähler; nicht die Produktversion)  
 **Kanonisches Repository:** `mouzzlii/Pakete-Scanner`  
 **Arbeits-PR:** [#30 – Google Code Scanner und sichere Paketdienst-Erkennung](https://github.com/mouzzlii/Pakete-Scanner/pull/30)  
 **Stand:** 02.12.2026
 
 ## Zweck
 
-Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist ausdrücklich keine produktive Versand-, Portal- oder Druckversion. Der Zusatz V4 TEST ONLY bezeichnet die Testgeneration und ersetzt nicht die Produktlinie TRAKUNA 2.0. Der Debug-Testbuild verwendet bewusst die Paketkennung `at.trakuna.app.test`, damit er neben einer bereits installierten Produkt-/Altversion bestehen kann und deren lokale Daten nicht überschreibt.
+Dieser Build dient dem kontrollierten Test durch Paketshop-Mitarbeiter. Er ist ausdrücklich keine produktive Versand-, Portal- oder Druckversion. Der Zusatz V4 TEST ONLY bezeichnet die Testgeneration; die Produktlinie ist TRAKUNA 3.0. Der Debug-Testbuild verwendet bewusst die Paketkennung `at.trakuna.app.test`, damit er neben einer bereits installierten Produkt-/Altversion bestehen kann und deren lokale Daten nicht überschreibt.
 
 ## Scan und Übernahme
 
@@ -70,4 +70,4 @@ Das lokale Paketlager bleibt ein optionaler, separater Bereich für angenommene 
 
 ## Historische technische Basis
 
-Die früheren Versionen 3.2.1.x sind technische Herkunft der aktuellen Arbeitslinie, nicht die aktuelle sichtbare Produktversion. Ihre historische Entwicklungsdokumentation bleibt unter [TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md) erhalten.
+Die 3.2.1.x-Linie liefert bereits nutzbare Paketshop-Funktionen (Kundenannahme, Sendungsliste, Suche und optionales lokales Lager). Die 3.0-Domainarchitektur ergänzt die sechs Shop-Workflows, Rollen-/Berechtigungsregeln, Partnerfähigkeiten, datensparsames Audit und die gemeinsame Druckauftragsgrundlage. Beide Linien werden zusammengeführt; die vollständigen 3.0-Workflows, Backend-Anmeldung und Mehrgeräte-Synchronisierung sind noch nicht produktiv implementiert. Ihre historische Entwicklungsdokumentation bleibt unter [TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md) erhalten.
