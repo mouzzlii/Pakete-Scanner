@@ -916,14 +916,14 @@ class MainActivity : ComponentActivity() {
         fun startBarcodeScan() {
             if (scannerBusy || multiScanBusy) return
             scannerBusy = true
-            status = "Lokaler Kamera-Scanner wird geöffnet …"
+            status = "Google Code Scanner wird geöffnet …"
             try {
                 cameraScannerLauncher.launch(
                     Intent(this@MainActivity, GoogleBarcodeScannerActivity::class.java)
                 )
             } catch (_: Exception) {
                 scannerBusy = false
-                status = "Kamera-Scanner konnte nicht gestartet werden. Prüfe die Kameraberechtigung oder gib die Nummer manuell ein."
+                status = "Google Code Scanner konnte nicht gestartet werden. Prüfe Google Play-Dienste oder gib die Nummer manuell ein."
             }
         }
 
