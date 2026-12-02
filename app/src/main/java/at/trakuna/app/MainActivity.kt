@@ -615,13 +615,21 @@ class MainActivity : ComponentActivity() {
         }
 
         fun openProviderPortal(partner: String, parcels: List<ParcelEntry>): Boolean {
-            // V4 TEST ONLY: never copy parcel data or launch a live portal/app.
-            if (parcels.isEmpty() || partner !in providers) {
-                status = "Simulation abgebrochen: Paketdienst oder Sendung ist ungültig."
+            // V4 TEST ONLY: validate the exact business destination, but never
+            // copy parcel data or launch a live portal/app from this build.
+            val businessUrl = runCatching { PartnerPortalDirectory.urlFor(partner) }.getOrNull()
+            val validGroup = parcels.isNotEmpty() &&
+                partner in providers &&
+                businessUrl?.startsWith("https://") == true &&
+                parcels.all { it.carrier == partner && ParcelCodeNormalizer.normalize(it.code).isNotBlank() }
+            if (!validGroup) {
+                status = "Simulation abgebrochen: Paketdienst, Businessziel oder Sendungsgruppe ist nicht eindeutig."
                 return false
             }
-            parcels.forEach { audit("PORTAL_SIMULATION", it, "TESTMODUS – kein Portal geöffnet, keine Buchung übermittelt") }
-            status = "TESTSIMULATION: Das Geschäftskundenportal von $partner wäre für ${parcels.size} Sendung(en) geöffnet worden. Keine Daten wurden übertragen; keine Buchung wurde ausgeführt."
+            parcels.forEach {
+                audit("PORTAL_SIMULATION", it, "TESTMODUS – Businessziel geprüft; kein Portal geöffnet, keine Buchung übermittelt")
+            }
+            status = "TESTSIMULATION: Für ${parcels.size} Sendung(en) wäre die Geschäftskundenseite von $partner geöffnet worden: $businessUrl. Keine Daten wurden übertragen; keine Buchung wurde ausgeführt."
             return true
         }
 
