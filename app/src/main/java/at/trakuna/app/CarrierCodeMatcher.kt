@@ -416,8 +416,8 @@ object CarrierCodeMatcher {
         // The Hermes 104160-prefixed 22-digit family must not also trigger Austrian Post.
         if (code.startsWith("104160")) return false
         if (code.length != 22 || !code.startsWith("10") || !code.all(Char::isDigit)) return false
-        // Austrian Post product-process codes documented in the July 2025
-        // Labelling & Pre-Advice Manual, Table 6.
+        // Austrian Post product-process codes documented in the current
+        // Labelling & Pre-Advice Manual v6.3, Table 6 (Nov 2025).
         if (code.substring(15, 17) !in setOf("12", "10", "30", "39", "08", "01", "02", "07")) return false
 
         val payload = code.dropLast(1)
