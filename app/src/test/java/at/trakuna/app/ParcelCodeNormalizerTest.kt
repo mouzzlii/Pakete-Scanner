@@ -17,9 +17,12 @@ class ParcelCodeNormalizerTest {
         assertEquals("ABC123", ParcelCodeNormalizer.normalize("]C1(00)ABC123"))
     }
 
-    @Test fun rejectsControlCharactersAndExcessivelyLongCodes() {
+    @Test fun rejectsControlCharactersAndPayloadsOverFourKilobytes() {
         assertEquals("", ParcelCodeNormalizer.normalize("ABC\n123"))
-        assertEquals("", ParcelCodeNormalizer.normalize("A".repeat(161)))
+        assertEquals("A".repeat(CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES),
+            ParcelCodeNormalizer.normalize("A".repeat(CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES)))
+        assertEquals("", ParcelCodeNormalizer.normalize("A".repeat(CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES + 1)))
+        assertEquals("", ParcelCodeNormalizer.normalize("ä".repeat(2049)))
     }
 
     @Test fun duplicateIsDetectedAcrossTheWholeBatch() {
