@@ -629,7 +629,7 @@ class MainActivity : ComponentActivity() {
             parcels.forEach {
                 audit("PORTAL_SIMULATION", it, "TESTMODUS – Businessziel geprüft; kein Portal geöffnet, keine Buchung übermittelt")
             }
-            status = "TESTSIMULATION: Für ${parcels.size} Sendung(en) wäre die Geschäftskundenseite von $partner geöffnet worden: $businessUrl. Keine Daten wurden übertragen; keine Buchung wurde ausgeführt."
+            status = "TESTSIMULATION: Für ${parcels.size} Sendung(en) wäre die Geschäftskundenseite von $partner geöffnet worden: ${businessUrl.orEmpty()}. Keine Daten wurden übertragen; keine Buchung wurde ausgeführt."
             return true
         }
 
