@@ -1,45 +1,56 @@
 # TRAKUNA 2.0
 
-TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe.
+TRAKUNA ist ein schlanker Paketscanner mit lokaler Sammelliste und Übergabe an Geschäftskundenportale.
 
 ## Kernablauf
-1. Mehrere Paketbarcodes nacheinander scannen oder Nummern manuell ergänzen.
-2. Erfasste Pakete lokal und dauerhaft im privaten App-Speicher sammeln.
-3. Die Paketdienstzuordnung aus Barcodeformat und eindeutigen Nummernregeln automatisch vorschlagen; mehrdeutige Nummern bleiben offen und werden manuell zugeordnet.
-4. Die Sammelliste ausdrücklich bestätigen.
-5. Die Sendungen in der Liste suchen, prüfen und je Partnergruppe an das jeweilige Geschäftskundenportal übergeben. Die Nummern der Gruppe werden gemeinsam in die Zwischenablage kopiert; das Portal wird geöffnet. Eine automatische Eingabe in fremde Webseiten wird nicht behauptet.
+1. Paketbarcodes nacheinander scannen oder Sendungsnummern manuell ergänzen.
+2. Sendungen lokal und dauerhaft im privaten App-Speicher sammeln.
+3. Paketdienst anhand eindeutiger Barcode- und Nummernregeln vorschlagen; mehrdeutige Nummern bleiben offen.
+4. Sammelliste prüfen und ausdrücklich bestätigen.
+5. Sendungen je Paketdienst gruppieren, Nummern in die Zwischenablage kopieren und das zugehörige Geschäftskundenportal öffnen. Automatisches Ausfüllen fremder Webseiten ist nicht implementiert.
 
-Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Bereich**. Das eigenständige Lagersystem ist ein späteres separates Projekt und gehört nicht zur aktuellen App.
+Die App bietet derzeit **keine Sendungsverfolgung** und **keinen Lagerbereich**.
 
-## Sendungsliste durchsuchen\nSendungsnummern werden auch dann gefunden, wenn Leerzeichen oder Bindestriche unterschiedlich gesetzt sind. Paketdienstnamen können ebenfalls gesucht werden. Überlange oder ungültige Suchanfragen werden verworfen.\n\n## Partnerportale
-| Partner | Geschäftskundenportal |
+## Sendungsliste
+- Suche nach Sendungsnummern, auch mit abweichenden Leerzeichen oder Bindestrichen.
+- Suche nach Paketdienstnamen.
+- Ungültige oder überlange Suchanfragen werden verworfen.
+
+## Geschäftskundenportale
+
+| Partner | Portal |
 |---|---|
 | Österreichische Post | https://plc.post.at/ |
 | Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
 | DPD | https://business.dpd.at/ |
-| GLS | https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT (YourGLS Login) |
+| GLS | https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT |
 | UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
 | DHL | https://www.dhl.com/at-de/home/anmelden.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
-Eindeutige GLS-TrackID-, Hermes-, DPD- und Post-Formate können automatisch vorgeschlagen werden. Überlappende numerische Längen bleiben bewusst unzugeordnet und benötigen die manuelle Auswahl. Widerspricht eine manuelle Auswahl einem eindeutigen Scanner-Treffer, wird nichts gespeichert. Vor der Partnerübergabe bleibt die Sammelliste sichtbar und muss ausdrücklich bestätigt werden.
+Eindeutige unterstützte Formate können automatisch vorgeschlagen werden. Überlappende numerische Formate bleiben bewusst unzugeordnet und benötigen eine manuelle Auswahl. Widerspricht eine manuelle Auswahl einem eindeutigen Scanner-Treffer, wird die Zuordnung nicht gespeichert.
 
 ## Etikettendruck
-Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) an TRAKUNA übergeben. Das Öffnen aus einem Dateimanager per ACTION_VIEW ist derzeit nicht als Intent-Filter registriert. TRAKUNA übernimmt die Datei und reicht sie über Android Print Framework an den gewählten Druckdienst weiter. WLAN/Bluetooth hängt vom installierten Android-Druckdienst/Treiber und Druckermodell ab; universelle Kompatibilität mit jedem Drucker wird nicht zugesichert.
-
-## Gestaltung
-W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert. Metallisches Waldgrün, Gold, Blitzblau und Kupfer dienen als abgestimmte ergänzende Material- und UI-Akzente.
+Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) an TRAKUNA übergeben. TRAKUNA reicht die Datei über Android Print Framework an einen installierten Druckdienst weiter. WLAN/Bluetooth-Unterstützung hängt vom Android-Druckdienst und Druckermodell ab. Eine universelle Druckerkompatibilität oder eine dedizierte Ein-Drucker-Steuerung ist nicht implementiert.
 
 ## Testbuild
-- Debug-Paket-ID: `at.trakuna.app.test`; Versionsname: `2.0-test`; versionCode 4. Die Testversion überschreibt keine installierte Produktions-App.
-- Live-Scan über Google Code Scanner/Google Play-Dienste; TRAKUNA fordert keine CAMERA-Berechtigung an.
+- Paket-ID: `at.trakuna.app.test`
+- Versionsname: `2.0-test`
+- versionCode: `5`
+- Google Code Scanner über Google Play-Dienste; die App fordert keine CAMERA-Berechtigung an.
+- TEST ONLY; keine Produktionsfreigabe.
 
 ## Datenschutz und Grenzen
-- Paketliste bleibt lokal im privaten App-Speicher; keine Serverübertragung durch TRAKUNA. Ältere Cache-Daten werden beim ersten Start verlustfrei übernommen.
-- Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
-- Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
-- CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.
+- Die Paketliste bleibt lokal im privaten App-Speicher; TRAKUNA synchronisiert sie nicht mit einem Server.
+- Vor der Partnerübergabe muss die Sammelliste ausdrücklich bestätigt werden.
+- Die Portalübergabe erfolgt über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
+- CI-Erfolg belegt keine reale Geräte-, Portal- oder Drucker-Ende-zu-Ende-Abnahme.
 
+## Technischer Aufbau
+Der Android-Quellcode liegt unter `app/` und wird mit Gradle gebaut. GitHub Actions führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus.
 
-## Technischer Projektaufbau
-Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus. Der Workflow enthält keine eingebetteten App-Quelldateien mehr.
+## Aktueller Prüfstatus
+- GitHub Actions Run [#46953728577](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46953728577): erfolgreich für Commit `a2451adbc971d1bba002278d6e675ad60722c586`.
+- Unit-Tests, Android Lint, Debug-APK-Build und Artefaktbereitstellung: erfolgreich.
+- Reale Scanner-, Portal- und physische Drucktests: noch offen.
+- `main` unverändert; PR #36 bleibt Draft.
