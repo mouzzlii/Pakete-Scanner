@@ -522,6 +522,7 @@ class MainActivity : ComponentActivity() {
         var batch by remember { mutableStateOf(loadBatch()) }
         var scannerBusy by remember { mutableStateOf(false) }
         var multiScanCandidates by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+        var multiScanQueue by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
         var multiScanDialogVisible by remember { mutableStateOf(false) }
         var multiScanBusy by remember { mutableStateOf(false) }
         val multiBarcodeOptions = remember {
@@ -715,7 +716,14 @@ class MainActivity : ComponentActivity() {
                 carrier = ""
                 confirmed = false
                 reviewVisible = false
-                status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
+                if (multiScanQueue.isNotEmpty()) {
+                    val nextCandidate = multiScanQueue.first()
+                    multiScanQueue = multiScanQueue.drop(1)
+                    reviewParcel(nextCandidate.first, source = nextCandidate.second)
+                    status = "Paket hinzugefügt · $finalCarrier. Der nächste erkannte Code wird jetzt einzeln geprüft (${multiScanQueue.size} danach noch offen)."
+                } else {
+                    status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
+                }
             } catch (_: Exception) {
                 status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
             }
@@ -737,6 +745,7 @@ class MainActivity : ComponentActivity() {
                                 if (value.isNullOrBlank()) null else value to barcode.format.toSourceLabel()
                             }.distinctBy { it.second + "|" + it.first }
                             multiScanCandidates = found
+                            multiScanQueue = found
                             if (found.isEmpty()) {
                                 status = "Auf diesem Bild wurde kein lesbarer Barcode erkannt. Bitte ein scharfes, vollständiges Etikettenfoto auswählen."
                             } else {
@@ -1370,24 +1379,16 @@ class MainActivity : ComponentActivity() {
                     if (multiScanDialogVisible) {
                         AlertDialog(
                             onDismissRequest = { multiScanDialogVisible = false },
-                            title = { Text("CODES AUF ETIKETT") },
+                            title = { Text("ALLE ERKANNTEN CODES") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Mehrere Codes können zu Kunden-, Auftrags- oder Versanddaten gehören. Wähle nur die echte Sendungsnummer.", style = MaterialTheme.typography.bodySmall, color = Copper)
-                                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Alle erkannten Codes werden nacheinander einzeln geprüft. Jeder bestätigte Sendungscode wird als eigener Eintrag gespeichert. Kunden-, Auftrags- und Rücksende-QR-Codes bitte nicht als Sendungsnummer übernehmen.", style = MaterialTheme.typography.bodySmall, color = Copper)
+                                    LazyColumn(modifier = Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         items(multiScanCandidates) { candidate ->
                                             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Column(Modifier.fillMaxWidth().padding(10.dp)) {
                                                     Text(candidate.second, style = MaterialTheme.typography.labelSmall, color = Gold)
                                                     Text(candidate.first, style = MaterialTheme.typography.bodyMedium, color = TextMain)
-                                                    OutlinedButton(
-                                                        onClick = {
-                                                            multiScanDialogVisible = false
-                                                            reviewParcel(candidate.first, source = candidate.second)
-                                                            if (reviewVisible) status = "Code aus Etikettenfoto zur Prüfung vorgemerkt. Noch nicht übernommen."
-                                                        },
-                                                        modifier = Modifier.fillMaxWidth()
-                                                    ) { Text("DIESEN CODE PRÜFEN") }
                                                 }
                                             }
                                         }
@@ -1395,7 +1396,18 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             confirmButton = {
-                                TextButton(onClick = { multiScanDialogVisible = false }) { Text("SCHLIESSEN") }
+                                TextButton(onClick = {
+                                    multiScanDialogVisible = false
+                                    if (multiScanQueue.isNotEmpty()) {
+                                        val firstCandidate = multiScanQueue.first()
+                                        multiScanQueue = multiScanQueue.drop(1)
+                                        reviewParcel(firstCandidate.first, source = firstCandidate.second)
+                                        status = "Erster von ${multiScanCandidates.size} Codes einzeln zur Prüfung geöffnet. Nach Übernahme folgt automatisch der nächste."
+                                    }
+                                }) { Text("ALLE EINZELN PRÜFEN") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { multiScanDialogVisible = false; multiScanQueue = emptyList() }) { Text("ABBRECHEN") }
                             }
                         )
                     }
