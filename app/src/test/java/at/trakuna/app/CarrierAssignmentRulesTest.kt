@@ -190,16 +190,15 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
-    fun parsesDpdCode128WithUnseenRoutingIdentificationTag() {
+    fun keepsDpdCode128WithUnknownRoutingDatabaseTagForManualReview() {
         val payload = "X0004030" + "0".repeat(20)
         val result = CarrierAssignmentRules.resolve(
             payload,
             "Barcode:CODE_128",
             allowedCarriers = providers
         )
-        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
-        assertEquals("DPD", result.carrier)
-        assertEquals("00000000000000", result.code)
+        assertEquals(CarrierAssignmentStatus.NEEDS_MANUAL, result.status)
+        assertNull(result.carrier)
     }
 
     @Test
