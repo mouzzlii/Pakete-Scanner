@@ -81,14 +81,12 @@ object CarrierCodeMatcher {
 
     /**
      * Returns a carrier only when the format is sufficiently distinctive.
-     * An isolated eight-character mixed alphanumeric value is a GLS TrackID
-     * candidate, but that shape is not unique enough for automatic assignment.
+     * Isolated eight-character alphanumeric values are intentionally not inferred.
      */
     fun suggest(raw: String): String? {
         val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
         // Numeric carrier identifiers often overlap: a nine-digit UPS
-        // format, ten-digit DHL AWB, and eleven-digit GLS/DHL parcel number
-        // cannot be proven from length alone.
+        // format and ten-digit DHL AWB cannot be proven from length alone.
         val looksLikeAmbiguousNumericParcelNumber = Regex("^[0-9]{9,11}$").matches(code)
         if (Regex("^[A-Z0-9]{8}$").matches(code) || looksLikeAmbiguousNumericParcelNumber) return null
         return candidates(raw).singleOrNull()
@@ -183,9 +181,7 @@ object CarrierCodeMatcher {
         // may extract a shipment ID from a 2D payload.
         if (source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return null
 
-        // Code 39 is a possible GLS TrackID/reference field but is never
-        // sufficient for automatic carrier inference. Its candidate handling
-        // is performed by candidatesForScan() and requires manual confirmation.
+        // Code 39 is not accepted as shipment evidence in the current reset.
         if (source == "Barcode:CODE_39") return null
 
         // No other scanner symbology may fall through to generic number
