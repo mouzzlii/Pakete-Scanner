@@ -702,6 +702,12 @@ class MainActivity : ComponentActivity() {
             if (ParcelBatchRules.alreadyCollected(batch, finalCode)) {
                 status = "Dieses Paket ist bereits in der Sammelliste."
                 reviewVisible = false
+                if (multiScanQueue.isNotEmpty()) {
+                    val nextCandidate = multiScanQueue.first()
+                    multiScanQueue = multiScanQueue.drop(1)
+                    reviewParcel(nextCandidate.first, source = nextCandidate.second)
+                    if (!reviewVisible) multiScanQueue = emptyList()
+                }
                 return
             }
             val newParcel = ParcelEntry(UUID.randomUUID().toString(), finalCode, finalCarrier)
