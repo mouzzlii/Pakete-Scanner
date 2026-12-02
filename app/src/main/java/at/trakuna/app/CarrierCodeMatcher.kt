@@ -141,7 +141,13 @@ object CarrierCodeMatcher {
             // Keep only the specifically confirmed Austrian GLS samples as
             // direct matches. A generic 11-digit value is ambiguous with DHL
             // AWBs and must be selected by the operator.
-            if (source == "Barcode:CODE_128" && code128Value == "31220879741") {
+            if (
+                source == "Barcode:CODE_128" &&
+                code128Value in setOf("31220879741", "38217720195")
+            ) {
+                // Both values are explicitly confirmed from the user's real GLS labels.
+                // Keep the exception exact: generic 11-digit Code 128 values remain
+                // ambiguous with DHL and must never be assigned by length alone.
                 return CarrierPayloadMatch("GLS", code128Value)
             }
             if (source == "Barcode:CODE_128") {
