@@ -180,7 +180,7 @@ object CarrierCodeMatcher {
         val normalized = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
         // For 2D payloads, require explicit GLS/ShipIT context. A coincidental
         // Z-prefixed token inside an unrelated QR code is not carrier proof.
-        if (source != "Barcode:CODE_128" &&
+        if (source !in setOf("Barcode:CODE_128", "Barcode:CODE_39", "Barcode:CODE_93") &&
             !normalized.contains("GLS") &&
             !normalized.contains("SHIPIT")
         ) return null
