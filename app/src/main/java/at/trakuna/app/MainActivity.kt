@@ -62,7 +62,10 @@ data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
 object ParcelCodeNormalizer {
     fun normalize(raw: String): String {
-        if (raw.length > 160 || raw.any { it.isISOControl() }) return ""
+        if (
+            raw.toByteArray(Charsets.UTF_8).size > CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES ||
+            raw.any { it.isISOControl() }
+        ) return ""
         var value = raw.trim().uppercase(Locale.ROOT)
         listOf("]Q3", "]C1", "]C0", "]D2", "(00)").forEach { prefix ->
             if (value.startsWith(prefix)) value = value.removePrefix(prefix)
@@ -304,7 +307,9 @@ class MainActivity : ComponentActivity() {
         var menu by remember { mutableStateOf(false) }
         var confirmed by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("") }
+        var searchQuery by remember { mutableStateOf("") }
         val grouped = ParcelBatchRules.groupByPartner(batch)
+        val visibleBatch = batch.filter { ParcelSearchRules.matches(it, searchQuery) }
 
         fun addParcel(raw: String, source: String? = null, manualCarrier: String? = null) {
             val assignment = CarrierAssignmentRules.resolve(
@@ -449,8 +454,17 @@ class MainActivity : ComponentActivity() {
                     if (batch.isEmpty()) {
                         Text("Noch keine Pakete gescannt.", style = MaterialTheme.typography.bodySmall)
                     } else {
-                        LazyColumn(Modifier.height(220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(batch, key = { it.id }) { item ->
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Sendung oder Anbieter suchen") },
+                            singleLine = true
+                        )
+                        if (visibleBatch.isEmpty()) {
+                            Text("Keine passenden Sendungen gefunden.", style = MaterialTheme.typography.bodySmall)
+                        } else LazyColumn(Modifier.height(220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(visibleBatch, key = { it.id }) { item ->
                                 Card(shape = RoundedCornerShape(10.dp)) {
                                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         var itemMenu by remember(item.id) { mutableStateOf(false) }

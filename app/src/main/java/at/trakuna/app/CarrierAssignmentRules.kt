@@ -19,8 +19,8 @@ data class CarrierAssignmentResult(
 
 /**
  * Single fail-closed entry point for scanner and manual parcel assignment.
- * Ambiguous formats remain unassigned until the operator explicitly selects
- * a carrier. A manual selection may not contradict a unique scanner match.
+ * Raw payloads are bounded separately from the canonical tracking number:
+ * a structured QR payload may be long while its extracted ID is short.
  */
 object CarrierAssignmentRules {
     private val supportedSources = setOf(
@@ -39,44 +39,57 @@ object CarrierAssignmentRules {
         manualCarrier: String? = null,
         allowedCarriers: Set<String>
     ): CarrierAssignmentResult {
-        if (raw.length > 160 || raw.any { it.isISOControl() }) {
+        if (
+            raw.toByteArray(Charsets.UTF_8).size > CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES ||
+            raw.any { it.isISOControl() }
+        ) {
             return CarrierAssignmentResult(
-                CarrierAssignmentStatus.INVALID, "", message = "Barcode ist ungültig oder zu lang."
-            )
-        }
-
-        val normalized = ParcelCodeNormalizer.normalize(raw)
-        if (normalized.isBlank() || normalized.length > 120) {
-            return CarrierAssignmentResult(
-                CarrierAssignmentStatus.INVALID, normalized, message = "Kein gültiger Barcode-Inhalt."
+                CarrierAssignmentStatus.INVALID, "", message = "Barcode-Payload ist ungültig oder größer als 4 KB."
             )
         }
 
         if (source != null && source !in supportedSources) {
             return CarrierAssignmentResult(
-                CarrierAssignmentStatus.INVALID, normalized, message = "Barcodeformat wird nicht als Paketetikett unterstützt."
+                CarrierAssignmentStatus.INVALID, "", message = "Barcodeformat wird nicht als Paketetikett unterstützt."
+            )
+        }
+
+        CarrierCodeMatcher.rejectionReason(raw)?.let {
+            return CarrierAssignmentResult(
+                CarrierAssignmentStatus.INVALID, "", message = it
             )
         }
 
         val is2d = source != null && source in twoDimensionalSources
         if (is2d && CarrierCodeMatcher.isUnresolved2dPayload(raw, source.orEmpty())) {
             return CarrierAssignmentResult(
-                CarrierAssignmentStatus.INVALID, normalized, message = "2D-Code enthält keine eindeutig bestätigte Sendungsnummer."
+                CarrierAssignmentStatus.INVALID, "", message = "2D-Code enthält keine eindeutig bestätigte Sendungsnummer."
             )
         }
 
+        // Parse the full scanner payload before enforcing the 120-character
+        // limit on the extracted, canonical shipment number.
         val parsed = if (source != null) {
             CarrierCodeMatcher.resolvePayload(raw, source)
         } else {
-            CarrierCodeMatcher.resolvePayload(normalized)
+            CarrierCodeMatcher.resolvePayload(raw)
         }
-        val detected = parsed?.carrier ?: if (!is2d) CarrierCodeMatcher.suggest(normalized) else null
+        val canonicalCode = parsed?.code ?: ParcelCodeNormalizer.normalize(raw)
+        if (canonicalCode.isBlank() || canonicalCode.length > 120) {
+            return CarrierAssignmentResult(
+                CarrierAssignmentStatus.INVALID,
+                canonicalCode,
+                message = "Keine gültige Sendungsnummer erkannt oder extrahiert."
+            )
+        }
+
+        val detected = parsed?.carrier ?: if (!is2d) CarrierCodeMatcher.suggest(canonicalCode) else null
         val selected = manualCarrier?.takeIf { it in allowedCarriers }
 
         if (detected != null && detected !in allowedCarriers) {
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.INVALID,
-                parsed?.code ?: normalized,
+                canonicalCode,
                 detectedCarrier = detected,
                 selectedCarrier = selected,
                 message = "Erkannter Paketdienst ist in dieser App nicht freigeschaltet."
@@ -86,7 +99,7 @@ object CarrierAssignmentRules {
         if (detected != null && selected != null && detected != selected) {
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.CONFLICT,
-                parsed?.code ?: normalized,
+                canonicalCode,
                 detectedCarrier = detected,
                 selectedCarrier = selected,
                 message = "Erkennung ergibt $detected, ausgewählt ist $selected. Bitte Etikett prüfen; nichts gespeichert."
@@ -97,12 +110,12 @@ object CarrierAssignmentRules {
         if (assigned == null) {
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.NEEDS_MANUAL,
-                parsed?.code ?: normalized,
+                canonicalCode,
                 message = "Paketnummer erfasst, Paketdienst aber nicht eindeutig. Bitte manuell auswählen und prüfen."
             )
         }
 
-        val finalCode = parsed?.code ?: CarrierCodeMatcher.parcelNumberFor(normalized, assigned)
+        val finalCode = parsed?.code ?: CarrierCodeMatcher.parcelNumberFor(raw, assigned)
         if (finalCode.isBlank() || finalCode.length > 120) {
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.INVALID, finalCode, message = "Erkannte Sendungsnummer ist ungültig."

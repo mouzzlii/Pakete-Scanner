@@ -18,9 +18,12 @@ class ParcelCodeNormalizerTest {
         assertEquals("Z4EIOR5P", ParcelCodeNormalizer.normalize("]Q3Z4EIOR5P"))
     }
 
-    @Test fun rejectsControlCharactersAndExcessivelyLongCodes() {
+    @Test fun enforcesFourKilobytesInUtf8Bytes() {
         assertEquals("", ParcelCodeNormalizer.normalize("ABC\n123"))
-        assertEquals("", ParcelCodeNormalizer.normalize("A".repeat(161)))
+        assertEquals(CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES,
+            ParcelCodeNormalizer.normalize("A".repeat(CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES)).length)
+        assertEquals("", ParcelCodeNormalizer.normalize("A".repeat(CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES + 1)))
+        assertEquals("", ParcelCodeNormalizer.normalize("ä".repeat(2049)))
     }
 
     @Test fun duplicateIsDetectedAcrossTheWholeBatch() {

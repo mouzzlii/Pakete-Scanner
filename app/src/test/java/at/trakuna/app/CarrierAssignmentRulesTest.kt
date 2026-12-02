@@ -2,6 +2,7 @@ package at.trakuna.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarrierAssignmentRulesTest {
@@ -82,6 +83,32 @@ class CarrierAssignmentRulesTest {
             "1234567890123", "Barcode:EAN_13", allowedCarriers = providers
         )
         assertEquals(CarrierAssignmentStatus.INVALID, retail.status)
+    }
+
+    @Test
+    fun parsesLongStructuredHermesQrBeforeApplyingCanonicalCodeLengthLimit() {
+        val payload = "HERMES SHOP2SHOP " + "INFO ".repeat(40) + "1041600000000000000000"
+        assertTrue(payload.length > 160)
+        val result = CarrierAssignmentRules.resolve(payload, "QR-Code", allowedCarriers = providers)
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
+        assertEquals("Hermes", result.carrier)
+        assertEquals("1041600000000000000000", result.code)
+    }
+
+    @Test
+    fun rejectsDpdPinInsteadOfSavingItAsAShipmentNumber() {
+        val result = CarrierAssignmentRules.resolve(
+            "P123456789012", "Barcode:CODE_128", "DPD", providers
+        )
+        assertEquals(CarrierAssignmentStatus.INVALID, result.status)
+        assertEquals(true, result.message.contains("DPD-PIN"))
+    }
+
+    @Test
+    fun rejectsRawPayloadsAboveFourKilobytes() {
+        val payload = "HERMES SHOP2SHOP " + "INFO ".repeat(900) + "1041600000000000000000"
+        val result = CarrierAssignmentRules.resolve(payload, "QR-Code", allowedCarriers = providers)
+        assertEquals(CarrierAssignmentStatus.INVALID, result.status)
     }
 
     @Test

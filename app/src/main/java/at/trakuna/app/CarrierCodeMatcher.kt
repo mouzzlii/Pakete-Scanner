@@ -10,6 +10,16 @@ package at.trakuna.app
 data class CarrierPayloadMatch(val carrier: String, val code: String)
 
 object CarrierCodeMatcher {
+    const val MAX_RAW_PAYLOAD_BYTES = 4096
+
+    fun rejectionReason(raw: String): String? {
+        val code = ParcelCodeNormalizer.normalize(raw)
+        if (Regex("^P[0-9]{12}$").matches(code)) {
+            return "Das ist eine DPD-PIN (P + 12 Ziffern), keine Sendungsnummer. Bitte den Paketbarcode scannen oder die tatsächliche Sendungsnummer manuell eingeben."
+        }
+        return null
+    }
+
     fun candidates(raw: String): Set<String> {
         // Scanner libraries may prepend AIM symbology identifiers (e.g. ]Q3 for QR).
         // Strip the identifier before normalization so the same shipment format
@@ -172,7 +182,11 @@ object CarrierCodeMatcher {
             // format. Restrict automatic assignment to that distinctive
             // Code 128/39 shape; other mixed values and numeric 11-digit
             // ParcelNumbers remain manual because their formats overlap.
-            if (code128Value.matches(Regex("^Z[A-Z0-9]{7}$"))) {
+            if (
+                code128Value.matches(Regex("^Z[A-Z0-9]{7}$")) &&
+                code128Value.any(Char::isLetter) &&
+                code128Value.any(Char::isDigit)
+            ) {
                 return CarrierPayloadMatch("GLS", code128Value)
             }
             if (source == "Barcode:CODE_128") {

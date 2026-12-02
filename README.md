@@ -7,11 +7,11 @@ TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe
 2. Erfasste Pakete lokal im App-Cache sammeln.
 3. Die Paketdienstzuordnung aus Barcodeformat und eindeutigen Nummernregeln automatisch vorschlagen; mehrdeutige Nummern bleiben offen und werden manuell zugeordnet.
 4. Die Sammelliste ausdrücklich bestätigen.
-5. Die Pakete je Partnergruppe an das jeweilige Geschäftskundenportal weitergeben. Die Nummern der Gruppe werden gemeinsam in die Zwischenablage kopiert; das Portal wird geöffnet. Eine automatische Eingabe in fremde Webseiten wird nicht behauptet.
+5. Die Sendungen in der Liste suchen, prüfen und je Partnergruppe an das jeweilige Geschäftskundenportal übergeben. Die Nummern der Gruppe werden gemeinsam in die Zwischenablage kopiert; das Portal wird geöffnet. Eine automatische Eingabe in fremde Webseiten wird nicht behauptet.
 
 Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Bereich**. Das eigenständige Lagersystem ist ein späteres separates Projekt und gehört nicht zur aktuellen App.
 
-## Partnerportale
+## Sendungsliste durchsuchen\nSendungsnummern werden auch dann gefunden, wenn Leerzeichen oder Bindestriche unterschiedlich gesetzt sind. Paketdienstnamen können ebenfalls gesucht werden. Überlange oder ungültige Suchanfragen werden verworfen.\n\n## Partnerportale
 | Partner | Geschäftskundenportal |
 |---|---|
 | Österreichische Post | https://plc.post.at/ |
@@ -31,7 +31,7 @@ Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) a
 W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert. Metallisches Waldgrün, Gold, Blitzblau und Kupfer dienen als abgestimmte ergänzende Material- und UI-Akzente.
 
 ## Testbuild
-- Debug-Paket-ID: `at.trakuna.app.test`; Versionsname: `2.0-test`; die Testversion überschreibt keine installierte Produktions-App.
+- Debug-Paket-ID: `at.trakuna.app.test`; Versionsname: `2.0-test`; versionCode 3. Die Testversion überschreibt keine installierte Produktions-App.
 - Live-Scan über Google Code Scanner/Google Play-Dienste; TRAKUNA fordert keine CAMERA-Berechtigung an.
 
 ## Datenschutz und Grenzen
