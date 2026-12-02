@@ -64,6 +64,37 @@ private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
+/** A barcode candidate with its center point normalized to the source image (0..1). */
+internal data class MultiScanCandidate(
+    val rawValue: String,
+    val source: String,
+    val centerX: Float?,
+    val centerY: Float?
+) {
+    fun positionLabel(): String {
+        if (centerX == null || centerY == null) return "Position unbekannt"
+        val horizontal = when {
+            centerX < 0.34f -> "links"
+            centerX < 0.67f -> "mittig"
+            else -> "rechts"
+        }
+        val vertical = when {
+            centerY < 0.34f -> "oben"
+            centerY < 0.67f -> "Mitte"
+            else -> "unten"
+        }
+        return "$vertical · $horizontal (${(centerX * 100).toInt()}%, ${(centerY * 100).toInt()}%)"
+    }
+}
+
+internal object MultiScanCandidateRules {
+    fun ordered(candidates: List<MultiScanCandidate>): List<MultiScanCandidate> =
+        candidates.sortedWith(
+            compareBy<MultiScanCandidate> { it.centerY ?: Float.POSITIVE_INFINITY }
+                .thenBy { it.centerX ?: Float.POSITIVE_INFINITY }
+        )
+}
+
 data class WarehouseEntry(
     val parcelId: String,
     val location: String,
@@ -521,8 +552,8 @@ class MainActivity : ComponentActivity() {
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
         var scannerBusy by remember { mutableStateOf(false) }
-        var multiScanCandidates by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
-        var multiScanQueue by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+        var multiScanCandidates by remember { mutableStateOf(emptyList<MultiScanCandidate>()) }
+        var multiScanQueue by remember { mutableStateOf(emptyList<MultiScanCandidate>()) }
         var multiScanDialogVisible by remember { mutableStateOf(false) }
         var multiScanBusy by remember { mutableStateOf(false) }
         val multiBarcodeOptions = remember {
@@ -667,7 +698,7 @@ class MainActivity : ComponentActivity() {
             while (multiScanQueue.isNotEmpty()) {
                 val nextCandidate = multiScanQueue.first()
                 multiScanQueue = multiScanQueue.drop(1)
-                reviewParcel(nextCandidate.first, source = nextCandidate.second)
+                reviewParcel(nextCandidate.rawValue, source = nextCandidate.source)
                 if (reviewVisible) {
                     if (skipped > 0) {
                         status = "$skipped nicht sicher prüfbare(r) Code(s) übersprungen. Der nächste lesbare Code wird einzeln geprüft."
@@ -764,10 +795,18 @@ class MainActivity : ComponentActivity() {
                         .addOnSuccessListener { barcodes ->
                             val found = barcodes.mapNotNull { barcode ->
                                 val value = barcode.rawValue ?: barcode.displayValue
-                                if (value.isNullOrBlank()) null else value to barcode.format.toSourceLabel()
-                            }.distinctBy { it.second + "|" + it.first }
-                            multiScanCandidates = found
-                            multiScanQueue = found
+                                if (value.isNullOrBlank()) {
+                                    null
+                                } else {
+                                    val bounds = barcode.boundingBox
+                                    val centerX = bounds?.let { (it.exactCenterX() / image.width).coerceIn(0f, 1f) }
+                                    val centerY = bounds?.let { (it.exactCenterY() / image.height).coerceIn(0f, 1f) }
+                                    MultiScanCandidate(value, barcode.format.toSourceLabel(), centerX, centerY)
+                                }
+                            }.distinctBy { it.source + "|" + it.rawValue }
+                            val orderedFound = MultiScanCandidateRules.ordered(found)
+                            multiScanCandidates = orderedFound
+                            multiScanQueue = orderedFound
                             if (found.isEmpty()) {
                                 status = "Auf diesem Bild wurde kein lesbarer Barcode erkannt. Bitte ein scharfes, vollständiges Etikettenfoto auswählen."
                             } else {
@@ -1409,8 +1448,8 @@ class MainActivity : ComponentActivity() {
                                         items(multiScanCandidates) { candidate ->
                                             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                                                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                                    Text(candidate.second, style = MaterialTheme.typography.labelSmall, color = Gold)
-                                                    Text(candidate.first, style = MaterialTheme.typography.bodyMedium, color = TextMain)
+                                                    Text("${candidate.source} · ${candidate.positionLabel()}", style = MaterialTheme.typography.labelSmall, color = Gold)
+                                                    Text(candidate.rawValue, style = MaterialTheme.typography.bodyMedium, color = TextMain)
                                                 }
                                             }
                                         }
