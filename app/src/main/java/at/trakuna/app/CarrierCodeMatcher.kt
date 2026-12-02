@@ -152,23 +152,11 @@ object CarrierCodeMatcher {
         source: String,
         evidenceCarrier: String? = null
     ): Boolean {
-        val linearParcelFormats = setOf("Barcode:CODE_128", "Barcode:CODE_39")
         val twoDimensionalFormats = setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")
-        // OCR must never turn an arbitrary customer/order/return 2D code into a parcel ID.
         if (source in twoDimensionalFormats) return resolvePayload(raw, source) != null
-        if (source !in linearParcelFormats) return false
-        val normalized = ParcelCodeNormalizer.normalize(raw)
-        if (normalized.isBlank() || normalized.length !in 8..28) return false
-
-        // A complete parser match is strongest. Otherwise nearby OCR may resolve
-        // only a carrier compatible with the code's known format family.
-        if (resolvePayload(raw, source) != null) return true
-        val existingCandidates = candidates(normalized)
-        val isGlsTrackIdShape =
-            evidenceCarrier == "GLS" &&
-                Regex("^[A-Z0-9]{8}$").matches(normalized)
-        return evidenceCarrier != null &&
-            (evidenceCarrier in existingCandidates || isGlsTrackIdShape)
+        val scanCandidates = candidatesForScan(raw, source)
+        return if (evidenceCarrier == null) scanCandidates.isNotEmpty()
+        else evidenceCarrier in scanCandidates
     }
 
     /**
