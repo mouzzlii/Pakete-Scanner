@@ -132,7 +132,7 @@ object CarrierAssignmentRules {
             } else emptyList()
             val message = when {
                 candidates.isNotEmpty() && "GLS" in candidates ->
-                    "Barcode gelesen. Die GLS-Primärnummer (11/12 Ziffern) ist möglich, überschneidet sich aber mit ${candidates.filterNot { it == "GLS" }.joinToString(", ")}. Bitte Paketdienst bestätigen."
+                    "Barcode gelesen. Eine numerische GLS-Primary1D-Paketnummer ist möglich, überschneidet sich aber mit ${candidates.filterNot { it == "GLS" }.joinToString(", ")}. Bitte Paketdienst bestätigen."
                 candidates.isNotEmpty() ->
                     "Barcode gelesen. Mögliche Paketdienste: ${candidates.joinToString(", ")}. Bitte Paketdienst anhand des Etiketts auswählen."
                 else ->
