@@ -73,10 +73,14 @@ jobs:
           set -euo pipefail
           manifest="app/src/main/AndroidManifest.xml"
           activity="app/src/main/java/at/trakuna/app/MainActivity.kt"
-          if grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_WIFI_MULTICAST_STATE|ACCESS_WIFI_STATE|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?)' "$manifest"; then
-            echo "::error::Der lokale Scanner-Test darf keine Netzwerk- oder Bluetooth-Berechtigungen deklarieren."
-            exit 1
-          fi
+          for permission in INTERNET ACCESS_NETWORK_STATE CHANGE_WIFI_MULTICAST_STATE ACCESS_WIFI_STATE BLUETOOTH BLUETOOTH_ADMIN BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE; do
+            if grep -E "uses-permission[^>]*android:name=\"android.permission.${permission}\"" "$manifest" | grep -v 'tools:node="remove"' >/dev/null; then
+              echo "::error::Aktive Netzwerk-/Bluetooth-Berechtigung im App-Manifest: ${permission}"
+              exit 1
+            fi
+          done
+          grep -Fq 'android:name="android.permission.INTERNET" tools:node="remove"' "$manifest"
+          grep -Fq 'android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"' "$manifest"
           grep -Fq 'android.permission.CAMERA' "$manifest"
           grep -Fq 'android:name=".GoogleBarcodeScannerActivity"' "$manifest"
           if grep -Eq 'GmsBarcodeScanning|GmsBarcodeScannerOptions|play-services-code-scanner' "$activity" app/build.gradle.kts; then
