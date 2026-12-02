@@ -1631,3 +1631,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private fun Int.toSourceLabel(): String = when (this) {
+    Barcode.FORMAT_QR_CODE -> "QR-Code"
+    Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+    Barcode.FORMAT_PDF417 -> "PDF417"
+    Barcode.FORMAT_AZTEC -> "Aztec"
+    Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
+    Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+    Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+    Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+    Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+    Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+    Barcode.FORMAT_ITF -> "Barcode:ITF"
+    Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+    Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
+    else -> "Barcode:OTHER"
+}
