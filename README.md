@@ -30,10 +30,10 @@ Die App bietet derzeit **keine Sendungsverfolgung** und **keinen Lagerbereich**.
 
 Eindeutige unterstützte Formate können automatisch vorgeschlagen werden. Überlappende numerische Formate bleiben bewusst unzugeordnet und benötigen eine manuelle Auswahl. Widerspricht eine manuelle Auswahl einem eindeutigen Scanner-Treffer, wird die Zuordnung nicht gespeichert. Bei einer Mehrdeutigkeit zeigt TRAKUNA die erkannten möglichen Paketdienste an, statt die Sendung falsch einzuordnen.
 
-Der Scanner nutzt alle von Google ML Kit unterstützten Standardformate: Code 128, Code 39, Code 93, Codabar, EAN, ITF, UPC, QR, Data Matrix, PDF417 und Aztec. Retail-EAN/UPC-Warenbarcodes werden nicht in die Paketliste übernommen. Code 93, Codabar und ITF können gelesen werden, erfordern ohne eindeutiges Carrier-Mapping eine manuelle Paketdienstbestätigung. Der Google Code Scanner liefert einen Code pro Scan; weitere Codes auf demselben Etikett werden einzeln gescannt. Bei Data Matrix muss der Code den Bildmittelpunkt schneiden. Den gewünschten GLS-Primär-2D-Code deshalb gezielt mittig in den Scanbereich halten.
+Der Scanner ist auf Code 128, Code 39, QR, Data Matrix, PDF417 und Aztec begrenzt. EAN-/UPC-Warenbarcodes, Code 93, Codabar und ITF werden bereits von der Kamera nicht angefordert und zusätzlich in der Zuordnungslogik abgewiesen. Code 39 wird nie automatisch zugeordnet; ein passender GLS-Kandidat muss manuell bestätigt werden. Bei mehrdeutigen Code-128-Nummern zeigt TRAKUNA die passenden Kandidaten (GLS ausdrücklich sichtbar) und speichert erst nach Auswahl eines kompatiblen Partners. Die beim Scan erkannte Symbologie bleibt bis zur Bestätigung erhalten, damit eine Referenznummer nicht durch bloße Partnerauswahl zum Paketcode wird. Der Google Code Scanner liefert einen Code pro Scan; weitere Codes auf demselben Etikett werden einzeln gescannt. Bei Data Matrix muss der Code den Bildmittelpunkt schneiden. Den gewünschten GLS-Primär-2D-Code deshalb gezielt mittig in den Scanbereich halten.
 
 ### GLS – Regelwerk v1.0.6 maßgeblich
-Das aktuelle, GLS-spezifische Regelwerk [TRAKUNA-GLS-REGELWERK-v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) ersetzt für GLS alle älteren Projektregeln und Beispiele. Die Regeln unterscheiden TrackID, ParcelNumber, Primary1D/2D, Secondary2D und optionale Zusatzbarcodes; Alt-Heuristiken wie Z-Präfix-Erkennung sind entfernt. GLS ShipIT unterscheidet `TrackID`, `ParcelNumber`, `Primary2D`, `Primary1D` und `Secondary2D`. TRAKUNA extrahiert die achtstellige alphanumerische TrackID automatisch nur aus den unterstützten GLS-Primary2D-Strukturen (DE/AT/CH/NL; Marker AA/CC, dokumentierte AA-Suffixvarianten). Isolierte 8-Zeichen-Codes – auch mit Z-Präfix – werden nicht automatisch zugewiesen. Empfänger-/Adressdaten im Secondary2D sind keine Sendungsnummer. Numerische 11-/12-stellige Primary1D-Kandidaten benötigen wegen Überschneidungen eine manuelle Bestätigung. Optionale Code-39-/EAN-128-Zusatzcodes können laut API TrackID oder Sendungsreferenz enthalten und werden ohne unabhängigen GLS-Kontext nicht automatisch interpretiert. Nicht belegte internationale Speziallayouts bleiben offen.
+Das aktuelle, GLS-spezifische Regelwerk [TRAKUNA-GLS-REGELWERK-v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) ersetzt für GLS alle älteren Projektregeln und Beispiele. Die Regeln unterscheiden TrackID, ParcelNumber, Primary1D/2D, Secondary2D und optionale Zusatzbarcodes; Alt-Heuristiken wie Z-Präfix-Erkennung sind entfernt. GLS ShipIT unterscheidet `TrackID`, `ParcelNumber`, `Primary2D`, `Primary1D` und `Secondary2D`. TRAKUNA extrahiert die achtstellige alphanumerische TrackID automatisch nur aus den unterstützten GLS-Primary2D-Strukturen (DE/AT/CH/NL; Marker AA/CC, dokumentierte AA-Suffixvarianten). Isolierte 8-Zeichen-Codes – auch mit Z-Präfix – werden nicht automatisch zugewiesen. Eine gemischte 8-Zeichen-Kennung aus Buchstaben und Ziffern kann als GLS-Kandidat erscheinen; ohne Primary2D-Kontext muss sie manuell bestätigt werden. Empfänger-/Adressdaten im Secondary2D sind keine Sendungsnummer. Numerische 11-/12-stellige Primary1D-Kandidaten benötigen wegen Überschneidungen eine manuelle Bestätigung. Optionale Code-39-/EAN-128-Zusatzcodes können laut API TrackID oder Sendungsreferenz enthalten und werden ohne unabhängigen GLS-Kontext nicht automatisch interpretiert. Nicht belegte internationale Speziallayouts bleiben offen.
 
 ### DPD
 Code 128: vollständige 28-Zeichen-Struktur mit 14-stelliger ParcelNumber extrahieren. Die BarcodeID am Anfang stammt aus der DPD-Routingdatenbank; unbekannte Kennungen werden nicht automatisch zugewiesen. Aztec: ISO-15434-Payload mit korrektem `[)>`-Nachrichtenkopf, RS/GS-Feldtrennern und SCAC `GEOP` auswerten. Bei bestätigter manueller DPD-Auswahl wird aus einer strukturell gültigen 28-Zeichenkennung ebenfalls nur die 14-stellige Nummer übernommen.
@@ -47,9 +47,9 @@ Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) a
 ## Testbuild
 - Paket-ID: `at.trakuna.app.test`
 - Versionsname: `2.0-test`
-- versionCode: `8`
+- versionCode: `9`
 - Google Code Scanner über Google Play-Dienste; die App fordert keine CAMERA-Berechtigung an.
-- Scanner-Konfiguration: alle von Google ML Kit unterstützten Standardformate.
+- Scanner-Konfiguration: Code 128, Code 39, QR, Data Matrix, PDF417, Aztec; Warenbarcode- und allgemeine Referenzformate werden herausgefiltert.
 - GLS: offizielle ShipIT-Primary2D-Strukturen aus deutschen, österreichischen, schweizerischen und niederländischen Beispielen; numerische ParcelNumbers und isolierte achtstellige Codes bleiben bei Mehrdeutigkeit manuell.
 - DPD: Code 128 und strukturierter Aztec-/ISO-15434-Payload.
 - Optionale GLS-Code-39-/EAN-128-Referenzcodes werden nicht automatisch als TrackID behandelt.
@@ -58,13 +58,13 @@ Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) a
 
 ## Barcode-Regelwerk
 
-Die bisherigen paketdienstübergreifenden Regeln stehen im [TRAKUNA Carrier Barcode Specs v1.0.3](docs/TRAKUNA-CARRIER-BARCODE-SPECS-v1.0.3.md). Für GLS ist ausschließlich das neuere [GLS-Regelwerk v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) maßgeblich; es überschreibt widersprechende GLS-Aussagen in älteren Dokumenten.
+Die bisherigen paketdienstübergreifenden Regeln stehen im [TRAKUNA Carrier Barcode Specs v1.0.4](docs/TRAKUNA-CARRIER-BARCODE-SPECS-v1.0.4.md). Für GLS ist ausschließlich das neuere [GLS-Regelwerk v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) maßgeblich; es überschreibt widersprechende GLS-Aussagen in älteren Dokumenten.
 
 ## Datenschutz und Grenzen
 - Die Paketliste bleibt lokal im privaten App-Speicher; TRAKUNA synchronisiert sie nicht mit einem Server.
 - Vor der Partnerübergabe muss die Sammelliste ausdrücklich bestätigt werden.
 - Die Portalübergabe erfolgt über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
-- Scanner-Teststand v8: Unit-Tests, Android-Lint und APK-Build werden durch GitHub Actions für den aktuellen Head neu geprüft. Bis zum Abschluss wird kein CI-Erfolg behauptet.
+- Scanner-Teststand v9: Paketlabel-Whitelist, Ablehnung nicht unterstützter Symbologien, GLS-Kandidatenhinweis und Erhalt der Scanner-Symbologie bei manueller Bestätigung werden durch Unit-Tests und CI geprüft.
 - CI-Erfolg belegt keine reale Geräte-, Portal- oder Drucker-Ende-zu-Ende-Abnahme.
 
 ## Technischer Aufbau
@@ -72,6 +72,6 @@ Der Android-Quellcode liegt unter `app/` und wird mit Gradle gebaut. GitHub Acti
 
 ## Aktueller Prüfstatus
 - Der frühere v5-Build [Run #46953728577](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/46953728577) ist erfolgreich; er enthält die neuen Scannerregeln noch nicht.
-- Der v8-Build prüft die GLS-Primary2D-Varianten, Secondary2D-Abweisung, DPD-Code128-/Aztec-Feldextraktion, unbekannte Routingkennungen, manuelle DPD-Auswahl, AIM-Normalisierung und Regressionstests.
+- Der v9-Build prüft GLS-Primary2D-Varianten, Kandidatenanzeige für GLS-1D, Ablehnung nicht unterstützter Symbologien, falsche manuelle Partnerauswahl, Secondary2D-Abweisung, DPD Code128/Aztec, AIM-Normalisierung und Regressionstests.
 - Reale Scanner-, Portal- und physische Drucktests: noch offen.
 - `main` unverändert; PR #36 bleibt Draft.
