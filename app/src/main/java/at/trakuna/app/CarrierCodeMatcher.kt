@@ -271,7 +271,7 @@ object CarrierCodeMatcher {
         // token in every official example considered here. Anchoring at the
         // end of each field prevents extracting an accidental substring from
         // unrelated routing/reference text.
-        val trackIdAtFieldEnd = Regex("([A-Z0-9]{8})AA[A-Z]{0,2}$")
+        val trackIdAtFieldEnd = Regex("([A-Z0-9]{8})(?:AA[A-Z]{0,2}|CC)$")
         val candidates = fields.drop(2)
             .mapNotNull { field -> trackIdAtFieldEnd.find(field)?.groupValues?.get(1) }
             .distinct()
