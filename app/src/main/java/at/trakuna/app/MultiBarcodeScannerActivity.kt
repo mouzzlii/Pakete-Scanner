@@ -58,14 +58,7 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         cameraExecutor = Executors.newSingleThreadExecutor()
         val options = BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(
-                Barcode.FORMAT_CODE_128,
-                Barcode.FORMAT_CODE_39,
-                Barcode.FORMAT_QR_CODE,
-                Barcode.FORMAT_DATA_MATRIX,
-                Barcode.FORMAT_PDF417,
-                Barcode.FORMAT_AZTEC
-            )
+            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
             .enableAllPotentialBarcodes()
             .build()
         scanner = BarcodeScanning.getClient(options)
@@ -211,6 +204,12 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         Barcode.FORMAT_DATA_MATRIX -> "Data Matrix"
         Barcode.FORMAT_PDF417 -> "PDF417"
         Barcode.FORMAT_AZTEC -> "Aztec"
+        Barcode.FORMAT_EAN_13 -> "EAN-13"
+        Barcode.FORMAT_EAN_8 -> "EAN-8"
+        Barcode.FORMAT_UPC_A -> "UPC-A"
+        Barcode.FORMAT_UPC_E -> "UPC-E"
+        Barcode.FORMAT_ITF -> "ITF"
+        Barcode.FORMAT_CODABAR -> "Codabar"
         else -> "Barcode"
     }
 
@@ -221,6 +220,12 @@ class MultiBarcodeScannerActivity : ComponentActivity() {
         Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
         Barcode.FORMAT_PDF417 -> "PDF417"
         Barcode.FORMAT_AZTEC -> "Aztec"
+        Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+        Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+        Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+        Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
+        Barcode.FORMAT_ITF -> "Barcode:ITF"
+        Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
         else -> "Barcode:UNKNOWN"
     }
 
