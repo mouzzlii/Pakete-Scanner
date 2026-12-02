@@ -75,8 +75,19 @@ object CarrierCodeMatcher {
         return matches
     }
 
-    /** Returns a carrier only if the format points to exactly one provider. */
-    fun suggest(raw: String): String? = candidates(raw).singleOrNull()
+    /**
+     * Returns a carrier only when the format is sufficiently distinctive.
+     * An isolated eight-character mixed alphanumeric value is a GLS TrackID
+     * candidate, but that shape is not unique enough for automatic assignment.
+     */
+    fun suggest(raw: String): String? {
+        val code = ParcelCodeNormalizer.normalize(raw.trim().removePrefix("]Q3"))
+        val looksLikeAmbiguousGlsTrackId =
+            Regex("^[A-Z0-9]{8}$").matches(code) &&
+                code.any(Char::isLetter) && code.any(Char::isDigit)
+        if (looksLikeAmbiguousGlsTrackId) return null
+        return candidates(raw).singleOrNull()
+    }
 
     /**
      * A 2D shop-dropoff code is not necessarily a shipment tracking number.
