@@ -62,6 +62,18 @@ object CarrierAssignmentRules {
             )
         }
 
+        // GS1-128 AIM identifier ]C1 marks a GS1 element-string barcode,
+        // not the proprietary DPD routing Code 128 payload. Reject it before
+        // normalization: stripping the AIM prefix can otherwise make its
+        // remaining 28 characters look like a manually confirmable DPD label.
+        if (source == "Barcode:CODE_128" && raw.trimStart().startsWith("]C1", ignoreCase = true)) {
+            return CarrierAssignmentResult(
+                CarrierAssignmentStatus.INVALID,
+                "",
+                message = "GS1-128-Referenzcode ist keine bestätigte Paket-Sendungsnummer."
+            )
+        }
+
         CarrierCodeMatcher.rejectionReason(raw)?.let {
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.INVALID, "", message = it
@@ -94,13 +106,21 @@ object CarrierAssignmentRules {
         // Only user-entered values and explicitly supported parcel-label
         // symbologies reach this point. Retail and general-purpose linear
         // symbologies are rejected above rather than retained as candidates.
-        // Code 39 may contain a GLS TrackID or a customer reference; it is
-        // never sufficient for automatic provider assignment. Code 128 is
-        // the only supported linear format for automatic shape-based rules.
+        // Code 39 is not accepted as shipment evidence. Code 128 is the only
+        // supported linear format for carrier-specific shape-based rules.
         val allowsAutomaticShapeInference = source == null || source == "Barcode:CODE_128"
-        val detected = parsed?.carrier ?: if (!is2d && allowsAutomaticShapeInference) {
+        val detected = parsed?.carrier?.takeIf { it != "GLS" } ?: if (!is2d && allowsAutomaticShapeInference) {
             CarrierCodeMatcher.suggest(canonicalCode)
         } else null
+        if (manualCarrier == "GLS") {
+            return CarrierAssignmentResult(
+                CarrierAssignmentStatus.INVALID,
+                canonicalCode,
+                selectedCarrier = "GLS",
+                message = "GLS-Erkennung und -Zuordnung werden neu aufgebaut und sind vorübergehend deaktiviert."
+            )
+        }
+
         val selected = manualCarrier?.takeIf { it in allowedCarriers }
 
         // A scanned code may only be manually assigned when its symbology and
@@ -156,8 +176,6 @@ object CarrierAssignmentRules {
                 )
             }
             val message = when {
-                "GLS" in candidates ->
-                    "GLS ist ein möglicher Paketpartner. Erkannte Kandidaten: ${candidates.joinToString(", ")}. Die Nummer allein beweist den Anbieter nicht. Bitte GLS am Etikett bestätigen."
                 candidates.isNotEmpty() ->
                     "Barcode gelesen. Mögliche Paketpartner: ${candidates.joinToString(", ")}. Bitte den Dienst anhand des Versandetiketts bestätigen."
                 else ->

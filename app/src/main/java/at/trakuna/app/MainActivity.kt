@@ -20,6 +20,7 @@ import android.print.PrintManager
 import android.provider.Settings
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -37,9 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -54,7 +52,7 @@ private val Night = Color(0xFF050B07)
 private val Panel = Color(0xFF0D1C12)
 private val TextMain = Color(0xFFF2F3EC)
 private val TextMuted = Color(0xFFB4C0B5)
-private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
+private val providers = listOf("Österreichische Post", "Hermes", "DPD", "UPS", "DHL", "FedEx")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
@@ -92,6 +90,14 @@ class MainActivity : ComponentActivity() {
     private var incomingLabel by mutableStateOf<File?>(null)
     private var incomingLabelName by mutableStateOf("")
     private var printMessage by mutableStateOf("")
+    private var scannedCode by mutableStateOf<String?>(null)
+    private var scannedCodeSource by mutableStateOf<String?>(null)
+    private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            scannedCode = result.data?.getStringExtra(MultiBarcodeScannerActivity.EXTRA_RAW_VALUE)
+            scannedCodeSource = result.data?.getStringExtra(MultiBarcodeScannerActivity.EXTRA_SOURCE)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -390,11 +396,19 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        LaunchedEffect(scannedCode) {
+            val raw = scannedCode
+            if (!raw.isNullOrBlank()) {
+                addParcel(raw, source = scannedCodeSource, manualCarrier = null)
+                scannedCode = null
+                scannedCodeSource = null
+            }
+        }
+
         fun partnerUrl(provider: String): String = when (provider) {
             "Österreichische Post" -> "https://plc.post.at/"
             "Hermes" -> "https://www.myhermes.at/geschaeftskunden/uebersicht/"
             "DPD" -> "https://business.dpd.at/"
-            "GLS" -> "https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT"
             "UPS" -> "https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship"
             "DHL" -> "https://www.dhl.com/at-de/home/anmelden.html"
             "FedEx" -> "https://www.fedex.com/de-at/shipping-tools/online-shipping.html"
@@ -414,60 +428,12 @@ class MainActivity : ComponentActivity() {
                     Text("Mehrere Pakete scannen. Paketdienst automatisch erkennen, prüfen und erst nach Bestätigung übergeben.",
                         style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = {
-                        try {
-                            val options = GmsBarcodeScannerOptions.Builder()
-                                // Restrict camera decoding to parcel-label symbologies.
-                                // Retail EAN/UPC, ITF, Codabar and Code 93 are excluded
-                                // because they caused unrelated product/reference codes
-                                // to enter the parcel review flow.
-                                .setBarcodeFormats(
-                                    Barcode.FORMAT_CODE_128,
-                                    Barcode.FORMAT_CODE_39,
-                                    Barcode.FORMAT_QR_CODE,
-                                    Barcode.FORMAT_DATA_MATRIX,
-                                    Barcode.FORMAT_PDF417,
-                                    Barcode.FORMAT_AZTEC
-                                )
-                                .enableAutoZoom()
-                                .build()
-                            GmsBarcodeScanning.getClient(this@MainActivity, options).startScan()
-                                .addOnSuccessListener { result ->
-                                    val scanned = result.rawValue.orEmpty()
-                                    val source = when (result.format) {
-                                        Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
-                                        Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-                                        Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-                                        Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
-                                        Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
-                                        Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-                                        Barcode.FORMAT_ITF -> "Barcode:ITF"
-                                        Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
-                                        Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-                                        Barcode.FORMAT_QR_CODE -> "QR-Code"
-                                        Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-                                        Barcode.FORMAT_PDF417 -> "PDF417"
-                                        Barcode.FORMAT_AZTEC -> "Aztec"
-                                        else -> null
-                                    }
-                                    if (scanned.isBlank()) {
-                                        status = "Kein Barcode gelesen."
-                                    } else if (source == null) {
-                                        status = "Barcodeformat wird nicht als Paketetikett unterstützt."
-                                    } else {
-                                        addParcel(scanned, source = source, manualCarrier = null)
-                                    }
-                                }
-                                .addOnFailureListener {
-                                    status = "Google Code Scanner nicht verfügbar. Prüfe Google Play-Dienste oder gib die Nummer manuell ein."
-                                }
-                        } catch (_: Exception) {
-                            status = "Google Code Scanner nicht verfügbar. Prüfe Google Play-Dienste oder gib die Nummer manuell ein."
-                        }
+                        scanLauncher.launch(Intent(this@MainActivity, MultiBarcodeScannerActivity::class.java))
                     }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                        Text("NÄCHSTES PAKET SCANNEN")
+                        Text("PAKETETIKETT MEHRFACH SCANNEN")
                     }
                     Text(
-                        "Nur Paketlabel-Formate werden gelesen. GLS: möglichst den strukturierten 2D-Primärcode mittig scannen. Numerische 1D-Codes können eine manuelle Partnerbestätigung benötigen.",
+                        "Nur unterstützte Paketlabel-Formate werden gelesen. Nicht eindeutig zuordenbare Codes bleiben unzugeordnet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
