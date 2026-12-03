@@ -62,6 +62,18 @@ object CarrierAssignmentRules {
             )
         }
 
+        // GS1-128 AIM identifier ]C1 marks a GS1 element-string barcode,
+        // not the proprietary DPD routing Code 128 payload. Reject it before
+        // normalization: stripping the AIM prefix can otherwise make its
+        // remaining 28 characters look like a manually confirmable DPD label.
+        if (source == "Barcode:CODE_128" && raw.trimStart().startsWith("]C1", ignoreCase = true)) {
+            return CarrierAssignmentResult(
+                CarrierAssignmentStatus.INVALID,
+                "",
+                message = "GS1-128-Referenzcode ist keine bestätigte Paket-Sendungsnummer."
+            )
+        }
+
         CarrierCodeMatcher.rejectionReason(raw)?.let {
             return CarrierAssignmentResult(
                 CarrierAssignmentStatus.INVALID, "", message = it
