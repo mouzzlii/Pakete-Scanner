@@ -73,7 +73,7 @@ jobs:
           fi
           grep -Fq 'TESTMODUS · KEINE ECHTEN AKTIONEN' "$scanner_source"
           grep -Fq 'Kein Druckauftrag wurde gesendet' "$scanner_source"
-          grep -Fq 'Kein Portal geöffnet' "$scanner_source"
+          grep -Fq 'kein Portal wird geöffnet' "$scanner_source"
           if grep -E 'uses-permission[^>]*android:name="android.permission.CAMERA"' app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"' >/dev/null; then
             echo "::error::Google Code Scanner benötigt keine CAMERA-Berechtigung."
             exit 1
