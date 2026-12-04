@@ -66,6 +66,14 @@ jobs:
           grep -Fq 'android:label="TRAKUNA 2.0 TEST"' app/src/main/AndroidManifest.xml
           grep -Fq 'android:name="android.permission.CAMERA" tools:node="remove"' app/src/main/AndroidManifest.xml
           grep -Fq 'android:name="android.hardware.camera" android:required="false"' app/src/main/AndroidManifest.xml
+          # TEST builds must never regain real clipboard, portal handoff or print actions.
+          if grep -En 'ClipboardManager|ClipData|PrintManager|ACTION_PRINT_SETTINGS|startActivity[[:space:]]*\(|\.print[[:space:]]*\(' "$scanner_source"; then
+            echo "::error::TESTMODUS darf keine echte Portal-, Zwischenablage- oder Druckaktion ausführen."
+            exit 1
+          fi
+          grep -Fq 'TESTMODUS · KEINE ECHTEN AKTIONEN' "$scanner_source"
+          grep -Fq 'Kein Druckauftrag wurde gesendet' "$scanner_source"
+          grep -Fq 'Kein Portal geöffnet' "$scanner_source"
           if grep -E 'uses-permission[^>]*android:name="android.permission.CAMERA"' app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"' >/dev/null; then
             echo "::error::Google Code Scanner benötigt keine CAMERA-Berechtigung."
             exit 1
