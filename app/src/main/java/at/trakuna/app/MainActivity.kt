@@ -1,8 +1,5 @@
 package at.trakuna.app
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Paint
@@ -10,14 +7,6 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Bundle
-import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.print.PageRange
-import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
-import android.print.PrintManager
-import android.provider.Settings
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,7 +30,6 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
@@ -207,71 +195,7 @@ class MainActivity : ComponentActivity() {
 
     private fun printLabel() {
         val file = incomingLabel ?: return
-        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        manager.print("TRAKUNA – Partneretikett", object : PrintDocumentAdapter() {
-            override fun onLayout(
-                oldAttributes: PrintAttributes?,
-                newAttributes: PrintAttributes,
-                cancellationSignal: CancellationSignal,
-                callback: LayoutResultCallback,
-                extras: Bundle?
-            ) {
-                if (cancellationSignal.isCanceled) {
-                    callback.onLayoutCancelled()
-                    return
-                }
-                val info = PrintDocumentInfo.Builder("Paketetikett.pdf")
-                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                    .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
-                    .build()
-                callback.onLayoutFinished(info, true)
-            }
-
-            override fun onWrite(
-                pages: Array<out PageRange>,
-                destination: ParcelFileDescriptor,
-                cancellationSignal: CancellationSignal,
-                callback: WriteResultCallback
-            ) {
-                if (cancellationSignal.isCanceled) {
-                    runCatching { destination.close() }
-                    callback.onWriteCancelled()
-                    return
-                }
-                if (pages.isEmpty()) {
-                    runCatching { destination.close() }
-                    callback.onWriteFinished(emptyArray())
-                    return
-                }
-                if (pages.size != 1 || pages[0] != PageRange.ALL_PAGES) {
-                    runCatching { destination.close() }
-                    callback.onWriteFailed("Teilseiten-Druck wird nicht unterstützt. Bitte „Alle Seiten“ auswählen.")
-                    return
-                }
-                try {
-                    FileInputStream(file).use { input ->
-                        ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
-                            val buffer = ByteArray(8192)
-                            while (true) {
-                                if (cancellationSignal.isCanceled) {
-                                    callback.onWriteCancelled()
-                                    return
-                                }
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                output.write(buffer, 0, count)
-                            }
-                            output.flush()
-                        }
-                    }
-                    if (cancellationSignal.isCanceled) callback.onWriteCancelled()
-                    else callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-                } catch (_: Exception) {
-                    if (cancellationSignal.isCanceled) callback.onWriteCancelled()
-                    else callback.onWriteFailed("Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
-                }
-            }
-        }, PrintAttributes.Builder().build())
+        printMessage = "TESTSIMULATION: Etikett „${file.name}“ erkannt. Kein Druckauftrag wurde gesendet; kein Drucker wurde angesprochen."
     }
 
     private fun cacheFile(): File = ParcelStoreFile.resolve(cacheDir, filesDir)
@@ -410,6 +334,7 @@ class MainActivity : ComponentActivity() {
             Surface(Modifier.fillMaxSize(), color = Night) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Gold)
+                    Text("TESTMODUS · KEINE ECHTEN AKTIONEN", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Gold)
                     Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Gold)
                     Text("Mehrere Pakete scannen. Paketdienst automatisch erkennen, prüfen und erst nach Bestätigung übergeben.",
                         style = MaterialTheme.typography.bodyMedium)
@@ -539,24 +464,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (!confirmed) {
-                            Button(onClick = { confirmed = true; status = "Sammelliste bestätigt. Übergabe an Partner jetzt je Partnergruppe starten." },
+                            Button(onClick = { confirmed = true; status = "TESTSIMULATION: Sammelliste bestätigt. Es wird keine echte Partnerübergabe ausgeführt." },
                                 modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
                                 Text("LISTE PRÜFEN & ÜBERGABE BESTÄTIGEN")
                             }
                         } else {
-                            Text("BESTÄTIGT – PARTNERÜBERGABE", fontWeight = FontWeight.Bold, color = Forest)
-                            Text("Öffne jede Partnergruppe. Die zugehörigen Paketnummern werden gemeinsam kopiert.",
+                            Text("BESTÄTIGT – TESTSIMULATION", fontWeight = FontWeight.Bold, color = Forest)
+                            Text("Wähle eine Partnergruppe, um das Zielportal anzuzeigen. Keine Nummern werden kopiert und kein Portal wird geöffnet.",
                                 style = MaterialTheme.typography.bodySmall)
                             grouped.forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
-                                    val numbers = parcels.joinToString("\n") { it.code }
-                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
-                                    status = "${parcels.size} Nummer(n) für $partner kopiert. Partnerportal wird geöffnet."
-                                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(partnerUrl(partner)))) }
-                                    catch (_: Exception) { status = "Portal nicht geöffnet; Nummern bleiben kopiert." }
+                                    status = "TESTSIMULATION: $partner · ${parcels.size} Paket(e). Zielportal: ${partnerUrl(partner)}. Keine Nummer kopiert, kein Portal geöffnet."
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${partner} · ${parcels.size} Paket(e) übergeben")
+                                    Text("${partner} · ${parcels.size} Paket(e) simulieren")
                                 }
                             }
                             OutlinedButton(onClick = {
@@ -567,18 +487,15 @@ class MainActivity : ComponentActivity() {
                     }
                     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider(color = Gold)
-                    Text("PARTNERETIKETT DRUCKEN", fontWeight = FontWeight.SemiBold, color = Gold)
+                    Text("DRUCKER-TESTSIMULATION", fontWeight = FontWeight.SemiBold, color = Gold)
                     if (incomingLabel != null) {
                         Text("Übernommen: $incomingLabelName", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = { printLabel() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("DRUCKER AUSWÄHLEN & DRUCKEN")
+                            Text("DRUCKVORGANG SIMULIEREN")
                         }
                     } else Text("PDF/Bild aus dem Partnerprogramm über Teilen an TRAKUNA senden.",
                         style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = {
-                        try { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) }
-                        catch (_: Exception) { printMessage = "Druckdienste in Android-Einstellungen verwalten." }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE EINRICHTEN") }
+                    Text("TESTMODUS: Keine Drucker-Verbindung und keine echten Druckaufträge.", style = MaterialTheme.typography.bodySmall)
                     if (printMessage.isNotBlank()) Text(printMessage, style = MaterialTheme.typography.bodySmall)
                 }
             }
