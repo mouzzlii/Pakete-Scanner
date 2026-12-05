@@ -167,7 +167,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
                 WorkflowStatus.HANDOVER_READY -> WorkflowStatus.HANDED_TO_CARRIER
                 else -> null
             }
-            WorkflowType.SHIPMENT_ACCEPT -> when (task.status) {
+            WorkflowType.SHIPMENT_ACCEPT, WorkflowType.CUSTOMER_RETURN -> when (task.status) {
                 WorkflowStatus.SCANNED -> WorkflowStatus.NEEDS_REVIEW
                 WorkflowStatus.NEEDS_REVIEW -> WorkflowStatus.READY
                 WorkflowStatus.READY -> WorkflowStatus.ACCEPTED
@@ -220,6 +220,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
         Text("AUFGABE AUSWÄHLEN", color = WorkspaceGold, fontWeight = FontWeight.Bold)
         val options = listOf(
             WorkflowType.SHIPMENT_ACCEPT to "Kundenpaket annehmen (bereits frankiert)",
+            WorkflowType.CUSTOMER_RETURN to "Kundenretoure annehmen",
             WorkflowType.PARCEL_PICKUP to "Paket an Kunden ausgeben (Abholung)",
             WorkflowType.SHIPMENT_CREATE_FROM_QR to "Versandlabel aus Kunden-QR starten",
             WorkflowType.SHIPMENT_CREATE_AT_COUNTER to "Neuen Versand am Schalter erfassen",
@@ -240,7 +241,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
             OutlinedTextField(recipient, { recipient = it }, Modifier.fillMaxWidth(), label = { Text("Empfängername") }, singleLine = true)
             OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Empfängeradresse") })
         }
-        if (selectedType in setOf(WorkflowType.SHIPMENT_ACCEPT, WorkflowType.SHIPMENT_CREATE_FROM_QR,
+        if (selectedType in setOf(WorkflowType.SHIPMENT_ACCEPT, WorkflowType.CUSTOMER_RETURN, WorkflowType.SHIPMENT_CREATE_FROM_QR,
                 WorkflowType.SHIPMENT_CREATE_AT_COUNTER, WorkflowType.CARRIER_DELIVERY, WorkflowType.CARRIER_COLLECTION)) {
             ExposedDropdownMenuBox(expanded = carrierMenu, onExpandedChange = { carrierMenu = !carrierMenu }) {
                 OutlinedTextField(carrier, {}, Modifier.menuAnchor().fillMaxWidth(), readOnly = true,
