@@ -1,8 +1,5 @@
 package at.trakuna.app
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Paint
@@ -10,14 +7,6 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Bundle
-import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.print.PageRange
-import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
-import android.print.PrintManager
-import android.provider.Settings
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -62,11 +51,19 @@ data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
 object ParcelCodeNormalizer {
     fun normalize(raw: String): String {
-        if (raw.length > 160 || raw.any { it.isISOControl() }) return ""
+        if (
+            raw.toByteArray(Charsets.UTF_8).size > CarrierCodeMatcher.MAX_RAW_PAYLOAD_BYTES ||
+            raw.any { it.isISOControl() }
+        ) return ""
         var value = raw.trim().uppercase(Locale.ROOT)
-        listOf("]Q3", "]C1", "]C0", "]D2", "(00)").forEach { prefix ->
-            if (value.startsWith(prefix)) value = value.removePrefix(prefix)
-        }
+        // AIM/ISO symbology identifiers may be prepended by some scanners.
+        // Remove only recognized three-character identifiers, not arbitrary
+        // text beginning with a bracket.
+        value = value.replace(
+            Regex("""(?i)^\](?:Q[0-6]|D[0-6]|Z[0-9A-C]|L[0-5]|C[0-4]|G0|F[024]|I[013]|A[013457]|E[034])"""),
+            ""
+        )
+        if (value.startsWith("(00)")) value = value.removePrefix("(00)")
         return value.filterNot { it.isWhitespace() || it == '-' }
     }
 }
@@ -199,74 +196,10 @@ class MainActivity : ComponentActivity() {
 
     private fun printLabel() {
         val file = incomingLabel ?: return
-        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        manager.print("TRAKUNA – Partneretikett", object : PrintDocumentAdapter() {
-            override fun onLayout(
-                oldAttributes: PrintAttributes?,
-                newAttributes: PrintAttributes,
-                cancellationSignal: CancellationSignal,
-                callback: LayoutResultCallback,
-                extras: Bundle?
-            ) {
-                if (cancellationSignal.isCanceled) {
-                    callback.onLayoutCancelled()
-                    return
-                }
-                val info = PrintDocumentInfo.Builder("Paketetikett.pdf")
-                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                    .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
-                    .build()
-                callback.onLayoutFinished(info, true)
-            }
-
-            override fun onWrite(
-                pages: Array<out PageRange>,
-                destination: ParcelFileDescriptor,
-                cancellationSignal: CancellationSignal,
-                callback: WriteResultCallback
-            ) {
-                if (cancellationSignal.isCanceled) {
-                    runCatching { destination.close() }
-                    callback.onWriteCancelled()
-                    return
-                }
-                if (pages.isEmpty()) {
-                    runCatching { destination.close() }
-                    callback.onWriteFinished(emptyArray())
-                    return
-                }
-                if (pages.size != 1 || pages[0] != PageRange.ALL_PAGES) {
-                    runCatching { destination.close() }
-                    callback.onWriteFailed("Teilseiten-Druck wird nicht unterstützt. Bitte „Alle Seiten“ auswählen.")
-                    return
-                }
-                try {
-                    FileInputStream(file).use { input ->
-                        ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
-                            val buffer = ByteArray(8192)
-                            while (true) {
-                                if (cancellationSignal.isCanceled) {
-                                    callback.onWriteCancelled()
-                                    return
-                                }
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                output.write(buffer, 0, count)
-                            }
-                            output.flush()
-                        }
-                    }
-                    if (cancellationSignal.isCanceled) callback.onWriteCancelled()
-                    else callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-                } catch (_: Exception) {
-                    if (cancellationSignal.isCanceled) callback.onWriteCancelled()
-                    else callback.onWriteFailed("Etikett konnte nicht an den Android-Druckdienst übergeben werden.")
-                }
-            }
-        }, PrintAttributes.Builder().build())
+        printMessage = "TESTSIMULATION: Etikett „${file.name}“ erkannt. Kein Druckauftrag wurde gesendet; kein Drucker wurde angesprochen."
     }
 
-    private fun cacheFile() = File(cacheDir, "trakuna-parcels-v2.txt")
+    private fun cacheFile(): File = ParcelStoreFile.resolve(cacheDir, filesDir)
 
     private fun loadBatch(): List<ParcelEntry> = try {
         AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
@@ -300,11 +233,15 @@ class MainActivity : ComponentActivity() {
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
         var code by remember { mutableStateOf("") }
+        var codeSource by remember { mutableStateOf<String?>(null) }
+        var suggestedCarriers by remember { mutableStateOf(emptySet<String>()) }
         var carrier by remember { mutableStateOf("") }
         var menu by remember { mutableStateOf(false) }
         var confirmed by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("") }
+        var searchQuery by remember { mutableStateOf("") }
         val grouped = ParcelBatchRules.groupByPartner(batch)
+        val visibleBatch = batch.filter { ParcelSearchRules.matches(it, searchQuery) }
 
         fun addParcel(raw: String, source: String? = null, manualCarrier: String? = null) {
             val assignment = CarrierAssignmentRules.resolve(
@@ -315,19 +252,34 @@ class MainActivity : ComponentActivity() {
             )
             when (assignment.status) {
                 CarrierAssignmentStatus.INVALID -> {
-                    code = ""
+                    // Keep a safe, short identifier and the scanner symbology for
+                    // diagnosis. Never surface long 2D payloads here: they may
+                    // contain recipient names, addresses or routing metadata.
+                    code = assignment.code.takeIf {
+                        it.length in 8..22 && it.matches(Regex("^[A-Z0-9]+$"))
+                    }.orEmpty()
+                    codeSource = source
+                    suggestedCarriers = if (source != null) {
+                        CarrierCodeMatcher.candidatesForScan(raw, source)
+                    } else emptySet()
                     carrier = ""
-                    status = assignment.message
+                    status = if (source != null) {
+                        "${assignment.message} (Scanformat: ${source.removePrefix("Barcode:")})"
+                    } else assignment.message
                     return
                 }
                 CarrierAssignmentStatus.CONFLICT -> {
                     code = assignment.code
+                    codeSource = source
+                    suggestedCarriers = if (source != null) CarrierCodeMatcher.candidatesForScan(raw, source) else emptySet()
                     carrier = assignment.selectedCarrier.orEmpty()
                     status = assignment.message
                     return
                 }
                 CarrierAssignmentStatus.NEEDS_MANUAL -> {
                     code = assignment.code
+                    codeSource = source
+                    suggestedCarriers = if (source != null) CarrierCodeMatcher.candidatesForScan(raw, source) else CarrierCodeMatcher.candidates(assignment.code)
                     carrier = ""
                     status = assignment.message
                     return
@@ -353,6 +305,8 @@ class MainActivity : ComponentActivity() {
                 saveBatch(updated)
                 batch = updated
                 code = ""
+                codeSource = null
+                suggestedCarriers = emptySet()
                 carrier = ""
                 confirmed = false
                 status = assignment.message
@@ -381,12 +335,17 @@ class MainActivity : ComponentActivity() {
             Surface(Modifier.fillMaxSize(), color = Night) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Gold)
+                    Text("TESTMODUS · KEINE ECHTEN AKTIONEN", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Gold)
                     Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Gold)
                     Text("Mehrere Pakete scannen. Paketdienst automatisch erkennen, prüfen und erst nach Bestätigung übergeben.",
                         style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = {
                         try {
                             val options = GmsBarcodeScannerOptions.Builder()
+                                // Restrict camera decoding to parcel-label symbologies.
+                                // Retail EAN/UPC, ITF, Codabar and Code 93 are excluded
+                                // because they caused unrelated product/reference codes
+                                // to enter the parcel review flow.
                                 .setBarcodeFormats(
                                     Barcode.FORMAT_CODE_128,
                                     Barcode.FORMAT_CODE_39,
@@ -403,6 +362,13 @@ class MainActivity : ComponentActivity() {
                                     val source = when (result.format) {
                                         Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
                                         Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+                                        Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+                                        Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+                                        Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+                                        Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+                                        Barcode.FORMAT_ITF -> "Barcode:ITF"
+                                        Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+                                        Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
                                         Barcode.FORMAT_QR_CODE -> "QR-Code"
                                         Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
                                         Barcode.FORMAT_PDF417 -> "PDF417"
@@ -426,7 +392,16 @@ class MainActivity : ComponentActivity() {
                     }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                         Text("NÄCHSTES PAKET SCANNEN")
                     }
-                    OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(),
+                    Text(
+                        "Nur Paketlabel-Formate werden gelesen. GLS: möglichst den strukturierten 2D-Primärcode mittig scannen. Numerische 1D-Codes können eine manuelle Partnerbestätigung benötigen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
+                    OutlinedTextField(code, {
+                        code = it
+                        codeSource = null
+                        suggestedCarriers = CarrierCodeMatcher.candidates(it)
+                    }, Modifier.fillMaxWidth(),
                         label = { Text("Paketnummer manuell eingeben") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                     ExposedDropdownMenuBox(expanded = menu, onExpandedChange = { menu = !menu }) {
@@ -434,11 +409,15 @@ class MainActivity : ComponentActivity() {
                             readOnly = true, label = { Text("Zugehöriger Paketpartner") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menu) })
                         ExposedDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            providers.forEach { p -> DropdownMenuItem(text = { Text(p) },
-                                onClick = { carrier = p; menu = false }) }
+                            (suggestedCarriers.sorted() + providers.filterNot { it in suggestedCarriers }).forEach { p ->
+                                DropdownMenuItem(
+                                    text = { Text(if (p in suggestedCarriers) "$p · möglicher Treffer" else p) },
+                                    onClick = { carrier = p; menu = false }
+                                )
+                            }
                         }
                     }
-                    OutlinedButton(onClick = { addParcel(code, manualCarrier = carrier) }, enabled = code.isNotBlank() && carrier in providers,
+                    OutlinedButton(onClick = { addParcel(code, source = codeSource, manualCarrier = carrier) }, enabled = code.isNotBlank() && carrier in providers,
                         modifier = Modifier.fillMaxWidth()) { Text("MANUELL ZUR LISTE HINZUFÜGEN") }
                     HorizontalDivider(color = Gold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -449,8 +428,17 @@ class MainActivity : ComponentActivity() {
                     if (batch.isEmpty()) {
                         Text("Noch keine Pakete gescannt.", style = MaterialTheme.typography.bodySmall)
                     } else {
-                        LazyColumn(Modifier.height(220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(batch, key = { it.id }) { item ->
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Sendung oder Anbieter suchen") },
+                            singleLine = true
+                        )
+                        if (visibleBatch.isEmpty()) {
+                            Text("Keine passenden Sendungen gefunden.", style = MaterialTheme.typography.bodySmall)
+                        } else LazyColumn(Modifier.height(220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(visibleBatch, key = { it.id }) { item ->
                                 Card(shape = RoundedCornerShape(10.dp)) {
                                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         var itemMenu by remember(item.id) { mutableStateOf(false) }
@@ -477,24 +465,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (!confirmed) {
-                            Button(onClick = { confirmed = true; status = "Sammelliste bestätigt. Übergabe an Partner jetzt je Partnergruppe starten." },
+                            Button(onClick = { confirmed = true; status = "TESTSIMULATION: Sammelliste bestätigt. Es wird keine echte Partnerübergabe ausgeführt." },
                                 modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
                                 Text("LISTE PRÜFEN & ÜBERGABE BESTÄTIGEN")
                             }
                         } else {
-                            Text("BESTÄTIGT – PARTNERÜBERGABE", fontWeight = FontWeight.Bold, color = Forest)
-                            Text("Öffne jede Partnergruppe. Die zugehörigen Paketnummern werden gemeinsam kopiert.",
+                            Text("BESTÄTIGT – TESTSIMULATION", fontWeight = FontWeight.Bold, color = Forest)
+                            Text("Wähle eine Partnergruppe, um das Zielportal anzuzeigen. Keine Nummern werden kopiert und kein Portal wird geöffnet.",
                                 style = MaterialTheme.typography.bodySmall)
                             grouped.forEach { (partner, parcels) ->
                                 OutlinedButton(onClick = {
-                                    val numbers = parcels.joinToString("\n") { it.code }
-                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA – $partner", numbers))
-                                    status = "${parcels.size} Nummer(n) für $partner kopiert. Partnerportal wird geöffnet."
-                                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(partnerUrl(partner)))) }
-                                    catch (_: Exception) { status = "Portal nicht geöffnet; Nummern bleiben kopiert." }
+                                    status = "TESTSIMULATION: $partner · ${parcels.size} Paket(e). Zielportal: ${partnerUrl(partner)}. Keine Nummer kopiert, kein Portal geöffnet."
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${partner} · ${parcels.size} Paket(e) übergeben")
+                                    Text("${partner} · ${parcels.size} Paket(e) simulieren")
                                 }
                             }
                             OutlinedButton(onClick = {
@@ -505,18 +488,15 @@ class MainActivity : ComponentActivity() {
                     }
                     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider(color = Gold)
-                    Text("PARTNERETIKETT DRUCKEN", fontWeight = FontWeight.SemiBold, color = Gold)
+                    Text("DRUCKER-TESTSIMULATION", fontWeight = FontWeight.SemiBold, color = Gold)
                     if (incomingLabel != null) {
                         Text("Übernommen: $incomingLabelName", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = { printLabel() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("DRUCKER AUSWÄHLEN & DRUCKEN")
+                            Text("DRUCKVORGANG SIMULIEREN")
                         }
                     } else Text("PDF/Bild aus dem Partnerprogramm über Teilen an TRAKUNA senden.",
                         style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = {
-                        try { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) }
-                        catch (_: Exception) { printMessage = "Druckdienste in Android-Einstellungen verwalten." }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE EINRICHTEN") }
+                    Text("TESTMODUS: Keine Drucker-Verbindung und keine echten Druckaufträge.", style = MaterialTheme.typography.bodySmall)
                     if (printMessage.isNotBlank()) Text(printMessage, style = MaterialTheme.typography.bodySmall)
                 }
             }

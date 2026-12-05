@@ -1,45 +1,65 @@
 # TRAKUNA 2.0
 
-TRAKUNA ist ein schlanker Mehrfach-Paketscanner mit Sammel- und Partnerübergabe.
+TRAKUNA ist eine Android-Test-App für Paketshops. Sie erfasst Sendungsnummern lokal, schlägt Paketdienste anhand konservativer Barcode-Regeln vor und ermöglicht eine manuelle Prüfung der Sammelliste.
 
-## Kernablauf
-1. Mehrere Paketbarcodes nacheinander scannen oder Nummern manuell ergänzen.
-2. Erfasste Pakete lokal im App-Cache sammeln.
-3. Die Paketdienstzuordnung aus Barcodeformat und eindeutigen Nummernregeln automatisch vorschlagen; mehrdeutige Nummern bleiben offen und werden manuell zugeordnet.
-4. Die Sammelliste ausdrücklich bestätigen.
-5. Die Pakete je Partnergruppe an das jeweilige Geschäftskundenportal weitergeben. Die Nummern der Gruppe werden gemeinsam in die Zwischenablage kopiert; das Portal wird geöffnet. Eine automatische Eingabe in fremde Webseiten wird nicht behauptet.
+## Aktueller Funktionsumfang – TEST ONLY
 
-Es gibt **keine Sendungsverfolgung** in TRAKUNA und **keinen Lager-/Im-Lager-Bereich**. Das eigenständige Lagersystem ist ein späteres separates Projekt und gehört nicht zur aktuellen App.
+1. Paketnummern einzeln mit Google Code Scanner erfassen oder manuell eingeben.
+2. Paketdienst anhand unterstützter Barcode-Strukturen erkennen; mehrdeutige Treffer bleiben bestätigungspflichtig.
+3. Sendungen lokal im privaten App-Speicher sammeln, suchen und nach Paketdienst gruppieren.
+4. Sammelliste ausdrücklich bestätigen und die jeweilige Partnerübergabe ausschließlich simulieren.
+5. PDF-/Bildetiketten aus anderen Apps über Android-Teilen (ACTION_SEND) entgegennehmen und für eine spätere Druckfunktion vorbereiten.
 
-## Partnerportale
-| Partner | Geschäftskundenportal |
+**Wichtig:** Der sichtbare Testmodus führt keine echten Partneraktionen aus. Es werden keine Sendungsnummern in die Zwischenablage kopiert, keine Partnerportale geöffnet, keine Buchungen ausgeführt und keine Druckaufträge gesendet. Die Etikettenannahme ist noch keine Druckfunktion.
+
+## Geschäftskundenportale (derzeit nur Simulationsziele)
+
+| Partner | Zielportal |
 |---|---|
 | Österreichische Post | https://plc.post.at/ |
 | Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
 | DPD | https://business.dpd.at/ |
-| GLS | https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT (YourGLS Login) |
+| GLS | https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT |
 | UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools/ups-campusship |
 | DHL | https://www.dhl.com/at-de/home/anmelden.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
-Eindeutige GLS-TrackID-, Hermes-, DPD- und Post-Formate können automatisch vorgeschlagen werden. Überlappende numerische Längen bleiben bewusst unzugeordnet und benötigen die manuelle Auswahl. Widerspricht eine manuelle Auswahl einem eindeutigen Scanner-Treffer, wird nichts gespeichert. Vor der Partnerübergabe bleibt die Sammelliste sichtbar und muss ausdrücklich bestätigt werden.
+Die URLs werden im Testmodus lediglich angezeigt. Automatisches Ausfüllen fremder Webseiten ist nicht implementiert.
 
-## Etikettendruck
-Partnerprogramme können PDF-/Bildetiketten über Android Teilen (ACTION_SEND) an TRAKUNA übergeben. Das Öffnen aus einem Dateimanager per ACTION_VIEW ist derzeit nicht als Intent-Filter registriert. TRAKUNA übernimmt die Datei und reicht sie über Android Print Framework an den gewählten Druckdienst weiter. WLAN/Bluetooth hängt vom installierten Android-Druckdienst/Treiber und Druckermodell ab; universelle Kompatibilität mit jedem Drucker wird nicht zugesichert.
+## Scanner und Zuordnung
 
-## Gestaltung
-W-PHONE-Technologiesignatur: Das originale W-Symbol und die ursprüngliche Primärfarbe bleiben unverändert. Metallisches Waldgrün, Gold, Blitzblau und Kupfer dienen als abgestimmte ergänzende Material- und UI-Akzente.
+Google Code Scanner wird auf Code 128, Code 39, QR, Data Matrix, PDF417 und Aztec begrenzt. EAN-/UPC-Warenbarcodes, Code 93, Codabar und ITF werden nicht angefordert.
 
-## Testbuild
-- Debug-Paket-ID: `at.trakuna.app.test`; Versionsname: `2.0-test`; die Testversion überschreibt keine installierte Produktions-App.
-- Live-Scan über Google Code Scanner/Google Play-Dienste; TRAKUNA fordert keine CAMERA-Berechtigung an.
+- Eine unterstützte GLS-Primary2D-Struktur kann die TrackID automatisch liefern.
+- Mehrdeutige GLS-1D-Kennungen bleiben manuell bestätigungspflichtig.
+- DPD wird nur anhand einer strukturell passenden vollständigen Kennung erkannt.
+- Hermes und Österreichische Post verwenden dokumentierte Format- und Prüfziffernregeln.
+- Eine manuelle Partnerauswahl darf einen widersprüchlichen Scan nicht in eine Sendung umwandeln.
+- Der Google Code Scanner liefert derzeit **einen Code pro Scanvorgang**. Mehrere Codes auf einem Etikett werden einzeln gescannt; eine automatische räumliche Etikett-Gruppierung und OCR-Feldkorrelation sind noch nicht implementiert.
 
-## Datenschutz und Grenzen
-- Paketliste bleibt lokal im App-Cache; keine Serverübertragung durch TRAKUNA.
-- Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
-- Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
-- CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.
+Für GLS ist ausschließlich [TRAKUNA-GLS-REGELWERK-v1.0.6](docs/TRAKUNA-GLS-REGELWERK-v1.0.6.md) maßgeblich. Das allgemeine Regelwerk steht in [TRAKUNA-CARRIER-BARCODE-SPECS-v1.0.6](docs/TRAKUNA-CARRIER-BARCODE-SPECS-v1.0.6.md).
 
+## Noch nicht implementiert
 
-## Technischer Projektaufbau
-Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der GitHub-Actions-Workflow führt Unit-Tests, Android Lint, APK-Build und APK-Integritätsprüfung aus. Der Workflow enthält keine eingebetteten App-Quelldateien mehr.
+- Echte Portalübergabe oder automatisches Eintragen von Sendungsnummern
+- Ein einzelner konfigurierbarer WLAN-/Bluetooth-Drucker und echte Druckaufträge
+- Automatische Erkennung und Gruppierung aller Codes eines vollständigen Etiketts
+- OCR mit Zuordnung von Tracking-ID, ParcelNumber und Referenzfeldern
+- Sendungsverfolgung und Lagerverwaltung
+
+## Testbuild und Prüfstatus
+
+- Paket-ID: `at.trakuna.app.test`
+- Versionsname: `2.0-test`
+- versionCode: `11`
+- CI-Run [#800](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47362613146): erfolgreich (Unit-Tests, Android Lint, APK-Build, APK-Manifest-/Berechtigungsprüfung und Signaturprüfung).
+- Artefakt: `TRAKUNA-2.0-TEST-v11-Android`; SHA-256 des ZIP-Artefakts: `5b96a9c56ed56e759cad2b44bb338cc94bf846244659f80f5a3dde5a3f647525`.
+- Ein CI-Erfolg belegt keine reale Geräte-, Portal- oder Drucker-Ende-zu-Ende-Abnahme.
+- Ein physischer Android-Scan mit Originaletiketten ist noch offen.
+
+## Datenschutz und Schutzstatus
+
+- Die Sammelliste bleibt lokal im privaten App-Speicher; TRAKUNA synchronisiert sie nicht mit einem Server.
+- Lange 2D-Payloads mit möglichen Empfänger-/Adressdaten werden bei abgewiesenen Scans nicht in der Oberfläche angezeigt.
+- PR #36 bleibt Draft und ungemergt. `main` bleibt unverändert.
+- Keine Produktionsfreigabe und keine echten Portal- oder Druckaktionen.
