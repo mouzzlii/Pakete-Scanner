@@ -70,4 +70,49 @@ class WorkflowStateMachineTest {
     fun timeCannotMoveBackwards() {
         WorkflowStateMachine.transition(workflow(WorkflowType.SHIPMENT_ACCEPT, WorkflowStatus.SCANNED), WorkflowStatus.NEEDS_REVIEW, 99L)
     }
+
+    private fun assertFlow(type: WorkflowType, expected: List<WorkflowStatus>) {
+        var current = workflow(type, expected.first())
+        expected.drop(1).forEachIndexed { index, next ->
+            current = WorkflowStateMachine.transition(current, next, 200L + index)
+        }
+        assertEquals(expected.last(), current.status)
+    }
+
+    @Test fun pickupMustPassReviewAndAuthorizationBeforeCustomerHandover() {
+        assertFlow(WorkflowType.PARCEL_PICKUP, listOf(
+            WorkflowStatus.SCANNED, WorkflowStatus.NEEDS_REVIEW, WorkflowStatus.READY,
+            WorkflowStatus.PICKUP_PENDING, WorkflowStatus.AUTHORIZED, WorkflowStatus.HANDED_TO_CUSTOMER
+        ))
+    }
+
+    @Test fun carrierDeliveryRequiresReviewBeforeReceipt() {
+        assertFlow(WorkflowType.CARRIER_DELIVERY, listOf(
+            WorkflowStatus.SCANNED, WorkflowStatus.NEEDS_REVIEW, WorkflowStatus.READY,
+            WorkflowStatus.RECEIVED
+        ))
+    }
+
+    @Test fun carrierCollectionRequiresHandoverReadyBeforeCompletion() {
+        assertFlow(WorkflowType.CARRIER_COLLECTION, listOf(
+            WorkflowStatus.SCANNED, WorkflowStatus.NEEDS_REVIEW, WorkflowStatus.READY,
+            WorkflowStatus.HANDOVER_READY, WorkflowStatus.HANDED_TO_CARRIER
+        ))
+    }
+
+    @Test fun qrShipmentRequiresLabelAndPrintStagesBeforeAcceptance() {
+        assertFlow(WorkflowType.SHIPMENT_CREATE_FROM_QR, listOf(
+            WorkflowStatus.SCANNED, WorkflowStatus.NEEDS_REVIEW, WorkflowStatus.READY,
+            WorkflowStatus.SUBMITTED, WorkflowStatus.LABEL_RECEIVED, WorkflowStatus.PRINT_SUBMITTED,
+            WorkflowStatus.PRINT_CONFIRMED, WorkflowStatus.ACCEPTED, WorkflowStatus.AWAITING_CARRIER
+        ))
+    }
+
+    @Test fun counterShipmentStartsWithRequiredRecipientData() {
+        assertFlow(WorkflowType.SHIPMENT_CREATE_AT_COUNTER, listOf(
+            WorkflowStatus.DATA_REQUIRED, WorkflowStatus.READY, WorkflowStatus.SUBMITTED,
+            WorkflowStatus.LABEL_RECEIVED, WorkflowStatus.PRINT_SUBMITTED,
+            WorkflowStatus.PRINT_CONFIRMED, WorkflowStatus.ACCEPTED, WorkflowStatus.AWAITING_CARRIER
+        ))
+    }
 }
