@@ -21,6 +21,12 @@ class WorkflowStateMachineTest {
         assertTrue(WorkflowStateMachine.canTransition(WorkflowType.PARCEL_PICKUP, WorkflowStatus.AUTHORIZED, WorkflowStatus.HANDED_TO_CUSTOMER))
     }
 
+    @Test fun customerReturnMustBeReviewedBeforeAcceptance() {
+        assertTrue(WorkflowStateMachine.canTransition(WorkflowType.CUSTOMER_RETURN, WorkflowStatus.SCANNED, WorkflowStatus.NEEDS_REVIEW))
+        assertTrue(WorkflowStateMachine.canTransition(WorkflowType.CUSTOMER_RETURN, WorkflowStatus.READY, WorkflowStatus.ACCEPTED))
+        assertFalse(WorkflowStateMachine.canTransition(WorkflowType.CUSTOMER_RETURN, WorkflowStatus.SCANNED, WorkflowStatus.ACCEPTED))
+    }
+
     @Test fun carrierCollectionRequiresHandoverReady() {
         assertFalse(WorkflowStateMachine.canTransition(WorkflowType.CARRIER_COLLECTION, WorkflowStatus.READY, WorkflowStatus.HANDED_TO_CARRIER))
         assertTrue(WorkflowStateMachine.canTransition(WorkflowType.CARRIER_COLLECTION, WorkflowStatus.HANDOVER_READY, WorkflowStatus.HANDED_TO_CARRIER))
@@ -40,6 +46,7 @@ class WorkflowStateMachineTest {
     @Test fun initialStatusIsDefinedForEveryWorkflow() {
         assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.SHIPMENT_CREATE_FROM_QR))
         assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.SHIPMENT_ACCEPT))
+        assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.CUSTOMER_RETURN))
         assertEquals(WorkflowStatus.DATA_REQUIRED, WorkflowStateMachine.initialStatus(WorkflowType.SHIPMENT_CREATE_AT_COUNTER))
         assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.PARCEL_PICKUP))
         assertEquals(WorkflowStatus.SCANNED, WorkflowStateMachine.initialStatus(WorkflowType.CARRIER_DELIVERY))
