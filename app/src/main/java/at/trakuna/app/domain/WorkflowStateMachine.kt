@@ -38,6 +38,12 @@ object WorkflowStateMachine {
             WorkflowStatus.PICKUP_PENDING to setOf(WorkflowStatus.AUTHORIZED, WorkflowStatus.FAILED),
             WorkflowStatus.AUTHORIZED to setOf(WorkflowStatus.HANDED_TO_CUSTOMER, WorkflowStatus.FAILED)
         ),
+        WorkflowType.CUSTOMER_RETURN to mapOf(
+            WorkflowStatus.SCANNED to setOf(WorkflowStatus.NEEDS_REVIEW),
+            WorkflowStatus.NEEDS_REVIEW to setOf(WorkflowStatus.READY, WorkflowStatus.CANCELLED),
+            WorkflowStatus.READY to setOf(WorkflowStatus.ACCEPTED, WorkflowStatus.CANCELLED),
+            WorkflowStatus.ACCEPTED to setOf(WorkflowStatus.AWAITING_CARRIER)
+        ),
         WorkflowType.CARRIER_DELIVERY to mapOf(
             WorkflowStatus.EXPECTED to setOf(WorkflowStatus.SCANNED),
             WorkflowStatus.SCANNED to setOf(WorkflowStatus.NEEDS_REVIEW),
