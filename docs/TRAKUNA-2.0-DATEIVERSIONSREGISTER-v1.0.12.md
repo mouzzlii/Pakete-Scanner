@@ -51,6 +51,12 @@ Artefakt:
 | Portal- und Drucker-Ende-zu-Ende-Test | Noch offen |
 | Produktionsfreigabe | Nicht erteilt |
 
+## Scanner-Integration
+
+- Analyse von PR #24 abgeschlossen; keine direkte Übernahme wegen divergenter Branch-Historie und inkompatibler Symbologie-/OCR-Regeln.
+- Integrationsplan: [TRAKUNA-2.0-OCR-ETIKETTENSCANNER-INTEGRATIONSPLAN-v1.0.0.md](TRAKUNA-2.0-OCR-ETIKETTENSCANNER-INTEGRATIONSPLAN-v1.0.0.md).
+- Keine OCR- oder Kamera-Implementierung in v1.0.12; bestehender Google Play Services Scanner bleibt unverändert.
+
 ## Schutzregeln
 
 - PR #36 bleibt Draft und ungemergt.
