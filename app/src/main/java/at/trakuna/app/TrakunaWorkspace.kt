@@ -244,7 +244,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
         if (selectedType in setOf(WorkflowType.SHIPMENT_ACCEPT, WorkflowType.CUSTOMER_RETURN, WorkflowType.SHIPMENT_CREATE_FROM_QR,
                 WorkflowType.SHIPMENT_CREATE_AT_COUNTER, WorkflowType.CARRIER_DELIVERY, WorkflowType.CARRIER_COLLECTION)) {
             ExposedDropdownMenuBox(expanded = carrierMenu, onExpandedChange = { carrierMenu = !carrierMenu }) {
-                OutlinedTextField(carrier, {}, Modifier.menuAnchor().fillMaxWidth(), readOnly = true,
+                OutlinedTextField(carrier, {}, Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(), readOnly = true,
                     label = { Text("Paketdienst") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(carrierMenu) })
                 ExposedDropdownMenu(expanded = carrierMenu, onDismissRequest = { carrierMenu = false }) {
                     carriers.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { carrier = option; carrierMenu = false }) }
