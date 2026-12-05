@@ -22,26 +22,17 @@ EAN-8/13, UPC-A/E, ITF, Codabar und Code 93 werden nicht mehr angefordert. Diese
 - Die Symbologie wird beim Scan gespeichert und bis zur Partnerbestätigung beibehalten.
 - Ein später ausgewählter Partner darf einen unpassenden gescannten Code nicht nachträglich in eine Sendungsnummer umwandeln.
 - Retail-/Referenzsymbologien sind nicht als Versandbarcodes zugelassen.
-- Ein AIM-Präfix `]C1` ist kein Partnernachweis. Ein optionaler GLS-EAN-128-Code kann aber laut ShipIT entweder TrackID oder ShipmentReference enthalten. Deshalb darf ein `]C1`-Payload nur dann GLS-Kandidat werden, wenn der normalisierte Inhalt exakt einer bekannten GLS-Kandidatenform entspricht: gemischte 8-Zeichen-TrackID oder 11-/12-stellige numerische Primary1D. Alle anderen `]C1`-Payloads bleiben abgewiesen; keine generische Carriererkennung aus GS1-Text.
 - Ein 2D-Code wird nur akzeptiert, wenn sein vollständiger Payload eine unterstützte carrier-spezifische Struktur erfüllt. Eine zufällige Ziffernfolge im QR-/DataMatrix-Code reicht nicht.
-- Der Google Code Scanner liefert einen Barcode pro Vorgang. Mehrere Codes auf einem Etikett müssen gezielt einzeln gescannt werden. Data Matrix muss den Bildmittelpunkt schneiden.
+- Der eigene CameraX-/ML-Kit-Scanner sammelt mehrere decodierte Barcodes aus aufeinanderfolgenden Kameraframes (bis zu 10 Treffer pro ML-Kit-Bildanalyse-Aufruf). Rohwert, Symbologie und Bildkoordinaten bleiben je Kandidat getrennt; der Nutzer wählt den zu prüfenden Code aus. Nicht decodierte potenzielle Barcodes werden nicht als Sendungsnummer übernommen.
 
-## 3. GLS – maßgebliche Spezialregeln
+## 3. GLS – vorübergehend deaktiviert
 
-Für GLS ist ausschließlich [TRAKUNA-GLS-REGELWERK-v1.0.6](TRAKUNA-GLS-REGELWERK-v1.0.6.md) verbindlich. Die 8-stellige alphanumerische TrackID, Primary1D/ParcelNumber, Primary2D, Secondary2D und optionale Zusatzbarcodes bleiben getrennt.
-
-Bei linearen Codes ohne strukturiertes Primary2D darf GLS lediglich als manueller Kandidat angeboten werden:
-- 8 Zeichen, Buchstaben und Ziffern gemischt: möglicher GLS-TrackID-Kandidat; manuelle Bestätigung erforderlich.
-- 11 oder 12 Ziffern im Code 128: möglicher GLS-Primary1D-/ParcelNumber-Kandidat; manuelle Bestätigung erforderlich.
-- Rein numerische oder rein alphabetische 8-Zeichen-Codes werden nicht als GLS-Kandidat behandelt.
-- Code 39 wird nie automatisch als GLS behandelt; eine gemischte 8-Zeichen-Form kann nur manuell geprüft werden.
-- Eine strukturierte, unterstützte GLS-Primary2D-Nutzlast bleibt die stärkste Grundlage für eine automatische Zuordnung.
+GLS ist bis zum vollständigen Neustart nicht Bestandteil der aktiven Erkennung. Es gibt keine GLS-Kandidaten, keinen GLS-Parser und keine manuelle GLS-Zuordnung. Historische GLS-Dokumente sind außer Kraft. Maßgeblich ist [TRAKUNA-GLS-RESET-v1.0.md](TRAKUNA-GLS-RESET-v1.0.md).
 
 ## 4. Strenge Kandidatenregeln für lineare Barcodes
 
 ### Code 128
 Ein Partnerkandidat wird nur bei folgender konkreter Evidenz angeboten:
-- GLS: gemischte 8-Zeichen-TrackID-Form oder 11-/12-stellige numerische Primary1D-Form; manuell bestätigen.
 - UPS: vollständige 1Z+16 alphanumerische Form oder dokumentierte T+10-Ziffern-Form.
 - Hermes: H+19 Ziffern oder 104160+16 Ziffern.
 - Österreichische Post: vollständiger 22-stelliger IdentCode mit unterstütztem PPC und gültiger Prüfziffer.
@@ -51,7 +42,6 @@ Ein Partnerkandidat wird nur bei folgender konkreter Evidenz angeboten:
 
 ### Code 39
 - Keine automatische Carrierzuordnung.
-- Nur die 8-stellige gemischte GLS-Kandidatenform kann manuell zur Prüfung angeboten werden.
 - Alle anderen Inhalte bleiben abgewiesen.
 
 ## 5. Manuelle Bestätigung und Sicherheit
@@ -65,19 +55,16 @@ Ein Partnerkandidat wird nur bei folgender konkreter Evidenz angeboten:
 
 - Unit-Tests für positive Formate und Negativtests für beliebige 9-/10-/14-stellige Code-128-Nummern.
 - Negativtests für GS1-128-Referenzen und nicht unterstützte Symbologien.
-- GLS-TrackID/Primary1D-Kandidaten werden sichtbar, aber nicht ohne Bestätigung gespeichert.
 - Falsche Partnerauswahl für einen gescannten Code wird zurückgewiesen.
 - CI prüft die Scanner-Whitelist, Unit-Tests, Lint, APK und Berechtigungen.
-- Die CI-Abnahme ersetzt keine realen Android-Scans auf GLS-Etiketten.
+- Die CI-Abnahme ersetzt keine realen Android-Scans auf den jeweils aktivierten Paketpartner-Etiketten.
 
 ## Offizielle Spezifikationsbezüge
 
-- GLS ShipIT REST API und Samples: https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_shipment_processing.html
-- GLS TrackID-/ParcelNumber-Feldvarianten: https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_web_service_requests_samples.html
-- Google Code Scanner: https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner
+- ML Kit Barcode Scanning (gebündeltes Modell): https://developers.google.com/ml-kit/vision/barcode-scanning/android
+- CameraX Release Notes: https://developer.android.com/jetpack/androidx/releases/camera
 - Google ML Kit Barcode Scanning: https://developers.google.com/ml-kit/vision/barcode-scanning/android
 
+## Neustart-Hinweis
 
-## Ergänzung v1.0.6 – GLS-EAN-128 TrackID vs. Referenz
-
-Die GLS ShipIT API erlaubt für optionale EAN-128-/Code-39-Zusatzbarcodes die Auswahl `TRACK_ID` oder `SHIPMENT_REFERENCE`; das GLS-Handbuch bestätigt, dass abhängig von der Labelkonfiguration die TrackID oder eine Referenz gedruckt wird. Ein pauschaler Ausschluss jedes `]C1`-Payloads würde deshalb einen legitimen GLS-TrackID-Zusatzbarcode übersehen. TRAKUNA prüft nun den normalisierten Payload: Nur die gemischte 8-Zeichen-TrackID-Form oder die 11-/12-stellige numerische Primary1D-Form wird als GLS-Kandidat angeboten und muss manuell bestätigt werden. Beliebige GS1-128-Referenzen, Waren- oder Sortierdaten bleiben ausgeschlossen.
+GLS bleibt bis zur neuen, unabhängig verifizierten Spezifikation vollständig deaktiviert. Frühere GLS-Formate und Beispiele sind nicht mehr Bestandteil dieses Dokuments.
