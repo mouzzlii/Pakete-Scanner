@@ -238,6 +238,8 @@ class MainActivity : ComponentActivity() {
         var carrier by remember { mutableStateOf("") }
         var menu by remember { mutableStateOf(false) }
         var confirmed by remember { mutableStateOf(false) }
+        var settingsVisible by remember { mutableStateOf(false) }
+        var customerTasksVisible by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("") }
         var searchQuery by remember { mutableStateOf("") }
         val grouped = ParcelBatchRules.groupByPartner(batch)
@@ -337,6 +339,14 @@ class MainActivity : ComponentActivity() {
                     Text("TRAKUNA", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Gold)
                     Text("TESTMODUS · KEINE ECHTEN AKTIONEN", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Gold)
                     Text("PAKETE SAMMELN", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Gold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { customerTasksVisible = true }, modifier = Modifier.weight(1f)) {
+                            Text("KUNDENAUFGABEN")
+                        }
+                        OutlinedButton(onClick = { settingsVisible = true }, modifier = Modifier.weight(1f)) {
+                            Text("EINSTELLUNGEN")
+                        }
+                    }
                     Text("Mehrere Pakete scannen. Paketdienst automatisch erkennen, prüfen und erst nach Bestätigung übergeben.",
                         style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = {
@@ -501,5 +511,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (settingsVisible) ShopSettingsDialog(onDismiss = { settingsVisible = false })
+        if (customerTasksVisible) CustomerTasksDialog(
+            parcels = batch,
+            onAcceptParcel = { tracking, partner -> addParcel(tracking, manualCarrier = partner) },
+            onDismiss = { customerTasksVisible = false }
+        )
     }
 }
