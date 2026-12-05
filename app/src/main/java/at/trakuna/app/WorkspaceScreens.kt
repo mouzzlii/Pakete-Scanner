@@ -33,8 +33,8 @@ object LocalShopSettingsStore {
     fun save(context: Context, settings: LocalShopSettings): Boolean =
         context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE).edit()
             .putString("shop_name", settings.shopName.trim())
-            .putString("role", settings.role)
-            .putBoolean("test_mode", settings.testMode)
+            .putString("role", "ADMINISTRATOR")
+            .putBoolean("test_mode", true)
             .putString("printer_name", settings.printerName.trim())
             .commit()
 }
@@ -43,16 +43,12 @@ object LocalShopSettingsStore {
 fun ShopSettingsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     var shopName by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf("ADMINISTRATOR") }
-    var testMode by remember { mutableStateOf(true) }
     var printerName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         LocalShopSettingsStore.load(context).let {
             shopName = it.shopName
-            role = it.role
-            testMode = it.testMode
             printerName = it.printerName
         }
     }
@@ -63,22 +59,10 @@ fun ShopSettingsDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(shopName, { shopName = it }, label = { Text("Paketshop-Name") }, singleLine = true)
-                Text("BENUTZERROLLE")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = role == "ADMINISTRATOR", onClick = { role = "ADMINISTRATOR" }, label = { Text("Administrator") })
-                    FilterChip(selected = role == "EMPLOYEE", onClick = { role = "EMPLOYEE" }, label = { Text("Mitarbeiter") })
-                }
-                OutlinedTextField(printerName, { printerName = it }, label = { Text("Bevorzugter Shopdrucker (Name)") }, singleLine = true)
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Testmodus")
-                        Text("Keine echten Partner- oder Druckaktionen", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(checked = testMode, onCheckedChange = { testMode = it })
-                }
-                if (role != "ADMINISTRATOR") {
-                    Text("Mitarbeiter dürfen keine Shop-, Partner- oder Benutzerverwaltung ändern.", style = MaterialTheme.typography.bodySmall)
-                }
+                Text("BENUTZERROLLE: wird künftig zentral vom Shop-Administrator zugewiesen.")
+                OutlinedTextField(printerName, { printerName = it }, label = { Text("Bevorzugter Drucker (Name / Notiz)") }, singleLine = true)
+                Text("TESTMODUS IST FEST AKTIVIERT. Echte Partneraktionen und Druckaufträge bleiben gesperrt, bis die Integrationen geprüft und freigegeben sind.", style = MaterialTheme.typography.bodySmall)
+                Text("Die Druckerangabe speichert nur deine Auswahl/Notiz. Eine Geräteverbindung ist noch nicht eingerichtet.", style = MaterialTheme.typography.bodySmall)
                 if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
             }
         },
@@ -86,7 +70,7 @@ fun ShopSettingsDialog(onDismiss: () -> Unit) {
             TextButton(onClick = {
                 if (shopName.isBlank()) {
                     message = "Bitte einen Paketshop-Namen eingeben."
-                } else if (LocalShopSettingsStore.save(context, LocalShopSettings(shopName, role, testMode, printerName))) {
+                } else if (LocalShopSettingsStore.save(context, LocalShopSettings(shopName, "ADMINISTRATOR", true, printerName))) {
                     onDismiss()
                 } else message = "Einstellungen konnten nicht gespeichert werden."
             }) { Text("SPEICHERN") }
@@ -96,11 +80,24 @@ fun ShopSettingsDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
+object CustomerPickupLedger {
+    private const val FILE = "trakuna_customer_pickups"
+    fun isPickedUp(context: Context, code: String): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getStringSet("codes", emptySet()).orEmpty().contains(code)
+    fun markPickedUp(context: Context, code: String): Boolean {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val updated = prefs.getStringSet("codes", emptySet()).orEmpty().toMutableSet().apply { add(code) }
+        return prefs.edit().putStringSet("codes", updated).commit()
+    }
+}
+
+@Composable
 fun CustomerTasksDialog(
     parcels: List<ParcelEntry>,
     onAcceptParcel: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var selectedTask by remember { mutableStateOf("Paketannahme vom Zusteller") }
     var trackingCode by remember { mutableStateOf("") }
     var carrier by remember { mutableStateOf(providers.first()) }
@@ -156,7 +153,8 @@ fun CustomerTasksDialog(
                         when {
                             trackingCode.isBlank() -> "Sendungsnummer eingeben, um das eingelagerte Paket zu suchen."
                             found == null -> "Kein passendes Paket in der lokalen Paketliste gefunden."
-                            else -> "Gefunden: ${found.carrier} · ${found.code}. Kundenidentität und Abholberechtigung müssen vor der Ausgabe geprüft werden."
+                            CustomerPickupLedger.isPickedUp(context, found.code) -> "Dieses Paket wurde auf diesem Gerät bereits als ausgegeben protokolliert."
+                            else -> "Gefunden: ${found.carrier} · ${found.code}. Vor der Ausgabe Ausweis und Abholberechtigung prüfen."
                         },
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -174,14 +172,18 @@ fun CustomerTasksDialog(
                 when {
                     normalized.isBlank() -> message = "Bitte eine Sendungsnummer eingeben."
                     selectedTask == "Paket an Kunden ausgeben" -> {
-                        if (matchingParcel == null) message = "Paket nicht gefunden. Bitte Sendungsnummer prüfen."
-                        else message = "Paket gefunden. Vor der Ausgabe Ausweis und Abholberechtigung kontrollieren. Die Ausgabe ist noch nicht als erledigt verbucht."
+                        when {
+                            matchingParcel == null -> message = "Paket nicht gefunden. Bitte Sendungsnummer prüfen."
+                            CustomerPickupLedger.isPickedUp(context, matchingParcel.code) -> message = "Dieses Paket ist bereits als ausgegeben protokolliert."
+                            !CustomerPickupLedger.markPickedUp(context, matchingParcel.code) -> message = "Ausgabe konnte nicht sicher gespeichert werden."
+                            else -> message = "Ausgabe protokolliert. Voraussetzung: Identität und Abholberechtigung wurden vor Ort geprüft."
+                        }
                     }
-                    selectedTask == "Kundenretoure / Versand vorbereiten" ->
-                        message = "Sendung erfasst. Bitte im offiziellen Geschäftskundenportal die Retoure bzw. Frankierung durchführen; TRAKUNA bucht nichts automatisch."
                     else -> {
                         onAcceptParcel(normalized, carrier)
-                        message = "Paketannahme wurde an die lokale Paketliste übergeben."
+                        message = if (selectedTask == "Kundenretoure / Versand vorbereiten")
+                            "Sendung zur Vorbereitung in die lokale Paketliste übernommen. Frankierung und Buchung erfolgen ausschließlich im offiziellen Partnerportal."
+                        else "Paketannahme wurde an die lokale Paketliste übergeben."
                     }
                 }
             }) { Text("AUFGABE STARTEN") }
