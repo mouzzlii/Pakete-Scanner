@@ -40,6 +40,35 @@ class CarrierDetectorTest {
     }
 
     @Test
+    fun conflictingQrTrackingParametersAreRejected() {
+        val result = CarrierDetector.assess(
+            "https://example.invalid/parcel?tracking=AB123456789&trackingNumber=CD987654321",
+            BarcodeKind.QR
+        )
+        assertNull(result.trackingNumber)
+    }
+
+    @Test
+    fun unsupportedQrUrlSchemesAreRejected() {
+        val result = CarrierDetector.assess("ftp://example.invalid/parcel?tracking=AB123456789", BarcodeKind.QR)
+        assertNull(result.trackingNumber)
+    }
+
+    @Test
+    fun knownScannerAIMPrefixIsRemovedWithoutChangingTheNumber() {
+        val result = CarrierDetector.assess("]C18721335813708", BarcodeKind.CODE_128)
+        assertEquals("8721335813708", result.trackingNumber)
+        assertEquals(Carrier.GLS, result.suggestedCarrier)
+    }
+
+    @Test
+    fun knownUpsFormatIsOnlyAConfirmationRequiredHint() {
+        val result = CarrierDetector.assess("1Z999AA10123456784", BarcodeKind.CODE_128)
+        assertEquals(Carrier.UPS, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
     fun addressLikeOrAmbiguousQrContentIsRejected() {
         val result = CarrierDetector.assess(
             "Name=Max Mustermann;Address=Hauptstrasse 1;City=Vienna",
