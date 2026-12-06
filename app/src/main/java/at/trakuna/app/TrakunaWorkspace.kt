@@ -505,7 +505,7 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
                             settingsScope.launch {
                                 val result = runCatching {
                                     withContext(Dispatchers.IO) {
-                                        IppPrinterProbe.probe(endpoint.host, endpoint.port, ippPath, ippSecure)
+                                        IppPrinterProbe.probe(endpoint.endpoint.host, endpoint.endpoint.port, ippPath, ippSecure)
                                     }
                                 }
                                 ippStatus = result.fold(
