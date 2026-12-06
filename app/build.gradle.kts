@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "at.trakuna.app"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 35
         versionCode = 41
         versionName = "3.0"
