@@ -16,8 +16,15 @@ class PrinterServiceMetadataTest {
         assertTrue(PrinterServiceMetadataParser.parse("_ipps._tcp.", attrs).secure)
     }
     @Test fun rejectsUnsafeAdvertisedPaths() {
-        val unsafe = mapOf("rp" to "/ipp/../admin?token=x".toByteArray())
-        assertNull(PrinterServiceMetadataParser.parse("_ipp._tcp.", unsafe).resourcePath)
+        val unsafePaths = listOf(
+            "/ipp/../admin?token=x",
+            "/ipp/%2e%2e/admin",
+            "/ipp%2fadmin"
+        )
+        unsafePaths.forEach { path ->
+            val attrs = mapOf("rp" to path.toByteArray())
+            assertNull("Unsafe path was accepted: $path", PrinterServiceMetadataParser.parse("_ipp._tcp.", attrs).resourcePath)
+        }
     }
     @Test fun identifiesNonIppServiceTypesWithoutCallingThemIpp() {
         assertEquals("LPD/LPR", PrinterServiceMetadataParser.parse("_printer._tcp.", emptyMap()).protocolLabel)
