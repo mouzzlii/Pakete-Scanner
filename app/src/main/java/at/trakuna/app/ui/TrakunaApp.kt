@@ -121,6 +121,38 @@ fun TrakunaApp(store: ParcelStore) {
             message = "Bitte eine gültige Sendungsnummer mit mindestens einer Ziffer eingeben."
             return
         }
+
+        if (selectedWork == WorkType.CUSTOMER_QR) {
+            message = "Ein Kunden-QR wird nur lokal geprüft. Bitte die Suchfunktion verwenden; es wird kein neuer Paketvorgang angelegt."
+            return
+        }
+
+        if (selectedWork == WorkType.CUSTOMER_PICKUP || selectedWork == WorkType.COURIER_HANDOVER) {
+            val existing = store.findOpenParcelByTrackingNumber(number)
+            if (existing == null) {
+                storageError = store.storageError()
+                message = "Kein offener lokaler Paketvorgang mit dieser Sendungsnummer gefunden. Es wurde nichts angelegt oder verändert."
+                return
+            }
+            val completed = ParcelWorkflow.complete(existing)
+            if (completed == null || !store.upsertParcel(completed)) {
+                storageError = store.storageError() ?: "Übergabe konnte nicht sicher dokumentiert werden."
+                message = storageError ?: "Übergabe fehlgeschlagen."
+                return
+            }
+            parcels = store.loadParcels()
+            storageError = store.storageError()
+            trackingInput = ""
+            suggestedCarrierName = null
+            message = if (selectedWork == WorkType.CUSTOMER_PICKUP) {
+                "Kundenabholung lokal dokumentiert. Keine externe Carrier-Bestätigung."
+            } else {
+                "Zustellerübergabe lokal dokumentiert. Keine externe Carrier-Bestätigung."
+            }
+            screenName = AppScreen.PARCELS.name
+            return
+        }
+
         if (selectedCarrier == Carrier.UNKNOWN) {
             message = "Bitte DPD, GLS, Hermes oder UPS ausdrücklich auswählen."
             return
@@ -142,6 +174,21 @@ fun TrakunaApp(store: ParcelStore) {
         suggestedCarrierName = null
         message = "Aufgabe lokal verschlüsselt im Testmodus gespeichert."
         screenName = AppScreen.PARCELS.name
+    }
+
+    fun lookupCustomerQr() {
+        val number = CarrierDetector.normalizeTrackingNumber(trackingInput)
+        if (!CarrierDetector.isValidTrackingNumber(number)) {
+            message = "Der QR enthält keine unterstützte Sendungsnummer. Es wurden keine QR-Rohdaten gespeichert."
+            return
+        }
+        val existing = store.findOpenParcelByTrackingNumber(number)
+        storageError = store.storageError()
+        message = if (existing == null) {
+            "Keine passende offene Sendung im lokalen Bestand. Der QR wurde nicht gespeichert."
+        } else {
+            "Lokaler Treffer: ${existing.carrier.label} · ${existing.workType.label} · ${existing.status.label}. Der Vorgang wurde nicht verändert."
+        }
     }
 
     Surface(
@@ -240,11 +287,20 @@ fun TrakunaApp(store: ParcelStore) {
                         message = message,
                         onMessage = { message = it },
                         onAssessment = { assessment ->
-                            assessment.trackingNumber?.let { trackingInput = it }
+                            trackingInput = assessment.trackingNumber.orEmpty()
                             suggestedCarrierName = assessment.suggestedCarrier?.name
-                            message = assessment.message
+                            message = if (selectedWork == WorkType.CUSTOMER_QR) {
+                                if (assessment.trackingNumber == null) {
+                                    "QR erkannt, aber keine unterstützte Sendungsnummer extrahiert. Rohdaten werden nicht gespeichert."
+                                } else {
+                                    "Sendungsnummer aus QR erkannt. Jetzt im lokalen Bestand prüfen; der QR wird nicht gespeichert."
+                                }
+                            } else {
+                                assessment.message
+                            }
                         },
-                        onSave = ::saveParcel
+                        onSave = ::saveParcel,
+                        onLookup = ::lookupCustomerQr
                     )
                     AppScreen.PARCELS -> ParcelsPanel(
                         parcels = parcels,
@@ -369,12 +425,19 @@ private fun ScanPanel(
     message: String,
     onMessage: (String) -> Unit,
     onAssessment: (at.trakuna.app.domain.ScanAssessment) -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    onLookup: () -> Unit
 ) {
     val context = LocalContext.current
-    val options = remember {
-        GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(
+    val isCustomerQr = selectedTask == WorkType.CUSTOMER_QR
+    val isExistingParcelAction = selectedTask == WorkType.CUSTOMER_PICKUP ||
+        selectedTask == WorkType.COURIER_HANDOVER
+    val options = remember(selectedTask) {
+        val builder = GmsBarcodeScannerOptions.Builder()
+        if (isCustomerQr) {
+            builder.setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        } else {
+            builder.setBarcodeFormats(
                 Barcode.FORMAT_CODE_128,
                 Barcode.FORMAT_CODE_39,
                 Barcode.FORMAT_QR_CODE,
@@ -382,8 +445,8 @@ private fun ScanPanel(
                 Barcode.FORMAT_PDF417,
                 Barcode.FORMAT_AZTEC
             )
-            .enableAutoZoom()
-            .build()
+        }
+        builder.enableAutoZoom().build()
     }
     val scanner = remember(context) { GmsBarcodeScanning.getClient(context, options) }
 
@@ -394,7 +457,14 @@ private fun ScanPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(selectedTask.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Text("Scannen oder Sendungsnummer manuell eingeben.", color = Steel)
+        Text(
+            when {
+                isCustomerQr -> "Kunden-QR lesen und ausschließlich mit offenen lokalen Sendungen abgleichen."
+                isExistingParcelAction -> "Vorhandene Sendung suchen. Die lokale Übergabe wird erst nach eindeutiger Übereinstimmung dokumentiert."
+                else -> "Scannen oder Sendungsnummer manuell eingeben."
+            },
+            color = Steel
+        )
         Button(
             onClick = {
                 scanner.startScan()
@@ -424,13 +494,17 @@ private fun ScanPanel(
             label = { Text("Sendungsnummer") },
             singleLine = true
         )
-        CarrierChoice(
-            label = "Paketdienst",
-            selected = selectedCarrier,
-            values = Carrier.values().toList(),
-            onSelected = onCarrierChange
-        )
-        if (selectedCarrier == Carrier.UNKNOWN && defaultCarrier != Carrier.UNKNOWN) {
+        if (!isCustomerQr && !isExistingParcelAction) {
+            CarrierChoice(
+                label = "Paketdienst",
+                selected = selectedCarrier,
+                values = Carrier.values().toList(),
+                onSelected = onCarrierChange
+            )
+        }
+        if (!isCustomerQr && !isExistingParcelAction &&
+            selectedCarrier == Carrier.UNKNOWN && defaultCarrier != Carrier.UNKNOWN
+        ) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text("Shop-Standard: ${defaultCarrier.label}", fontWeight = FontWeight.Bold)
@@ -441,7 +515,7 @@ private fun ScanPanel(
                 }
             }
         }
-        if (suggestedCarrier != null) {
+        if (!isCustomerQr && !isExistingParcelAction && suggestedCarrier != null) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text("Erkennungsvorschlag: ${suggestedCarrier.label}", color = Forest, fontWeight = FontWeight.Bold)
@@ -455,8 +529,22 @@ private fun ScanPanel(
         Card(modifier = Modifier.fillMaxWidth()) {
             Text(message, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
         }
-        Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
-            Text("Lokal im Testmodus speichern")
+        when {
+            isCustomerQr -> Button(onClick = onLookup, modifier = Modifier.fillMaxWidth()) {
+                Text("Im lokalen Paketbestand suchen")
+            }
+            isExistingParcelAction -> Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (selectedTask == WorkType.CUSTOMER_PICKUP) {
+                        "Sendung finden und Kundenabholung dokumentieren"
+                    } else {
+                        "Sendung finden und Zustellerübergabe dokumentieren"
+                    }
+                )
+            }
+            else -> Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
+                Text("Lokal im Testmodus speichern")
+            }
         }
         Text(
             "Der Scan-Rohinhalt wird nicht gespeichert. Unbekannte oder mehrdeutige Codes bleiben ungeordnet.",
