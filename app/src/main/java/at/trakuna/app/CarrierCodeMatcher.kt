@@ -78,10 +78,6 @@ object CarrierCodeMatcher {
         // Hermes H-prefixed 19-digit family.
         if (Regex("^H[0-9]{19}$").matches(code)) matches += "Hermes"
 
-        // Austrian Post business-label IdentCode: 22 digits, partnerkennung 10,
-        // final digit is Post's Modulo-10 (3/1) check digit.
-        if (isAustrianPostIdentCode(code)) matches += "Österreichische Post"
-
         return matches
     }
 
@@ -123,8 +119,6 @@ object CarrierCodeMatcher {
                         Regex("^H[0-9]{19}$").matches(code) ||
                         Regex("^104160[0-9]{16}$").matches(code)
                     ) add("Hermes")
-
-                    if (isAustrianPostIdentCode(code)) add("Österreichische Post")
 
                     // DPD Code 128 route data must have a valid complete 28-char
                     // field structure before it may be offered for manual review.
@@ -413,24 +407,4 @@ object CarrierCodeMatcher {
         return trackingNumber
     }
 
-    private fun isAustrianPostIdentCode(code: String): Boolean {
-        // The Hermes 104160-prefixed 22-digit family must not also trigger Austrian Post.
-        if (code.startsWith("104160")) return false
-        if (code.length != 22 || !code.startsWith("10") || !code.all(Char::isDigit)) return false
-        // Austrian Post product-process codes documented in the current
-        // Labelling & Pre-Advice Manual v6.3, Table 6 (Nov 2025).
-        if (code.substring(15, 17) !in setOf("12", "10", "30", "39", "08", "01", "02", "07")) return false
-
-        val payload = code.dropLast(1)
-        var sum = 0
-        var weight = 3
-        // Post specifies weighting 3,1,3,1 from the first digit, left to right.
-        // With 21 payload digits, iterating from the right also starts with weight 3.
-        for (index in payload.lastIndex downTo 0) {
-            sum += (payload[index] - '0') * weight
-            weight = if (weight == 3) 1 else 3
-        }
-        val expectedCheckDigit = (10 - (sum % 10)) % 10
-        return expectedCheckDigit == (code.last() - '0')
-    }
 }

@@ -135,6 +135,13 @@ class CarrierCodeMatcherTest {
     }
 
     @Test
+    fun austrianPostIdentifiersAreNotSuggestedOrAcceptedAsSupportedCarrier() {
+        val postLikeIdentCode = "1000000000000001200000"
+        assertTrue(CarrierCodeMatcher.candidates(postLikeIdentCode).isEmpty())
+        assertTrue(CarrierCodeMatcher.candidatesForScan(postLikeIdentCode, "Barcode:CODE_128").isEmpty())
+    }
+
+    @Test
     fun dpdPinIsNeverAParcelTrackingNumber() {
         assertTrue(CarrierCodeMatcher.rejectionReason("P123456789012")?.contains("DPD-PIN") == true)
     }
