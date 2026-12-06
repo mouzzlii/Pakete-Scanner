@@ -79,6 +79,31 @@ class ParcelWorkflowTest {
 
     @Test
     fun openParcelCanBeCancelled() {
-        assertEquals(ParcelStatus.CANCELLED, ParcelWorkflow.cancel(parcel)?.status)
+        assertEquals(ParcelStatus.CANCELLED, ParcelWorkflow.cancel(parcel, 20L)?.status)
+    }
+
+    @Test
+    fun activeParcelCannotBeArchived() {
+        assertNull(ParcelWorkflow.archive(parcel, 30L))
+    }
+
+    @Test
+    fun onlyTerminalParcelCanBeArchivedThenRestored() {
+        val completed = ParcelWorkflow.complete(parcel, 20L)!!
+        val archived = ParcelWorkflow.archive(completed, 30L)!!
+        assertEquals(30L, archived.archivedAt)
+        assertTrue(ParcelWorkflow.canPermanentlyDelete(archived))
+        val restored = ParcelWorkflow.restore(archived, 40L)!!
+        assertEquals(null, restored.archivedAt)
+        assertEquals(ParcelStatus.COMPLETED, restored.status)
+        assertFalse(ParcelWorkflow.canPermanentlyDelete(restored))
+        assertEquals(ParcelEventType.RESTORED, restored.history.last().type)
+    }
+
+    @Test
+    fun terminalParcelCannotBeCompletedOrCancelledAgain() {
+        val completed = ParcelWorkflow.complete(parcel, 20L)!!
+        assertNull(ParcelWorkflow.complete(completed, 30L))
+        assertNull(ParcelWorkflow.cancel(completed, 30L))
     }
 }
