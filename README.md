@@ -15,9 +15,11 @@
 
 ### Aktueller V2-Teststand
 
-- Aktueller V2-Head auf PR #38: `d2a34d4814acc8b9318568a9c056d7c5efae8700`.
+- Aktueller V2-Head auf PR #38: `4fa1ac1f35cfa5fe3312e20388f049573c286e08` (App-Code-Stand).
 - Shop-Einstellungen, Kundenaufgaben, Kunden-QR-Ablauf, lokale Workflow-State-Machine sowie Rollen-/Berechtigungsmodelle sind in diesem Draft enthalten.
-- GitHub Actions [Run #829](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47597446422) ist für genau diesen Commit erfolgreich abgeschlossen.
+- GitHub Actions [Run #47598372531](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47598372531) ist für genau diesen App-Code-Commit erfolgreich abgeschlossen.
+- Der PR-#38-Branch enthält inzwischen zusätzlich eine reine Dokumentationsaktualisierung (`2258991f3a6b6e9ecef2cbcca46ef77f62c8ef36`); der zugehörige CI-Lauf [#47598719380](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47598719380) läuft noch. Der oben genannte App-Code-Stand `4fa1ac1` wurde separat erfolgreich geprüft.
+- PR #18 (GLS-Matrix), PR #20 (Alpha) und PR #29 (IPP-Druck) basieren auf älteren Integrationszweigen. Sie sind Review-/Portierungsquellen, aber nicht Teil der aktuellen V2-Kette und noch nicht integriert.
 - Der Lauf ist ein CI-/APK-Prüfnachweis. Er ersetzt keine reale Kamera-/Paketetikettenprüfung, keine Shop-Abnahme, keine Carrier-Freigabe und keinen physischen Druckertest.
 - PR #36 und PR #38 sind Drafts, ungemergt und TEST ONLY. Es gibt daraus kein freigegebenes Produktionsrelease.
 
@@ -28,7 +30,7 @@
 - Keine geratenen Zuordnungen anhand bloßer Nummernlänge.
 - Testmodus bleibt aktiv; keine echten Carrier-Buchungen, Portaltransaktionen oder Druckaufträge als erfolgreich ausgeben.
 - Geschäftskundenportale nur über dokumentierte Wege; keine Portal-Automation, kein Scraping und keine vorgetäuschte API-Anbindung.
-- Ein gemeinsamer Etikettendrucker ist das Ziel. Ein gespeicherter Druckername ist noch keine Verbindung; reale WLAN-/Bluetooth-Kompatibilität und Druckabnahme bleiben gesondert nachzuweisen.
+- Ein gemeinsamer Etikettendrucker ist das Ziel. Ein gespeicherter Druckername ist noch keine Verbindung; IPP-/IPPS-Erkennung, Bluetooth-Protokollkompatibilität und physische Druckabnahme sind offen. Originaletiketten dürfen nicht pauschal auf ein einheitliches Papierformat normalisiert werden.
 - Änderungen an Datenformaten müssen Backup-/Restore-Kompatibilität, Datenaufbewahrung und Migration berücksichtigen.
 
 ## Repository-Verantwortlichkeiten
