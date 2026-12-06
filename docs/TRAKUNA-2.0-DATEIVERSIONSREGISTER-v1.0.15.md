@@ -20,6 +20,7 @@
 - Aufgaben werden lokal auf dem Gerät gespeichert; zulässige Statusübergänge werden durch `WorkflowStateMachine` geprüft.
 - Shop-Einstellungen: Shopname, Mitarbeiter-/Gerätebezeichnung, lokale Ansichtsrolle, bevorzugter Paketdienst und Druckerbezeichnung.
 - Paketdienstauswahl im aktuellen Stand: DPD, GLS, Hermes, UPS, DHL und FedEx. Österreichische Post ist ausgeschlossen.
+- Der gespeicherte bevorzugte Paketdienst wird beim Anlegen neuer Kundenaufgaben als vorausgewählter Dienst übernommen; ungültige/fehlende Werte fallen auf DPD zurück.
 
 ## Domänenmodell und Regressionstests
 
@@ -30,10 +31,10 @@
 
 ## CI / Build-Nachweis
 
-- GitHub Actions Run [#818](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47586741647) für Head `a6cf50b26e8f4a547c27b37bb0e760c29e4fdd80`: **success**.
+- GitHub Actions Run [#821](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47589659440) für Code-Head `2880ba8f3cc946732facd2f772a8273155e5e165`: **success**.
 - Erfolgreiche Schritte: Scanner-/Testbuild-Konfiguration, Unit-Tests, Android Lint, APK-Build, APK-Prüfung und Artefaktbereitstellung.
-- Aktuelles Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, 9.331.644 Bytes; SHA-256 `08185a37fa381dba5a91a6c83b6ed42a81193ce278b3e9686cccb2e4bdcfc7ad`.
-- Artefakt-ID: `15960104324`; verfügbar bis 2027-01-05 (GitHub-Ablaufdatum).
+- Code-Head-Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, 9.334.709 Bytes; SHA-256 `fcbb9a4c5e7e7263f7383200a1c785fbbb6d71784da4d3b53fa7723f1b37e5b4`.
+- Artefakt-ID: `15961993635`; verfügbar bis 2027-01-05 (GitHub-Ablaufdatum).
 - Kein physischer Android-Gerätetest durchgeführt.
 
 ## Grenzen / nicht als fertig ausgeben
