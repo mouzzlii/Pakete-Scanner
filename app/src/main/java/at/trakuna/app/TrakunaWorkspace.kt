@@ -510,7 +510,7 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
                                 }
                                 ippStatus = result.fold(
                                     onSuccess = { it.summary() },
-                                    onFailure = { "Verbindungstest fehlgeschlagen: \${it.message ?: "Unbekannter Fehler"}" }
+                                    onFailure = { "Verbindungstest fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}" }
                                 )
                                 ippChecking = false
                             }
