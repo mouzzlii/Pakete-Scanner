@@ -116,13 +116,13 @@ fun TrakunaApp(store: ParcelStore) {
     }
 
     fun saveParcel() {
-        val number = trackingInput.trim()
+        val number = CarrierDetector.normalizeTrackingNumber(trackingInput)
         if (!CarrierDetector.isValidTrackingNumber(number)) {
             message = "Bitte eine gültige Sendungsnummer mit mindestens einer Ziffer eingeben."
             return
         }
         if (selectedCarrier == Carrier.UNKNOWN) {
-            message = "Bitte DPD, GLS oder Hermes ausdrücklich auswählen."
+            message = "Bitte DPD, GLS, Hermes oder UPS ausdrücklich auswählen."
             return
         }
         val parcel = ParcelRecord(
