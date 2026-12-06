@@ -51,6 +51,8 @@ import at.trakuna.app.domain.BarcodeKind
 import at.trakuna.app.domain.Carrier
 import at.trakuna.app.domain.CarrierDetector
 import at.trakuna.app.domain.OperatorRole
+import at.trakuna.app.domain.ParcelEvent
+import at.trakuna.app.domain.ParcelEventType
 import at.trakuna.app.domain.ParcelRecord
 import at.trakuna.app.domain.ParcelStatus
 import at.trakuna.app.domain.ParcelWorkflow
@@ -625,6 +627,7 @@ private fun ParcelsPanel(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(visible, key = { it.id }) { parcel ->
+                    var historyExpanded by rememberSaveable(parcel.id) { mutableStateOf(false) }
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
                             Text(parcel.trackingNumber, fontWeight = FontWeight.Bold)
@@ -660,11 +663,21 @@ private fun ParcelsPanel(
                             } else {
                                 TextButton(onClick = { onArchive(parcel) }) { Text("Ins Archiv verschieben") }
                             }
-                            Text(
-                                "Historie: ${parcel.history.size} Ereignisse",
-                                color = Steel,
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                            TextButton(onClick = { historyExpanded = !historyExpanded }) {
+                                Text(
+                                    if (historyExpanded) "Historie ausblenden"
+                                    else "Historie anzeigen (${parcel.history.size})"
+                                )
+                            }
+                            if (historyExpanded) {
+                                parcel.history.asReversed().forEach { event ->
+                                    Text(
+                                        "${formatTimestamp(event.at)} · ${describeParcelEvent(event)}",
+                                        color = Steel,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -753,13 +766,13 @@ private fun SettingsPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Shop-Einstellungen", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(shopName, { shopName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Shopname") }, singleLine = true)
-        OutlinedTextField(deviceName, { deviceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Gerätebezeichnung") }, singleLine = true)
+        OutlinedTextField(shopName, { shopName = it.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("Shopname") }, singleLine = true)
+        OutlinedTextField(deviceName, { deviceName = it.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("Gerätebezeichnung") }, singleLine = true)
         ChoiceDropdown("Ansichtsrolle (lokale Geräteauswahl)", role, OperatorRole.values().toList(), { it.label }, { role = it })
         ChoiceDropdown("Bevorzugter Paketdienst", defaultCarrier, Carrier.values().toList(), { it.label }, { defaultCarrier = it })
         Text("Druckerprofil")
         ChoiceDropdown("Verbindungstyp", printerMode, PrinterMode.values().toList(), { it.label }, { printerMode = it })
-        OutlinedTextField(printerName, { printerName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Druckername / Modell") }, singleLine = true)
+        OutlinedTextField(printerName, { printerName = it.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("Druckername / Modell") }, singleLine = true)
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text("Drucker noch nicht verbunden", color = Copper, fontWeight = FontWeight.Bold)
@@ -892,6 +905,21 @@ private fun CarrierChoice(
 ) {
     ChoiceDropdown(label, selected, values, { it.label }, onSelected)
 }
+
+private fun describeParcelEvent(event: ParcelEvent): String =
+    when (event.type) {
+        ParcelEventType.CREATED -> "Vorgang angelegt"
+        ParcelEventType.STATUS_CHANGED -> when (event.toStatus) {
+            ParcelStatus.COMPLETED -> "Lokal abgeschlossen"
+            ParcelStatus.CANCELLED -> "Abgebrochen"
+            ParcelStatus.OPEN -> "Wieder geöffnet"
+            null -> "Status geändert"
+        }
+        ParcelEventType.CUSTOMER_PICKUP_CONFIRMED -> "Kundenabholung dokumentiert"
+        ParcelEventType.COURIER_HANDOVER_CONFIRMED -> "Zustellerübergabe dokumentiert"
+        ParcelEventType.ARCHIVED -> "Ins Archiv verschoben"
+        ParcelEventType.RESTORED -> "Aus Archiv wiederhergestellt"
+    }
 
 private fun formatTimestamp(value: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date(value))
