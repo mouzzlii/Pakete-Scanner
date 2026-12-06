@@ -66,8 +66,8 @@ class ParcelStoreInstrumentedTest {
             workType = WorkType.CUSTOMER_RETURN
         )
         assertTrue(store.upsertParcel(parcel))
-        val backup = store.exportBackupJson()
-        assertTrue(store.validateBackup(backup) is at.trakuna.app.domain.BackupValidation.Valid)
+        val backup = store.exportBackup("Waldweg-Backup-2026!".toCharArray())
+        assertTrue(store.validateBackup(backup, "Waldweg-Backup-2026!".toCharArray()) is at.trakuna.app.domain.BackupValidation.Valid)
 
         val preferences = context.getSharedPreferences("trakuna-secure-vault-v1", Context.MODE_PRIVATE)
         assertTrue(preferences.edit().putString("encrypted_vault_v1", "broken-ciphertext").commit())
@@ -76,11 +76,33 @@ class ParcelStoreInstrumentedTest {
         assertNotNull(damaged.storageError())
         assertTrue(damaged.loadParcels().isEmpty())
         assertFalse(damaged.upsertParcel(parcel.copy(id = "must-not-overwrite")))
-        assertTrue(damaged.restoreBackupJson(backup))
+        assertTrue(damaged.restoreBackup(backup, "Waldweg-Backup-2026!".toCharArray()))
 
         val restored = ParcelStore(context)
         assertEquals(listOf(parcel), restored.loadParcels())
         assertNull(restored.storageError())
+    }
+
+    @Test
+    fun exportedBackupDoesNotExposeTrackingNumbersAndRejectsWrongPassword() {
+        val store = ParcelStore(context)
+        val parcel = ParcelRecord(
+            id = "encrypted-backup-id",
+            trackingNumber = "BACKUPSECRET12345",
+            carrier = Carrier.DPD,
+            workType = WorkType.CUSTOMER_ACCEPTANCE
+        )
+        assertTrue(store.upsertParcel(parcel))
+        val backup = store.exportBackup("Passphrase-Waidhofen-2026!".toCharArray())
+        assertFalse(backup.contains(parcel.trackingNumber))
+        assertTrue(
+            store.validateBackup(backup, "Passphrase-Waidhofen-2026!".toCharArray()) is
+                at.trakuna.app.domain.BackupValidation.Valid
+        )
+        assertTrue(
+            store.validateBackup(backup, "Falsche-Passphrase-2026!".toCharArray()) is
+                at.trakuna.app.domain.BackupValidation.Invalid
+        )
     }
 
     @Test
@@ -93,8 +115,9 @@ class ParcelStoreInstrumentedTest {
             workType = WorkType.CUSTOMER_ACCEPTANCE
         )
         assertTrue(store.upsertParcel(parcel))
-        val corruptedBackup = """{"format":"TRAKUNA_BACKUP","schemaVersion":1,"exportedAt":1,"recordCount":1,"parcels":[{"id":"bad"}],"settings":{}}"""
-        assertFalse(store.restoreBackupJson(corruptedBackup))
+        val validBackup = store.exportBackup("Waldweg-Backup-2026!".toCharArray())
+        val corruptedBackup = validBackup.dropLast(2) + "AA"
+        assertFalse(store.restoreBackup(corruptedBackup, "Waldweg-Backup-2026!".toCharArray()))
         assertEquals(listOf(parcel), store.loadParcels())
     }
 }

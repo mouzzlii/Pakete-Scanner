@@ -26,6 +26,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
@@ -703,20 +704,29 @@ private fun SettingsPanel(
     var backupMessage by rememberSaveable { mutableStateOf("") }
     var pendingBackup by remember { mutableStateOf<String?>(null) }
     var pendingBackupCount by remember { mutableStateOf<Int?>(null) }
+    var pendingBackupPassword by remember { mutableStateOf("") }
+    var exportPassphrase by remember { mutableStateOf("") }
+    var exportPassphraseConfirm by remember { mutableStateOf("") }
+    var importPassphrase by remember { mutableStateOf("") }
+    var pendingExportPassphrase by remember { mutableStateOf("") }
+    var showExportPassphraseDialog by rememberSaveable { mutableStateOf(false) }
+    var showImportPassphraseDialog by rememberSaveable { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri: Uri? ->
         if (uri == null) {
+            pendingExportPassphrase = ""
             backupMessage = "Export abgebrochen."
         } else {
             backupMessage = runCatching {
-                val json = store.exportBackupJson()
+                val encrypted = store.exportBackup(pendingExportPassphrase.toCharArray())
                 val output = context.contentResolver.openOutputStream(uri, "wt")
                     ?: error("Datei konnte nicht geöffnet werden.")
-                output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                "Sicherung mit ${store.loadParcels().size} Datensätzen exportiert. Datei enthält sensible Sendungsnummern; sicher aufbewahren."
+                output.use { it.write(encrypted.toByteArray(Charsets.UTF_8)) }
+                "Verschlüsselte Sicherung mit ${store.loadParcels().size} Datensätzen exportiert. Passphrase separat und sicher aufbewahren."
             }.getOrElse { "Export fehlgeschlagen: ${it.message ?: "unbekannter Fehler"}" }
+            pendingExportPassphrase = ""
         }
     }
 
@@ -729,7 +739,7 @@ private fun SettingsPanel(
             val result = runCatching {
                 val input = context.contentResolver.openInputStream(uri)
                     ?: error("Datei konnte nicht geöffnet werden.")
-                val raw = input.use { stream ->
+                input.use { stream ->
                     val output = java.io.ByteArrayOutputStream()
                     val buffer = ByteArray(8192)
                     var total = 0
@@ -737,24 +747,18 @@ private fun SettingsPanel(
                         val count = stream.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= 4 * 1024 * 1024) { "Sicherungsdatei ist größer als 4 MiB." }
+                        require(total <= BackupEncryption.MAX_BACKUP_BYTES) { "Sicherungsdatei ist größer als 4 MiB." }
                         output.write(buffer, 0, count)
                     }
                     output.toString(Charsets.UTF_8.name())
                 }
-                raw to store.validateBackup(raw)
             }
             if (result.isFailure) {
                 backupMessage = "Importprüfung fehlgeschlagen: ${result.exceptionOrNull()?.message ?: "Datei nicht lesbar"}"
             } else {
-                val (raw, validation) = result.getOrThrow()
-                when (validation) {
-                    is BackupValidation.Valid -> {
-                        pendingBackup = raw
-                        pendingBackupCount = validation.recordCount
-                    }
-                    is BackupValidation.Invalid -> backupMessage = "Sicherung abgelehnt: ${validation.reason}"
-                }
+                pendingBackup = result.getOrThrow()
+                importPassphrase = ""
+                showImportPassphraseDialog = true
             }
         }
     }
@@ -788,10 +792,14 @@ private fun SettingsPanel(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text("Datensicherung", fontWeight = FontWeight.Bold)
-                Text("Sicherungen enthalten Sendungsnummern und sind derzeit unverschlüsselte JSON-Dateien. Nur in einem geschützten Speicherort ablegen.")
+                Text("Backups werden mit AES-256-GCM und einer eigenen Passphrase verschlüsselt. Ohne diese Passphrase ist eine Wiederherstellung nicht möglich. Die Passphrase niemals zusammen mit der Sicherungsdatei speichern.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { exportLauncher.launch("TRAKUNA-Sicherung.json") }) { Text("Exportieren") }
-                    TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) }) { Text("Importieren") }
+                    Button(onClick = {
+                        exportPassphrase = ""
+                        exportPassphraseConfirm = ""
+                        showExportPassphraseDialog = true
+                    }) { Text("Verschlüsselt exportieren") }
+                    TextButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Importieren") }
                 }
                 if (backupMessage.isNotBlank()) {
                     Text(backupMessage, style = MaterialTheme.typography.bodySmall, color = Steel)
@@ -829,26 +837,141 @@ private fun SettingsPanel(
         )
     }
 
+    if (showExportPassphraseDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showExportPassphraseDialog = false
+                exportPassphrase = ""
+                exportPassphraseConfirm = ""
+            },
+            title = { Text("Sicherung verschlüsseln") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Lege eine eigene Passphrase mit mindestens 12 Zeichen fest. Ohne sie kann die Sicherung später nicht geöffnet werden.")
+                    OutlinedTextField(
+                        value = exportPassphrase,
+                        onValueChange = { exportPassphrase = it.take(BackupEncryption.MAX_PASSPHRASE_LENGTH) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Passphrase") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = exportPassphraseConfirm,
+                        onValueChange = { exportPassphraseConfirm = it.take(BackupEncryption.MAX_PASSPHRASE_LENGTH) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Passphrase wiederholen") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = exportPassphrase.length >= BackupEncryption.MIN_PASSPHRASE_LENGTH &&
+                        exportPassphrase == exportPassphraseConfirm,
+                    onClick = {
+                        pendingExportPassphrase = exportPassphrase
+                        exportPassphrase = ""
+                        exportPassphraseConfirm = ""
+                        showExportPassphraseDialog = false
+                        exportLauncher.launch("TRAKUNA-Sicherung.trakuna")
+                    }
+                ) { Text("Sicherung erstellen") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showExportPassphraseDialog = false
+                    exportPassphrase = ""
+                    exportPassphraseConfirm = ""
+                }) { Text("Abbrechen") }
+            }
+        )
+    }
+
+    if (showImportPassphraseDialog && pendingBackup != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showImportPassphraseDialog = false
+                pendingBackup = null
+                importPassphrase = ""
+            },
+            title = { Text("Sicherung entsperren") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Gib die Passphrase ein, die beim Export verwendet wurde.")
+                    OutlinedTextField(
+                        value = importPassphrase,
+                        onValueChange = { importPassphrase = it.take(BackupEncryption.MAX_PASSPHRASE_LENGTH) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Passphrase") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                    if (backupMessage.isNotBlank()) {
+                        Text(backupMessage, style = MaterialTheme.typography.bodySmall, color = Copper)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = importPassphrase.length >= BackupEncryption.MIN_PASSPHRASE_LENGTH,
+                    onClick = {
+                        val validation = store.validateBackup(
+                            pendingBackup.orEmpty(),
+                            importPassphrase.toCharArray()
+                        )
+                        when (validation) {
+                            is BackupValidation.Valid -> {
+                                pendingBackupPassword = importPassphrase
+                                importPassphrase = ""
+                                pendingBackupCount = validation.recordCount
+                                showImportPassphraseDialog = false
+                                backupMessage = ""
+                            }
+                            is BackupValidation.Invalid -> {
+                                importPassphrase = ""
+                                backupMessage = "Sicherung konnte nicht geöffnet werden: ${validation.reason}"
+                            }
+                        }
+                    }
+                ) { Text("Prüfen") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showImportPassphraseDialog = false
+                    pendingBackup = null
+                    importPassphrase = ""
+                }) { Text("Abbrechen") }
+            }
+        )
+    }
+
     if (pendingBackup != null && pendingBackupCount != null) {
         AlertDialog(
             onDismissRequest = {
                 pendingBackup = null
                 pendingBackupCount = null
+                pendingBackupPassword = ""
             },
             title = { Text("Sicherung wiederherstellen?") },
             text = {
-                Text("Die geprüfte Sicherung enthält ${pendingBackupCount} Pakete. Sie ersetzt den gesamten aktuellen lokalen Paketbestand und die Shop-Einstellungen.")
+                Text("Die verschlüsselte, geprüfte Sicherung enthält ${pendingBackupCount} Pakete. Sie ersetzt den gesamten aktuellen lokalen Paketbestand und die Shop-Einstellungen.")
             },
             confirmButton = {
                 Button(onClick = {
-                    val restored = store.restoreBackupJson(pendingBackup.orEmpty())
+                    val restored = store.restoreBackup(
+                        pendingBackup.orEmpty(),
+                        pendingBackupPassword.toCharArray()
+                    )
                     backupMessage = if (restored) {
-                        "Sicherung erfolgreich wiederhergestellt."
+                        "Verschlüsselte Sicherung erfolgreich wiederhergestellt."
                     } else {
                         store.storageError() ?: "Wiederherstellung fehlgeschlagen."
                     }
                     pendingBackup = null
                     pendingBackupCount = null
+                    pendingBackupPassword = ""
                     if (restored) onVaultChanged()
                 }) {
                     Text("Ersetzen und wiederherstellen")
@@ -858,6 +981,7 @@ private fun SettingsPanel(
                 TextButton(onClick = {
                     pendingBackup = null
                     pendingBackupCount = null
+                    pendingBackupPassword = ""
                 }) {
                     Text("Abbrechen")
                 }

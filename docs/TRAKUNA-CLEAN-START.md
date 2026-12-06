@@ -9,7 +9,7 @@ This branch is a fresh Android application implementation created from the repos
 - Workflows: customer parcel acceptance, customer returns, customer pickup, customer QR scan, new shipment intake, courier acceptance and courier handover.
 - One local shop profile, device label, preferred carrier and printer profile.
 - A locked test mode: no real carrier booking, no automated portal interaction, no external shipment state changes and no real print jobs.
-- AES-GCM encrypted device-local storage with an Android Keystore key; raw QR payloads and customer personal details are not persisted. Backups are explicit, validated JSON exports.
+- AES-GCM encrypted device-local storage with an Android Keystore key; raw QR payloads and customer personal details are not persisted. Backups use a portable passphrase-protected AES-GCM envelope; the passphrase is never stored by the app.
 - Google Code Scanner handles barcode capture without the app declaring camera permission.
 
 ## Strict boundaries
@@ -27,4 +27,4 @@ The domain package contains Android-independent models, carrier assessment and s
 
 ## Build and verification
 
-The repository Android workflow expects Java 17, Android SDK 36 and Gradle 8.9. The initial CI build must run on this branch before this app can be described as build-verified. The app targets Android 16 / API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. No physical phone, carrier label set or printer has been tested by this commit.
+The repository Android workflow expects Java 17, Android SDK 36 and Gradle 8.11.1. The CI build and Android emulator checks run as separate jobs so an emulator startup failure does not suppress a valid debug APK. The app targets Android 16 / API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. No physical phone, carrier label set or printer has been tested by this commit.

@@ -170,49 +170,61 @@ class ParcelStore(context: Context) {
     }
 
     @Synchronized
-    fun exportBackupJson(): String {
-        val state = readState()
-        val payload = encodeState(state)
-        payload.put("format", BACKUP_FORMAT)
-        payload.put("exportedAt", System.currentTimeMillis())
-        payload.put("recordCount", state.parcels.size)
-        return payload.toString()
+    fun exportBackup(passphrase: CharArray): String {
+        try {
+            val state = readState()
+            val payload = encodeState(state).apply {
+                put("format", BACKUP_FORMAT)
+                put("exportedAt", System.currentTimeMillis())
+                put("recordCount", state.parcels.size)
+            }
+            return BackupEncryption.encrypt(payload.toString(), passphrase)
+        } finally {
+            passphrase.fill('\\u0000')
+        }
     }
 
     @Synchronized
-    fun validateBackup(raw: String): BackupValidation {
-        return runCatching {
-            require(raw.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) { "Sicherungsdatei ist zu groß." }
-            val root = JSONObject(raw)
-            require(root.optString("format") == BACKUP_FORMAT) { "Datei ist keine TRAKUNA-Sicherung." }
+    fun validateBackup(raw: String, passphrase: CharArray): BackupValidation {
+        return try {
+            val plain = BackupEncryption.decrypt(raw, passphrase)
+            val root = JSONObject(plain)
+            require(root.optString("format") == BACKUP_FORMAT) { "Inhalt ist keine TRAKUNA-Sicherung." }
             require(root.optInt("schemaVersion", -1) == SCHEMA_VERSION) { "Sicherungsversion wird nicht unterstützt." }
             require(root.optLong("exportedAt", 0L) > 0L) { "Sicherungszeitpunkt fehlt." }
             val state = decodeState(root)
-            require(root.optInt("recordCount", -1) == state.parcels.size) { "Anzahl der Pakete stimmt nicht mit dem Sicherungskopf überein." }
+            require(root.optInt("recordCount", -1) == state.parcels.size) {
+                "Anzahl der Pakete stimmt nicht mit dem Sicherungskopf überein."
+            }
             BackupValidation.Valid(state.parcels.size)
-        }.getOrElse {
-            BackupValidation.Invalid(it.message ?: "Sicherung konnte nicht geprüft werden.")
+        } catch (error: Exception) {
+            BackupValidation.Invalid(error.message ?: "Sicherung konnte nicht geprüft werden.")
+        } finally {
+            passphrase.fill('\\u0000')
         }
     }
 
     /**
      * Restore is a complete replacement and must be explicitly initiated from the UI.
-     * Validation runs before encryption; a failed write leaves the existing vault untouched.
+     * The encrypted envelope and its complete parcel/settings structure are verified before
+     * replacing the existing vault. A failed decrypt or validation leaves current data intact.
      */
     @Synchronized
-    fun restoreBackupJson(raw: String): Boolean {
-        val state = runCatching {
-            require(raw.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) { "Sicherungsdatei ist zu groß." }
-            val root = JSONObject(raw)
-            require(root.optString("format") == BACKUP_FORMAT) { "Datei ist keine TRAKUNA-Sicherung." }
+    fun restoreBackup(raw: String, passphrase: CharArray): Boolean {
+        val state = try {
+            val plain = BackupEncryption.decrypt(raw, passphrase)
+            val root = JSONObject(plain)
+            require(root.optString("format") == BACKUP_FORMAT) { "Inhalt ist keine TRAKUNA-Sicherung." }
             require(root.optInt("schemaVersion", -1) == SCHEMA_VERSION) { "Sicherungsversion wird nicht unterstützt." }
             require(root.optLong("exportedAt", 0L) > 0L) { "Sicherungszeitpunkt fehlt." }
             decodeState(root).also {
                 require(root.optInt("recordCount", -1) == it.parcels.size) { "Anzahl der Pakete stimmt nicht." }
             }
-        }.getOrElse {
-            lastStorageError = "Wiederherstellung abgelehnt: ${it.message ?: "Sicherung ungültig"}"
+        } catch (error: Exception) {
+            lastStorageError = "Wiederherstellung abgelehnt: ${error.message ?: "Sicherung ungültig"}"
             return false
+        } finally {
+            passphrase.fill('\\u0000')
         }
         return writeState(state)
     }
@@ -455,7 +467,7 @@ class ParcelStore(context: Context) {
         const val MAX_RECORDS = 500
         const val MAX_HISTORY_EVENTS = 100
         const val MAX_BACKUP_BYTES = 4 * 1024 * 1024
-        const val BACKUP_FORMAT = "TRAKUNA_BACKUP"
+        const val BACKUP_FORMAT = "TRAKUNA_BACKUP_DATA"
         const val SCHEMA_VERSION = 1
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "at.trakuna.clean.local.vault.v1"
