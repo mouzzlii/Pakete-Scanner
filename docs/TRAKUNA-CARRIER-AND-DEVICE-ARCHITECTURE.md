@@ -71,7 +71,7 @@ Ein lokaler Speichervorgang darf nie als `SUBMITTED` oder `CONFIRMED` angezeigt 
 - Beschädigte oder nicht entschlüsselbare Daten führen in einen gesperrten Zustand. Sie werden nicht stillschweigend als leer behandelt.
 - Portable JSON-Backups werden vor dem Import vollständig strukturell validiert; der Austausch des lokalen Bestands erfordert eine ausdrückliche Bestätigung.
 - Backups sind derzeit nicht passwortverschlüsselt und müssen daher vertraulich aufbewahrt werden.
-- Ereignishistorie ist zeitlich monoton; abgeschlossene oder abgebrochene Vorgänge müssen vor endgültigem Löschen archiviert werden.
+- Ereignishistorie ist zeitlich monoton. Kundenabholung und Zustellerübergabe werden als eigene Ereignisse gespeichert und nur für passende Ursprungsaufgaben zugelassen. Abgeschlossene oder abgebrochene Vorgänge müssen vor endgültigem Löschen archiviert werden.
 
 ## 6. Mehrgeräte-Synchronisierung – späterer sicherer Weg
 
