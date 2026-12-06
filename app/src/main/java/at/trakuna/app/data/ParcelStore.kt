@@ -27,11 +27,12 @@ import javax.crypto.SecretKey
 class ParcelStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val cipher = AesGcmCipher(::getOrCreateKey)
+    @Volatile private var storageLockedError: String? = null
     @Volatile private var lastStorageError: String? = null
 
     init {
         runCatching { readState() }.onFailure {
-            lastStorageError = "Geschützter lokaler Speicher ist gesperrt: ${it.message ?: "Datenprüfung fehlgeschlagen"}"
+            storageLockedError = "Geschützter lokaler Speicher ist gesperrt: ${it.message ?: "Datenprüfung fehlgeschlagen"}"
         }
     }
 
@@ -41,6 +42,8 @@ class ParcelStore(context: Context) {
     )
 
     fun storageError(): String? {
+        val locked = storageLockedError
+        if (locked != null) return locked
         val existing = lastStorageError
         if (existing != null) return existing
         return runCatching {
@@ -53,13 +56,13 @@ class ParcelStore(context: Context) {
 
     fun loadParcels(): List<ParcelRecord> =
         runCatching { readState().parcels.sortedByDescending { it.updatedAt } }.getOrElse {
-            lastStorageError = "Paketbestand ist nicht lesbar. Daten wurden nicht verändert."
+            storageLockedError = "Paketbestand ist nicht lesbar. Daten wurden nicht verändert."
             emptyList()
         }
 
     fun loadSettings(): ShopSettings =
         runCatching { readState().settings }.getOrElse {
-            lastStorageError = "Einstellungen sind nicht lesbar. Daten wurden nicht verändert."
+            storageLockedError = "Einstellungen sind nicht lesbar. Daten wurden nicht verändert."
             ShopSettings(testMode = true)
         }
 
@@ -190,7 +193,7 @@ class ParcelStore(context: Context) {
     }
 
     private fun readState(): VaultState {
-        lastStorageError?.let { error(it) }
+        storageLockedError?.let { error(it) }
         val stored = preferences.getString(KEY_VAULT, null) ?: return VaultState()
         val plain = cipher.decrypt(stored)
         return decodeState(JSONObject(plain))
@@ -202,6 +205,7 @@ class ParcelStore(context: Context) {
             val encrypted = cipher.encrypt(encodeState(state).toString())
             val stored = preferences.edit().putString(KEY_VAULT, encrypted).commit()
             if (!stored) error("Speichern auf dem Gerät ist fehlgeschlagen.")
+            storageLockedError = null
             lastStorageError = null
             true
         }.getOrElse {
