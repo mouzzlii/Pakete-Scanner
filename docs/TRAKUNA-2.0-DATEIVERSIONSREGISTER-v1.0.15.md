@@ -1,11 +1,12 @@
-# TRAKUNA 2.0 – Dateiversionsregister v1.0.15
+# TRAKUNA 2.0 – Dateiversionsregister v1.0.16
 
 - Stand: 2026-12-06
+- Aktualisierung: Nachfolgender PR-#38-Head und CI-Lauf
 - Basis: `trakuna-2.0-unified-2026-12-02`
 - Feature-Branch: `trakuna-2.0-settings-customer-workflows`
 - Pull Request: [#38 – Shop-Einstellungen und Kundenaufgaben](https://github.com/mouzzlii/Pakete-Scanner/pull/38)
 - Testpaket-Basis: `at.trakuna.app.test`, versionName `2.0-test`, versionCode `11`
-- Geprüfter App-Code-Head: `d2a34d4814acc8b9318568a9c056d7c5efae8700`
+- Geprüfter App-Code-Head: `4fa1ac1f35cfa5fe3312e20388f049573c286e08`
 - Status: Draft; nicht gemergt; keine Produktionsfreigabe
 
 ## Ergänzte App-Oberfläche
@@ -35,13 +36,20 @@
 
 ## CI / Build-Nachweis
 
-- GitHub Actions Run [#829](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47597446422) für App-Code-Head `d2a34d4814acc8b9318568a9c056d7c5efae8700`: **success**.
+- GitHub Actions Run [#829](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47598372531) für App-Code-Head `4fa1ac1f35cfa5fe3312e20388f049573c286e08`: **success**.
 - Erfolgreiche Schritte: Scanner-/Testbuild-Konfiguration, Unit-Tests, Android Lint, APK-Build, APK-Prüfung und Artefaktbereitstellung.
 - Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, Artefakt-ID `15966155430`, 9.340.188 Bytes; ZIP-SHA-256 `dab72e9629a6ae3c91667b317f2c46c25296466f3bd315571808ea1b36e813b2`.
 - Artefakt verfügbar bis 2027-01-05 (GitHub-Ablaufdatum).
 - Enthaltene APK: `app-debug.apk`, 9.870.500 Bytes; SHA-256 `41d78a4e7aff4c78caf5640f37465697a8940d247d6cef8d80d0a5a293d7eedf`.
 - Das heruntergeladene APK wurde lokal als Android-Paket erkannt und der ZIP-Inhaltstest war fehlerfrei.
 - Kein physischer Android-Gerätetest durchgeführt.
+
+## Aktualisierung nach v1.0.15
+
+- PR #38 wurde nach dem ursprünglichen Run #829 weiter geändert. Der jetzt dokumentierte Head ist `4fa1ac1f35cfa5fe3312e20388f049573c286e08`.
+- GitHub Actions Run [#47598372531](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47598372531) ist für genau diesen Head erfolgreich abgeschlossen (Build, Unit-Tests, Lint, APK-Prüfung und Artefaktbereitstellung).
+- Der ältere Run #829 ist nur noch ein historischer Nachweis für den vorherigen Commit `d2a34d4814acc8b9318568a9c056d7c5efae8700`.
+- GLS-Matrix-PR #18, Alpha-PR #20 und IPP-/Drucker-PR #29 basieren auf älteren Integrationszweigen und sind nicht Bestandteil dieses PR-#38-Heads. Sie wurden noch nicht in diese App-Version übernommen.
 
 ## Grenzen / nicht als fertig ausgeben
 
