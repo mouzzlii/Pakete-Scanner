@@ -1,6 +1,5 @@
 package at.trakuna.app.data
 
-import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.assertEquals
