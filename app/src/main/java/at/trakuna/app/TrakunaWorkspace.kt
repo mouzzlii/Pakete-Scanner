@@ -113,7 +113,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
     val tasks = remember { mutableStateListOf<LocalTask>().apply { addAll(loadLocalTasks(context)) } }
     var selectedType by remember { mutableStateOf(WorkflowType.SHIPMENT_ACCEPT) }
     var code by remember { mutableStateOf("") }
-    var carrier by remember { mutableStateOf("DPD") }
+    var carrier by remember { mutableStateOf(context.getSharedPreferences("trakuna-shop-settings", Context.MODE_PRIVATE).getString("default_carrier", "DPD").orEmpty().takeIf { it in WorkspaceCarriers } ?: "DPD") }
     var customer by remember { mutableStateOf("") }
     var recipient by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
