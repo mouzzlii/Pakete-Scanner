@@ -19,6 +19,9 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val WorkspaceNight = Color(0xFF050B07)
 private val WorkspaceForest = Color(0xFF0B3D24)
@@ -430,10 +433,73 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
     var shopName by remember { mutableStateOf(prefs.getString("shop_name", "Mein Paketshop").orEmpty()) }
     var staffName by remember { mutableStateOf(prefs.getString("staff_name", "").orEmpty()) }
     var printerName by remember { mutableStateOf(prefs.getString("printer_name", "").orEmpty()) }
+    var printerHost by remember { mutableStateOf(prefs.getString("printer_host", "").orEmpty()) }
+    var printerPort by remember { mutableStateOf(prefs.getString("printer_port", "631").orEmpty()) }
+    var printerPath by remember { mutableStateOf(prefs.getString("printer_path", "/ipp/print").orEmpty()) }
+    var printerSecure by remember { mutableStateOf(prefs.getBoolean("printer_secure", false)) }
+    var printerStatus by remember { mutableStateOf("Noch kein Netzwerkdrucker geprüft.") }
+    var probeBusy by remember { mutableStateOf(false) }
+    var probeSummary by remember { mutableStateOf("") }
+    var discoveredPrinters by remember { mutableStateOf(emptyList<DiscoveredPrinter>()) }
     var defaultCarrier by remember { mutableStateOf(prefs.getString("default_carrier", "DPD").orEmpty().takeIf { it in WorkspaceCarriers } ?: "DPD") }
     var carrierMenu by remember { mutableStateOf(false) }
     var role by remember { mutableStateOf(prefs.getString("local_role", "ADMINISTRATOR").orEmpty()) }
     var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val discovery = remember(context) {
+        PrinterDiscovery(
+            context = context,
+            onPrinterFound = { found -> discoveredPrinters = (discoveredPrinters + found).distinctBy { it.key } },
+            onStatus = { printerStatus = it }
+        )
+    }
+    DisposableEffect(discovery) {
+        onDispose { discovery.close() }
+    }
+
+    fun selectPrinter(found: DiscoveredPrinter) {
+        printerName = found.name
+        printerHost = found.host
+        printerPort = found.port.toString()
+        printerSecure = found.metadata.secure
+        printerPath = found.metadata.resourcePath ?: "/ipp/print"
+        probeSummary = ""
+        printerStatus = if (found.serviceType in setOf("_ipp._tcp.", "_ipps._tcp.")) {
+            "Druckerdienst ausgewählt. Fähigkeiten können jetzt read-only geprüft werden."
+        } else {
+            "Dienst erkannt (${found.metadata.protocolLabel}); das ist kein bestätigter IPP-/IPPS-Endpunkt."
+        }
+    }
+
+    fun probePrinter() {
+        val endpoint = TcpEndpointValidator.parse(printerHost, printerPort)
+        if (endpoint !is TcpEndpointValidation.Valid) {
+            printerStatus = (endpoint as TcpEndpointValidation.Invalid).reason
+            return
+        }
+        probeBusy = true
+        probeSummary = ""
+        printerStatus = "Prüfe Druckerfähigkeiten read-only …"
+        val host = endpoint.endpoint.host
+        val port = endpoint.endpoint.port
+        val path = printerPath
+        val secure = printerSecure
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    IppPrinterProbe.probe(host, port, path, secure)
+                }
+                probeSummary = result.summary()
+                printerStatus = "IPP-/IPPS-Fähigkeitsabfrage abgeschlossen. Es wurde kein Druckauftrag gesendet."
+                printerName = result.printerName?.takeIf { it.isNotBlank() } ?: printerName
+            } catch (error: Exception) {
+                printerStatus = "Druckerprüfung fehlgeschlagen: ${error.message ?: "Protokollfehler"}"
+            } finally {
+                probeBusy = false
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(onClick = onBack) { Text("← STARTSEITE") }
         Text("EINSTELLUNGEN", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = WorkspaceGold)
@@ -466,17 +532,49 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
         Text("Auswahl: DPD · GLS · Hermes · UPS · DHL · FedEx. Österreichische Post ist nicht enthalten.", color = Color.LightGray)
         Text("Partnerkonten und Freischaltungen werden hier noch nicht verbunden. Keine Zugangsdaten eingeben.")
         HorizontalDivider()
-        Text("DRUCKER")
-        OutlinedTextField(printerName, { printerName = it }, Modifier.fillMaxWidth(), label = { Text("Name des bevorzugten Shopdruckers") }, singleLine = true)
-        Text("Ein gespeicherter Druckername ist noch keine Verbindung. WLAN/IPPS-Erkennung und Bluetooth-Kopplung folgen nach Geräte- und Protokollprüfung.")
+        Text("EIN SHOPDRUCKER · WLAN / LAN")
+        Text("Suche im lokalen Netzwerk nach IPP-/IPPS- und anderen Druckerdiensten. Die Anzeige ist nur ein Fundhinweis; erst die separate IPP-Abfrage bestätigt technische Fähigkeiten.")
+        Button(onClick = { discoveredPrinters = emptyList(); discovery.start() }, modifier = Modifier.fillMaxWidth()) {
+            Text("NETZWERKDRUCKER SUCHEN")
+        }
+        OutlinedButton(onClick = { discovery.stop() }, modifier = Modifier.fillMaxWidth()) { Text("SUCHE BEENDEN") }
+        discoveredPrinters.forEach { found ->
+            OutlinedButton(onClick = { selectPrinter(found) }, modifier = Modifier.fillMaxWidth()) {
+                Text(listOf(found.name, found.metadata.model, "${found.host}:${found.port}", found.metadata.protocolLabel)
+                    .filterNotNull().joinToString(" · "))
+            }
+        }
+        OutlinedTextField(printerName, { printerName = it }, Modifier.fillMaxWidth(), label = { Text("Druckername") }, singleLine = true)
+        OutlinedTextField(printerHost, { printerHost = it; probeSummary = "" }, Modifier.fillMaxWidth(), label = { Text("Drucker-IP / Hostname") }, singleLine = true)
+        OutlinedTextField(printerPort, { printerPort = it.filter(Char::isDigit).take(5); probeSummary = "" }, Modifier.fillMaxWidth(), label = { Text("IPP-Port (meist 631)") }, singleLine = true)
+        OutlinedTextField(printerPath, { printerPath = it; probeSummary = "" }, Modifier.fillMaxWidth(), label = { Text("IPP-Ressourcenpfad") }, singleLine = true)
+        OutlinedButton(onClick = { printerSecure = !printerSecure; probeSummary = "" }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (printerSecure) "IPPS / TLS aktiv – zu IPP wechseln" else "IPP aktiv – zu IPPS / TLS wechseln")
+        }
+        Button(onClick = { probePrinter() }, enabled = printerHost.isNotBlank() && !probeBusy, modifier = Modifier.fillMaxWidth()) {
+            Text(if (probeBusy) "DRUCKER WIRD GEPRÜFT …" else "DRUCKERFÄHIGKEITEN READ-ONLY PRÜFEN")
+        }
+        Text(printerStatus, color = WorkspaceGold)
+        if (probeSummary.isNotBlank()) Text(probeSummary, color = Color.LightGray)
+        Text("WICHTIG: Testmodus. Diese Version sendet keine Druckaufträge. Die IPP-Abfrage liest ausschließlich Gerätestatus und unterstützte Formate/Medien. Nur private oder lokale Netzwerkadressen sind zugelassen.", color = WorkspaceGold)
+        Text("BLUETOOTH")
+        Text("Bluetooth-Kopplung ist noch keine Druckintegration. SPP, BLE/GATT und Herstellerprotokolle sind nicht aktiviert; dafür muss zuerst das konkrete Druckermodell und seine Druckersprache geprüft werden.")
         HorizontalDivider()
         Text("SICHERHEIT & DATEN")
         Text("Testmodus ist verpflichtend aktiv. Keine Buchungen, echten Portalaktionen oder Druckaufträge.")
         Text("Paketdaten bleiben lokal auf diesem Gerät. Mehrgeräte-Synchronisierung ist noch nicht eingerichtet.")
         Button(onClick = {
-            prefs.edit().putString("shop_name", shopName.trim()).putString("staff_name", staffName.trim())
-                .putString("printer_name", printerName.trim()).putString("default_carrier", defaultCarrier.trim())
-                .putString("local_role", role).apply()
+            prefs.edit()
+                .putString("shop_name", shopName.trim())
+                .putString("staff_name", staffName.trim())
+                .putString("printer_name", printerName.trim())
+                .putString("printer_host", printerHost.trim())
+                .putString("printer_port", printerPort.trim())
+                .putString("printer_path", printerPath.trim())
+                .putBoolean("printer_secure", printerSecure)
+                .putString("default_carrier", defaultCarrier.trim())
+                .putString("local_role", role)
+                .apply()
             message = "Lokale Einstellungen gespeichert."
         }, modifier = Modifier.fillMaxWidth()) { Text("EINSTELLUNGEN SPEICHERN") }
         if (message.isNotBlank()) Text(message, color = WorkspaceGold)
