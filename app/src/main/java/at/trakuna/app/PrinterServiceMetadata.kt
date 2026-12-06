@@ -31,9 +31,10 @@ internal object PrinterServiceMetadataParser {
         }
         val advertisedPath = attribute("rp")
         val safePath = advertisedPath
-            ?.takeIf { it.startsWith("/") && it.length <= 200 &&
-                !it.contains("..") && !it.contains('\\') &&
-                !it.contains('?') && !it.contains('#') && it.none(Char::isISOControl) }
+            ?.let { if (it.startsWith("/")) it else "/$it" }
+            ?.takeIf { it.length <= 200 && !it.contains("..") &&
+                !it.contains('\\') && !it.contains('?') &&
+                !it.contains('#') && it.none(Char::isISOControl) }
         return PrinterServiceMetadata(
             protocolLabel = protocol,
             secure = secure,
