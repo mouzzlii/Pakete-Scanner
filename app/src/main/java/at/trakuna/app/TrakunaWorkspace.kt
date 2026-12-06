@@ -19,6 +19,7 @@ private val WorkspaceNight = Color(0xFF050B07)
 private val WorkspaceForest = Color(0xFF0B3D24)
 private val WorkspaceGold = Color(0xFFD6A53A)
 private val WorkspacePanel = Color(0xFF0D1C12)
+private val WorkspaceCarriers = listOf("DPD", "GLS", "Hermes", "UPS", "DHL", "FedEx")
 
 @Composable
 fun TrakunaWorkspace(existingPackages: @Composable () -> Unit) {
@@ -118,7 +119,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
     var address by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("") }
     var carrierMenu by remember { mutableStateOf(false) }
-    val carriers = listOf("DPD", "GLS", "Hermes", "UPS", "DHL", "FedEx")
+    val carriers = WorkspaceCarriers
 
     fun persist() = saveLocalTasks(context, tasks.toList())
     fun addTask() {
@@ -278,6 +279,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShopSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -285,7 +287,8 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
     var shopName by remember { mutableStateOf(prefs.getString("shop_name", "Mein Paketshop").orEmpty()) }
     var staffName by remember { mutableStateOf(prefs.getString("staff_name", "").orEmpty()) }
     var printerName by remember { mutableStateOf(prefs.getString("printer_name", "").orEmpty()) }
-    var defaultCarrier by remember { mutableStateOf(prefs.getString("default_carrier", "DPD").orEmpty()) }
+    var defaultCarrier by remember { mutableStateOf(prefs.getString("default_carrier", "DPD").orEmpty().takeIf { it in WorkspaceCarriers } ?: "DPD") }
+    var carrierMenu by remember { mutableStateOf(false) }
     var role by remember { mutableStateOf(prefs.getString("local_role", "ADMINISTRATOR").orEmpty()) }
     var message by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -304,8 +307,20 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
         Text("Die Rollenwahl ist in dieser Testversion nur eine lokale Ansichtsumschaltung. Es gibt noch keine echte Anmeldung, Benutzerverwaltung oder serverseitige Zugriffskontrolle.", color = WorkspaceGold)
         HorizontalDivider()
         Text("PAKETDIENSTE")
-        OutlinedTextField(defaultCarrier, { defaultCarrier = it }, Modifier.fillMaxWidth(), label = { Text("Bevorzugter Paketdienst") }, singleLine = true)
-        Text("GLS · DPD · Hermes · UPS · DHL · FedEx", color = Color.LightGray)
+        ExposedDropdownMenuBox(expanded = carrierMenu, onExpandedChange = { carrierMenu = !carrierMenu }) {
+            OutlinedTextField(defaultCarrier, {}, Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                readOnly = true, label = { Text("Bevorzugter Paketdienst") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(carrierMenu) })
+            ExposedDropdownMenu(expanded = carrierMenu, onDismissRequest = { carrierMenu = false }) {
+                WorkspaceCarriers.forEach { option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                        defaultCarrier = option
+                        carrierMenu = false
+                    })
+                }
+            }
+        }
+        Text("Auswahl: DPD · GLS · Hermes · UPS · DHL · FedEx. Österreichische Post ist nicht enthalten.", color = Color.LightGray)
         Text("Partnerkonten und Freischaltungen werden hier noch nicht verbunden. Keine Zugangsdaten eingeben.")
         HorizontalDivider()
         Text("DRUCKER")
