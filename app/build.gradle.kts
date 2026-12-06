@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "at.trakuna.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "at.trakuna.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 41
         versionName = "3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
