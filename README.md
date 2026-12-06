@@ -8,6 +8,7 @@ TRAKUNA 3.0.1 ist eine Android-App für die Paketannahme und Paketbearbeitung im
 - Annahme, Retouren, neuer Versand und Zustellerannahme legen Vorgänge an; Kundenabholung und Zustellerübergabe suchen bestehende offene Vorgänge; Kunden-QR prüft nur lokal, ohne einen neuen Vorgang anzulegen.
 - DPD, GLS, Hermes und UPS; Österreichische Post ist ausgeschlossen.
 - Google Code Scanner mit eingeschränkten Barcodeformaten; unbekannte Codes bleiben ungeordnet.
+- Manuelle Browser-Links zu den offiziellen DPD-Business-, GLS-YourGLS-, Hermes-Geschäftskunden- und UPS-My-Choice-Business-Seiten. Keine automatische Anmeldung, Datenübertragung oder Portalaktion.
 - AES-GCM-verschlüsselte lokale Speicherung mit Android Keystore, Ereignishistorie und Archivpflicht vor endgültigem Löschen.
 - Testmodus ist fest aktiv. Es gibt keine echten Buchungen, Partneraktionen oder Druckaufträge.
 - Passwortgeschützte AES-GCM-Sicherungen können exportiert und nach Passphrase-Prüfung sowie ausdrücklicher Bestätigung wiederhergestellt werden. Ohne die eigene Passphrase ist kein Wiederherstellen möglich.

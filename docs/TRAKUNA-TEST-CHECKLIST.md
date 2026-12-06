@@ -25,7 +25,16 @@ Die Rollenumschaltung ist ausschließlich eine lokale Testansicht und keine Anme
 
 Keine echten Kundendaten, Adressen oder aktiven Sendungsnummern verwenden.
 
-## 2. Aufgaben und lokale Paketabläufe
+## 2. Offizielle Paketdienst-Portale
+
+1. Im Aufgabenbereich die vier Portal-Schaltflächen DPD Business, GLS YourGLS, Hermes und UPS Business öffnen.
+2. Prüfen, ob jeweils der externe Browser mit der offiziellen Carrier-Domain geöffnet wird.
+3. Keine Zugangsdaten in TRAKUNA eingeben oder speichern.
+4. Keine Sendungsnummer aus TRAKUNA wird automatisch an diese Webseiten übermittelt.
+5. Ohne bewusste manuelle Aktion im Browser darf keine Buchung oder Statusänderung erfolgen.
+
+
+## 3. Aufgaben und lokale Paketabläufe
 
 Mit selbst erfundenen Testnummern arbeiten, die dem allgemeinen Eingabeformat entsprechen. Jede Sendungsnummer nur einmal als offene Aufgabe verwenden.
 
@@ -42,7 +51,7 @@ Mit selbst erfundenen Testnummern arbeiten, die dem allgemeinen Eingabeformat en
 | I | Kunden-QR scannen oder QR-Trackingwert erfassen | Es erfolgt nur die Suche im lokalen Bestand; kein neuer Paketdatensatz entsteht |
 | J | Eine bereits offene Sendungsnummer ein zweites Mal speichern | Doppelte offene Sendung wird abgelehnt |
 
-## 3. Scan und Carrier-Hinweise
+## 4. Scan und Carrier-Hinweise
 
 - QR-Code: nur explizite Tracking-Felder bzw. ein kompakter Trackingwert werden übernommen.
 - Unbekannte oder mehrdeutige QR-Inhalte müssen abgelehnt werden.
@@ -55,7 +64,7 @@ Mit selbst erfundenen Testnummern arbeiten, die dem allgemeinen Eingabeformat en
 
 Die genannten Testwerte sind keine Carrier-Buchung und dürfen nicht als produktive Testsendungen bei Paketdiensten verwendet werden.
 
-## 4. Verschlüsselte Speicherung und Backup
+## 5. Verschlüsselte Speicherung und Backup
 
 1. Testpaket speichern, App schließen und neu starten. Prüfen, ob der Vorgang erhalten bleibt.
 2. In Einstellungen eine verschlüsselte Sicherung erstellen.
@@ -69,7 +78,7 @@ Die genannten Testwerte sind keine Carrier-Buchung und dürfen nicht als produkt
 
 Wichtig: Ohne Passphrase ist eine verschlüsselte Sicherung nicht wiederherstellbar. Die App speichert diese Passphrase nicht.
 
-## 5. Paketliste, Historie und Archiv
+## 6. Paketliste, Historie und Archiv
 
 - Paketliste nach Sendungsnummer und Aufgabe durchsuchen.
 - Ereignishistorie öffnen und Zeitstempel sowie Aktion prüfen.
@@ -81,7 +90,7 @@ Wichtig: Ohne Passphrase ist eine verschlüsselte Sicherung nicht wiederherstell
 - Erst die ausdrückliche Bestätigung darf den archivierten Vorgang endgültig entfernen.
 - Endgültiges Löschen ist nur für archivierte, abgeschlossene Vorgänge möglich.
 
-## 6. Bewusste Grenzen dieses Testbuilds
+## 7. Bewusste Grenzen dieses Testbuilds
 
 - Keine echte Anmeldung oder sichere Administrator-/Mitarbeiter-Zugriffskontrolle.
 - Rollenwahl ist eine lokale Ansichtsoption.
@@ -91,7 +100,7 @@ Wichtig: Ohne Passphrase ist eine verschlüsselte Sicherung nicht wiederherstell
 - Keine Veränderung bestehender Carrier-Handgeräte oder Drucker.
 - Keine externe Carrier-Bestätigung oder Buchung.
 
-## 7. Rückmeldung
+## 8. Rückmeldung
 
 Bei einem Fehler notieren:
 

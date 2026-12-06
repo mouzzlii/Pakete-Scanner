@@ -36,7 +36,7 @@ Ein Versandlabel-Service belegt keine Paketshop-Annahme oder Kundenausgabe. Ein 
 
 ## 3. Lokaler Vorgang versus externe Aktion
 
-TRAKUNA 3.0 führt derzeit ausschließlich lokale Paketshop-Vorgänge. Diese werden im verschlüsselten Gerätebestand gespeichert.
+TRAKUNA 3.0 führt derzeit ausschließlich lokale Paketshop-Vorgänge. Diese werden im verschlüsselten Gerätebestand gespeichert. Die Startansicht stellt manuelle Browser-Links zu offiziellen Carrier-Geschäftsseiten bereit; es werden keine Zugangsdaten verwaltet, Sendungsdaten übertragen oder Portalaktionen automatisiert.
 
 Späteres externes Ergebnis muss separat modelliert werden:
 

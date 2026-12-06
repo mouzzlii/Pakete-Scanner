@@ -33,6 +33,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -483,6 +484,20 @@ private fun TasksPanel(
     records: List<ParcelRecord>,
     onChoose: (WorkType) -> Unit
 ) {
+    val context = LocalContext.current
+    var portalMessage by rememberSaveable {
+        mutableStateOf("Anmeldung und Carrier-Aktionen erfolgen ausschließlich manuell im Browser.")
+    }
+
+    fun openPortal(label: String, url: String) {
+        portalMessage = runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            "$label wurde im externen Browser geöffnet."
+        }.getOrElse {
+            "Browser konnte nicht geöffnet werden. Bitte prüfe, ob ein Browser installiert ist."
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -491,6 +506,59 @@ private fun TasksPanel(
     ) {
         Text("Was möchtest du erledigen?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text("${records.count { it.status == ParcelStatus.OPEN }} offene lokale Aufgaben", color = Steel)
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Paketdienst-Portale", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Öffnet ausschließlich die offiziellen Webseiten. Anmeldung und jede Carrier-Aktion erfolgen manuell; TRAKUNA überträgt keine Paketdaten.",
+                    color = Steel,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            openPortal("DPD Business", "https://business.dpd.at/auth/login")
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("DPD Business") }
+                    OutlinedButton(
+                        onClick = {
+                            openPortal(
+                                "GLS YourGLS",
+                                "https://gls-group.com/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT"
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("GLS YourGLS") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            openPortal(
+                                "Hermes Geschäftskunden",
+                                "https://www.myhermes.at/geschaeftskunden/uebersicht/"
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Hermes") }
+                    OutlinedButton(
+                        onClick = {
+                            openPortal(
+                                "UPS My Choice für Unternehmen",
+                                "https://www.ups.com/mychoicebusiness?loc=de_AT"
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("UPS Business") }
+                }
+                Text(portalMessage, color = Steel, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
         WorkType.values().forEach { work ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
