@@ -39,6 +39,9 @@ internal class PrinterDiscovery(
     private val handler = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArrayList<NsdManager.DiscoveryListener>()
     private val resolved = ConcurrentHashMap.newKeySet<String>()
+    private val queuedServiceKeys = ConcurrentHashMap.newKeySet<String>()
+    private val pendingResolutions = ArrayDeque<Pair<NsdServiceInfo, Int>>()
+    private var resolutionInFlight = false
     private var multicastLock: WifiManager.MulticastLock? = null
     @Volatile private var closed = false
     @Volatile private var generation = 0
@@ -59,6 +62,8 @@ internal class PrinterDiscovery(
         if (closed || listeners.isNotEmpty()) return
         val scanGeneration = ++generation
         resolved.clear()
+        queuedServiceKeys.clear()
+        pendingResolutions.clear()
         acquireMulticastLockIfNeeded()
         onStatus("Suche im lokalen Netzwerk nach bekannten Druckerdiensten (max. 20 Sekunden) …")
         handler.removeCallbacks(stopAfterWindow)
@@ -69,32 +74,7 @@ internal class PrinterDiscovery(
                 override fun onDiscoveryStarted(serviceType: String) = Unit
                 override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                     if (closed || scanGeneration != generation) return
-                    try {
-                        manager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                            override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) = Unit
-                            override fun onServiceResolved(info: NsdServiceInfo) {
-                                if (closed || scanGeneration != generation) return
-                                val address = info.host ?: return
-                                if (!LocalNetworkAddressPolicy.isAllowed(address) || address.isLoopbackAddress) return
-                                val metadata = PrinterServiceMetadataParser.parse(info.serviceType.orEmpty(), info.attributes)
-                                val printer = DiscoveredPrinter(
-                                    name = info.serviceName.orEmpty().ifBlank { "Netzwerkdrucker" },
-                                    host = address.hostAddress.orEmpty(),
-                                    port = info.port,
-                                    serviceType = info.serviceType.orEmpty(),
-                                    metadata = metadata
-                                )
-                                if (printer.port in 1..65535 && resolved.add(printer.key)) {
-                                    onPrinterFound(printer)
-                                    onStatus("Druckerdienst gefunden: ${printer.name}. Bitte Gerät und Anschluss vor dem Verbinden prüfen.")
-                                }
-                            }
-                        })
-                    } catch (_: IllegalArgumentException) {
-                        // Android may reject a service that disappeared during discovery.
-                    } catch (_: IllegalStateException) {
-                        // Discovery can be stopped while a result is being resolved.
-                    }
+                    enqueueResolution(serviceInfo, scanGeneration)
                 }
                 override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
                 override fun onDiscoveryStopped(serviceType: String) {
@@ -121,6 +101,66 @@ internal class PrinterDiscovery(
                 onStatus("Netzwerkerkennung konnte nicht gestartet werden.")
                 releaseMulticastLockIfIdle()
             }
+        }
+    }
+
+    /**
+     * Android's legacy resolveService API has a finite outstanding-request
+     * limit. Resolve discovered services one at a time so a busy LAN cannot
+     * make later printer advertisements fail with FAILURE_MAX_LIMIT.
+     */
+    private fun enqueueResolution(serviceInfo: NsdServiceInfo, scanGeneration: Int) {
+        val key = "${serviceInfo.serviceType.orEmpty()}|${serviceInfo.serviceName.orEmpty()}"
+        if (queuedServiceKeys.add(key)) {
+            pendingResolutions.addLast(serviceInfo to scanGeneration)
+            resolveNext()
+        }
+    }
+
+    private fun resolveNext() {
+        if (closed || resolutionInFlight || pendingResolutions.isEmpty()) return
+        val (serviceInfo, scanGeneration) = pendingResolutions.removeFirst()
+        resolutionInFlight = true
+
+        fun finishResolution() {
+            resolutionInFlight = false
+            handler.post { resolveNext() }
+        }
+
+        val listener = object : NsdManager.ResolveListener {
+            override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                finishResolution()
+            }
+
+            override fun onServiceResolved(info: NsdServiceInfo) {
+                try {
+                    if (closed || scanGeneration != generation) return
+                    val address = info.host ?: return
+                    if (!LocalNetworkAddressPolicy.isAllowed(address) || address.isLoopbackAddress) return
+                    val metadata = PrinterServiceMetadataParser.parse(info.serviceType.orEmpty(), info.attributes)
+                    val printer = DiscoveredPrinter(
+                        name = info.serviceName.orEmpty().ifBlank { "Netzwerkdrucker" },
+                        host = address.hostAddress.orEmpty(),
+                        port = info.port,
+                        serviceType = info.serviceType.orEmpty(),
+                        metadata = metadata
+                    )
+                    if (printer.port in 1..65535 && resolved.add(printer.key)) {
+                        onPrinterFound(printer)
+                        onStatus("Druckerdienst gefunden: ${printer.name}. Bitte Gerät und Anschluss vor dem Verbinden prüfen.")
+                    }
+                } finally {
+                    finishResolution()
+                }
+            }
+        }
+
+        try {
+            manager.resolveService(serviceInfo, listener)
+        } catch (_: IllegalArgumentException) {
+            finishResolution()
+        } catch (_: IllegalStateException) {
+            finishResolution()
         }
     }
 
@@ -154,6 +194,8 @@ internal class PrinterDiscovery(
     private fun stopInternal() {
         generation++
         handler.removeCallbacks(stopAfterWindow)
+        pendingResolutions.clear()
+        queuedServiceKeys.clear()
         listeners.toList().forEach { listener ->
             try { manager.stopServiceDiscovery(listener) } catch (_: Exception) {}
         }
