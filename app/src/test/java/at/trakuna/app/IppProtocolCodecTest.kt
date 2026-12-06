@@ -20,7 +20,13 @@ class IppProtocolCodecTest {
         assertEquals(3, request.last().toInt())
     }
     @Test fun rejectsUnsafeOrUnsupportedPrinterUris() {
-        listOf("http://192.168.1.20/ipp", "ipp://user@192.168.1.20/ipp", "ipp://192.168.1.20/../admin")
+        listOf(
+            "http://192.168.1.20/ipp",
+            "ipp://user@192.168.1.20/ipp",
+            "ipp://192.168.1.20/../admin",
+            "ipp://192.168.1.20/%2e%2e/admin",
+            "ipp://192.168.1.20/ipp%2fprint"
+        )
             .forEach { uri -> assertThrows(IllegalArgumentException::class.java) {
                 IppProtocolCodec.buildGetPrinterAttributesRequest(uri)
             } }
