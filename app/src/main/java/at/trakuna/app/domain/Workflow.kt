@@ -3,6 +3,7 @@ package at.trakuna.app.domain
 enum class WorkflowType {
     SHIPMENT_CREATE_FROM_QR,
     SHIPMENT_ACCEPT,
+    CUSTOMER_RETURN,
     SHIPMENT_CREATE_AT_COUNTER,
     PARCEL_PICKUP,
     CARRIER_DELIVERY,
