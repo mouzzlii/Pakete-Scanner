@@ -366,6 +366,22 @@ class ParcelStore(context: Context) {
                     ) return false
                     knownStatus = to
                 }
+                ParcelEventType.CUSTOMER_PICKUP_CONFIRMED -> {
+                    if (knownStatus != ParcelStatus.OPEN ||
+                        event.fromStatus != ParcelStatus.OPEN ||
+                        event.toStatus != ParcelStatus.COMPLETED ||
+                        record.workType != WorkType.COURIER_ACCEPTANCE
+                    ) return false
+                    knownStatus = ParcelStatus.COMPLETED
+                }
+                ParcelEventType.COURIER_HANDOVER_CONFIRMED -> {
+                    if (knownStatus != ParcelStatus.OPEN ||
+                        event.fromStatus != ParcelStatus.OPEN ||
+                        event.toStatus != ParcelStatus.COMPLETED ||
+                        record.workType !in setOf(WorkType.CUSTOMER_ACCEPTANCE, WorkType.CUSTOMER_RETURN, WorkType.NEW_SHIPMENT)
+                    ) return false
+                    knownStatus = ParcelStatus.COMPLETED
+                }
                 ParcelEventType.ARCHIVED -> {
                     if (!ParcelWorkflow.isTerminal(knownStatus) ||
                         event.fromStatus != null || event.toStatus != null || isArchived
