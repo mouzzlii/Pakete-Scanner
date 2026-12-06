@@ -36,12 +36,12 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Verify scanner and test-only configuration
         shell: bash
@@ -56,6 +56,8 @@ jobs:
           grep -Fq 'applicationIdSuffix = ".test"' app/build.gradle.kts
           grep -Fq 'versionName = "3.0"' app/build.gradle.kts
           grep -Fq 'versionCode = 41' app/build.gradle.kts
+          grep -Fq 'compileSdk = 36' app/build.gradle.kts
+          grep -Fq 'targetSdk = 36' app/build.gradle.kts
           grep -Fq 'android:label="TRAKUNA 3.0 TEST ONLY"' "$manifest"
           if grep -E 'uses-permission[^>]*android:name="android.permission.CAMERA"' "$manifest" | grep -v 'tools:node="remove"' >/dev/null; then
             echo "::error::The app manifest must not request CAMERA permission."
@@ -72,7 +74,7 @@ jobs:
       - name: Run Android Keystore instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: Pixel_2
