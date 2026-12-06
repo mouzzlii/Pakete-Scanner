@@ -2,6 +2,8 @@ package at.trakuna.app
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +21,9 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val WorkspaceNight = Color(0xFF050B07)
 private val WorkspaceForest = Color(0xFF0B3D24)
@@ -430,6 +435,13 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
     var shopName by remember { mutableStateOf(prefs.getString("shop_name", "Mein Paketshop").orEmpty()) }
     var staffName by remember { mutableStateOf(prefs.getString("staff_name", "").orEmpty()) }
     var printerName by remember { mutableStateOf(prefs.getString("printer_name", "").orEmpty()) }
+    var printerHost by remember { mutableStateOf(prefs.getString("printer_host", "").orEmpty()) }
+    var ippPort by remember { mutableStateOf(prefs.getString("ipp_port", "631").orEmpty()) }
+    var ippPath by remember { mutableStateOf(prefs.getString("ipp_path", "/ipp/print").orEmpty()) }
+    var ippSecure by remember { mutableStateOf(prefs.getBoolean("ipp_secure", true)) }
+    var ippStatus by remember { mutableStateOf("Noch kein Verbindungstest durchgeführt.") }
+    var ippChecking by remember { mutableStateOf(false) }
+    val settingsScope = rememberCoroutineScope()
     var defaultCarrier by remember { mutableStateOf(prefs.getString("default_carrier", "DPD").orEmpty().takeIf { it in WorkspaceCarriers } ?: "DPD") }
     var carrierMenu by remember { mutableStateOf(false) }
     var role by remember { mutableStateOf(prefs.getString("local_role", "ADMINISTRATOR").orEmpty()) }
@@ -468,14 +480,62 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
         HorizontalDivider()
         Text("DRUCKER")
         OutlinedTextField(printerName, { printerName = it }, Modifier.fillMaxWidth(), label = { Text("Name des bevorzugten Shopdruckers") }, singleLine = true)
-        Text("Ein gespeicherter Druckername ist noch keine Verbindung. WLAN/IPPS-Erkennung und Bluetooth-Kopplung folgen nach Geräte- und Protokollprüfung.")
+        OutlinedTextField(printerHost, { printerHost = it }, Modifier.fillMaxWidth(), label = { Text("Drucker-IP / Hostname") }, singleLine = true)
+        OutlinedTextField(ippPort, { ippPort = it }, Modifier.fillMaxWidth(), label = { Text("IPP-Port (Standard 631)") }, singleLine = true)
+        OutlinedTextField(ippPath, { ippPath = it }, Modifier.fillMaxWidth(), label = { Text("IPP-Ressourcenpfad") }, singleLine = true)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            RadioButton(selected = ippSecure, onClick = { ippSecure = true })
+            Text("IPPS mit TLS")
+            Spacer(Modifier.width(12.dp))
+            RadioButton(selected = !ippSecure, onClick = { ippSecure = false })
+            Text("IPP ohne TLS")
+        }
+        Button(
+            enabled = printerHost.isNotBlank() && !ippChecking,
+            onClick = {
+                when (val endpoint = TcpEndpointValidator.parse(printerHost, ippPort)) {
+                    is TcpEndpointValidation.Invalid -> ippStatus = endpoint.reason
+                    is TcpEndpointValidation.Valid -> {
+                        if (!ippPath.startsWith("/") || ippPath.length > 200 ||
+                            ippPath.contains("..") || ippPath.any { it.isISOControl() || it == '?' || it == '#' || it == '\\' }) {
+                            ippStatus = "Der IPP-Ressourcenpfad ist ungültig."
+                        } else {
+                            ippChecking = true
+                            ippStatus = "Druckerfähigkeiten werden lokal abgefragt …"
+                            settingsScope.launch {
+                                val result = runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        IppPrinterProbe.probe(endpoint.host, endpoint.port, ippPath, ippSecure)
+                                    }
+                                }
+                                ippStatus = result.fold(
+                                    onSuccess = { it.summary() },
+                                    onFailure = { "Verbindungstest fehlgeschlagen: \${it.message ?: "Unbekannter Fehler"}" }
+                                )
+                                ippChecking = false
+                            }
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (ippChecking) "DRUCKER WIRD GEPRÜFT …" else "DRUCKERFÄHIGKEITEN PRÜFEN") }
+        Text(ippStatus, color = WorkspaceGold)
+        Text("Der Test fragt nur Druckerfähigkeiten ab. Er sendet keinen Druckauftrag. Originaletiketten werden nicht zugeschnitten oder automatisch umformatiert.")
+        OutlinedButton(
+            onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("BLUETOOTH-KOPPLUNG ÖFFNEN") }
+        Text("Bluetooth wird zunächst über Android gekoppelt. Eine direkte SPP-/BLE-Druckverbindung wird erst nach Bestätigung des Druckermodells ergänzt.")
         HorizontalDivider()
         Text("SICHERHEIT & DATEN")
         Text("Testmodus ist verpflichtend aktiv. Keine Buchungen, echten Portalaktionen oder Druckaufträge.")
         Text("Paketdaten bleiben lokal auf diesem Gerät. Mehrgeräte-Synchronisierung ist noch nicht eingerichtet.")
         Button(onClick = {
             prefs.edit().putString("shop_name", shopName.trim()).putString("staff_name", staffName.trim())
-                .putString("printer_name", printerName.trim()).putString("default_carrier", defaultCarrier.trim())
+                .putString("printer_name", printerName.trim()).putString("printer_host", printerHost.trim())
+                .putString("ipp_port", ippPort.trim()).putString("ipp_path", ippPath.trim())
+                .putBoolean("ipp_secure", ippSecure).putString("default_carrier", defaultCarrier.trim())
                 .putString("local_role", role).apply()
             message = "Lokale Einstellungen gespeichert."
         }, modifier = Modifier.fillMaxWidth()) { Text("EINSTELLUNGEN SPEICHERN") }
