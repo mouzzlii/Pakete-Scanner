@@ -1,4 +1,27 @@
-# Pakete-Scanner
+# TRAKUNA – Paketshop-Arbeitsplatz
+
+TRAKUNA ist eine Android-App für die Paketannahme und Paketbearbeitung im Shop. Die Neuentwicklung auf dem Branch [feat/trakuna-clean-app-2026-12-06](https://github.com/mouzzlii/Pakete-Scanner/tree/feat/trakuna-clean-app-2026-12-06) startet mit einer eigenständigen Codebasis.
+
+## Aktueller Neuentwicklungsstand
+
+- Klare Arbeitsbereiche für Aufgaben, Erfassung, Pakete und Shop-Einstellungen.
+- Kundenpaketannahme, Retouren, Abholung, Kunden-QR, neuer Versand sowie Zustellerannahme und -übergabe.
+- DPD, GLS und Hermes; Österreichische Post ist ausgeschlossen.
+- Google Code Scanner mit eingeschränkten Barcodeformaten; unbekannte Codes bleiben ungeordnet.
+- Lokale Speicherung von Paketaufgaben und Shop-Einstellungen.
+- Testmodus ist fest aktiv. Es gibt keine echten Buchungen, Partneraktionen oder Druckaufträge.
+- Ein Druckerprofil kann vorbereitet werden; eine Geräteverbindung oder ein echter Ausdruck ist noch nicht implementiert.
+- Die lokale Rollenwahl dient nur der Ansichtssteuerung und ist keine Authentifizierung.
+
+## Entwicklung
+
+Das Projekt verwendet Kotlin, Jetpack Compose, Android SDK 35 und Java 17. Die fachliche Kernlogik liegt im Domain-Paket; die ersten Regressionstests liegen im Android-Testverzeichnis.
+
+Der erste CI-Build und ein Test auf einem echten Android-Gerät stehen noch aus. Bitte die App daher als Entwicklungs-/Teststand behandeln, nicht als produktionsfertig.
+
+## Projektentscheidungen
+
+Siehe [Clean-Start-Spezifikation](docs/TRAKUNA-CLEAN-START.md).
 
 ---
 
