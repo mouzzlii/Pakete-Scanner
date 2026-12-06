@@ -1,0 +1,176 @@
+package at.trakuna.app.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CarrierDetectorTest {
+    @Test
+    fun exactGlsSampleIsOnlyASuggestionForCode128() {
+        val result = CarrierDetector.assess("8721335813708", BarcodeKind.CODE_128)
+        assertEquals("8721335813708", result.trackingNumber)
+        assertEquals(Carrier.GLS, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun thirteenDigitNumberIsNotGenericallyClassifiedAsGls() {
+        val result = CarrierDetector.assess("1234567890123", BarcodeKind.CODE_128)
+        assertNull(result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun sameDigitsInQrAreNotAutomaticallyAssignedToGls() {
+        val result = CarrierDetector.assess("8721335813708", BarcodeKind.QR)
+        assertNull(result.suggestedCarrier)
+        assertEquals("8721335813708", result.trackingNumber)
+    }
+
+    @Test
+    fun qrUrlExtractsOnlyAnExplicitTrackingQueryParameter() {
+        val result = CarrierDetector.assess(
+            "https://example.invalid/parcel?trackingNumber=AB123456789",
+            BarcodeKind.QR
+        )
+        assertEquals("AB123456789", result.trackingNumber)
+        assertNull(result.suggestedCarrier)
+    }
+
+    @Test
+    fun conflictingQrTrackingParametersAreRejected() {
+        val result = CarrierDetector.assess(
+            "https://example.invalid/parcel?tracking=AB123456789&trackingNumber=CD987654321",
+            BarcodeKind.QR
+        )
+        assertNull(result.trackingNumber)
+    }
+
+    @Test
+    fun unsupportedQrUrlSchemesAreRejected() {
+        val result = CarrierDetector.assess("ftp://example.invalid/parcel?tracking=AB123456789", BarcodeKind.QR)
+        assertNull(result.trackingNumber)
+    }
+
+    @Test
+    fun knownScannerAIMPrefixIsRemovedWithoutChangingTheNumber() {
+        val result = CarrierDetector.assess("]C18721335813708", BarcodeKind.CODE_128)
+        assertEquals("8721335813708", result.trackingNumber)
+        assertEquals(Carrier.GLS, result.suggestedCarrier)
+    }
+
+    @Test
+    fun knownUpsFormatIsOnlyAConfirmationRequiredHint() {
+        val result = CarrierDetector.assess("1Z999AA10123456784", BarcodeKind.CODE_128)
+        assertEquals(Carrier.UPS, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun addressLikeOrAmbiguousQrContentIsRejected() {
+        val result = CarrierDetector.assess(
+            "Name=Max Mustermann;Address=Hauptstrasse 1;City=Vienna",
+            BarcodeKind.QR
+        )
+        assertNull(result.trackingNumber)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun oversizedPayloadIsRejectedWithoutReturningItsContents() {
+        val result = CarrierDetector.assess("x".repeat(5000), BarcodeKind.QR)
+        assertNull(result.trackingNumber)
+        assertFalse(result.message.contains("x".repeat(50)))
+    }
+}
+
+class ParcelWorkflowTest {
+    private val parcel = ParcelRecord(
+        id = "test-1",
+        trackingNumber = "AB123456789",
+        carrier = Carrier.DPD,
+        workType = WorkType.CUSTOMER_ACCEPTANCE,
+        createdAt = 10L,
+        updatedAt = 10L
+    )
+
+    @Test
+    fun openParcelCanBeCompleted() {
+        assertEquals(ParcelStatus.COMPLETED, ParcelWorkflow.complete(parcel)?.status)
+    }
+
+    @Test
+    fun completedParcelCannotBeCompletedAgainOrCancelled() {
+        val completed = parcel.copy(status = ParcelStatus.COMPLETED)
+        assertNull(ParcelWorkflow.complete(completed))
+        assertNull(ParcelWorkflow.cancel(completed))
+    }
+
+    @Test
+    fun openParcelCanBeCancelled() {
+        assertEquals(ParcelStatus.CANCELLED, ParcelWorkflow.cancel(parcel, 20L)?.status)
+    }
+
+    @Test
+    fun activeParcelCannotBeArchived() {
+        assertNull(ParcelWorkflow.archive(parcel, 30L))
+    }
+
+    @Test
+    fun onlyTerminalParcelCanBeArchivedThenRestored() {
+        val completed = ParcelWorkflow.complete(parcel, 20L)!!
+        val archived = ParcelWorkflow.archive(completed, 30L)!!
+        assertEquals(30L, archived.archivedAt)
+        assertTrue(ParcelWorkflow.canPermanentlyDelete(archived))
+        val restored = ParcelWorkflow.restore(archived, 40L)!!
+        assertEquals(null, restored.archivedAt)
+        assertEquals(ParcelStatus.COMPLETED, restored.status)
+        assertFalse(ParcelWorkflow.canPermanentlyDelete(restored))
+        assertEquals(ParcelEventType.RESTORED, restored.history.last().type)
+    }
+
+
+    @Test
+    fun customerPickupOnlyCompletesCourierAcceptedParcelAndRecordsReason() {
+        val courierParcel = parcel.copy(workType = WorkType.COURIER_ACCEPTANCE)
+        val pickedUp = ParcelWorkflow.confirmCustomerPickup(courierParcel, 20L)
+        assertEquals(ParcelStatus.COMPLETED, pickedUp?.status)
+        assertEquals(ParcelEventType.CUSTOMER_PICKUP_CONFIRMED, pickedUp?.history?.last()?.type)
+        assertNull(ParcelWorkflow.confirmCustomerPickup(parcel, 20L))
+    }
+
+    @Test
+    fun courierHandoverOnlyCompletesEligibleOutboundParcelAndRecordsReason() {
+        val handedOver = ParcelWorkflow.confirmCourierHandover(parcel, 20L)
+        assertEquals(ParcelStatus.COMPLETED, handedOver?.status)
+        assertEquals(ParcelEventType.COURIER_HANDOVER_CONFIRMED, handedOver?.history?.last()?.type)
+
+        val returnParcel = parcel.copy(workType = WorkType.CUSTOMER_RETURN)
+        assertEquals(
+            ParcelEventType.COURIER_HANDOVER_CONFIRMED,
+            ParcelWorkflow.confirmCourierHandover(returnParcel, 20L)?.history?.last()?.type
+        )
+        val courierInbound = parcel.copy(workType = WorkType.COURIER_ACCEPTANCE)
+        assertNull(ParcelWorkflow.confirmCourierHandover(courierInbound, 20L))
+    }
+
+    @Test
+    fun workflowRefusesToDiscardOldAuditEventsAtCapacity() {
+        val fullHistory = parcel.copy(
+            history = listOf(parcel.history.first()) + (1..99).map {
+                ParcelEvent(10L, ParcelEventType.RESTORED)
+            }
+        )
+        assertNull(ParcelWorkflow.archive(fullHistory, 20L))
+        assertNull(ParcelWorkflow.complete(fullHistory, 20L))
+    }
+
+    @Test
+    fun terminalParcelCannotBeCompletedOrCancelledAgain() {
+        val completed = ParcelWorkflow.complete(parcel, 20L)!!
+        assertNull(ParcelWorkflow.complete(completed, 30L))
+        assertNull(ParcelWorkflow.cancel(completed, 30L))
+    }
+}
