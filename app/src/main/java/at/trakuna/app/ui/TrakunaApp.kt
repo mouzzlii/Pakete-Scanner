@@ -641,10 +641,22 @@ private fun ParcelsPanel(
                                     TextButton(onClick = { onDelete(parcel) }) { Text("Endgültig löschen") }
                                 }
                             } else if (parcel.status == ParcelStatus.OPEN) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { onComplete(parcel) }) { Text("Erledigt") }
-                                    TextButton(onClick = { onCancel(parcel) }) { Text("Abbrechen") }
+                                when (parcel.workType) {
+                                    WorkType.COURIER_ACCEPTANCE -> Text(
+                                        "Nächster Schritt: Kundenabholung über die Aufgabe „Kundenabholung“ dokumentieren.",
+                                        color = Steel,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    WorkType.CUSTOMER_ACCEPTANCE,
+                                    WorkType.CUSTOMER_RETURN,
+                                    WorkType.NEW_SHIPMENT -> Text(
+                                        "Nächster Schritt: Übergabe über die Aufgabe „Zustellerübergabe“ dokumentieren.",
+                                        color = Steel,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    else -> Button(onClick = { onComplete(parcel) }) { Text("Lokal erledigt") }
                                 }
+                                TextButton(onClick = { onCancel(parcel) }) { Text("Abbrechen") }
                             } else {
                                 TextButton(onClick = { onArchive(parcel) }) { Text("Ins Archiv verschieben") }
                             }
