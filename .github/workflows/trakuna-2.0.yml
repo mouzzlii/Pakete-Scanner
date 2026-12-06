@@ -7,7 +7,6 @@ on:
       - trakuna-2.0-hardening
       - trakuna-2.0-unified-2026-12-02
       - trakuna-2.0-settings-customer-workflows
-      - feat/trakuna-printer-connection-foundation-2026-12-06
   pull_request:
     branches:
       - main
