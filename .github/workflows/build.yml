@@ -1,9 +1,9 @@
 name: TRAKUNA clean-start Android CI
 
 on:
-  pull_request:
+  push:
     branches:
-      - main
+      - feat/trakuna-clean-app-2026-12-06
   workflow_dispatch:
 
 permissions:
