@@ -174,7 +174,7 @@ internal object IppPrinterProbe {
         require(resourcePath.startsWith("/") && resourcePath.length <= 200 &&
             !resourcePath.contains("..") && !resourcePath.contains('\\') &&
             !resourcePath.contains('?') && !resourcePath.contains('#') &&
-            resourcePath.none { it.isISOControl() }) {
+            !resourcePath.contains('%') && resourcePath.none { it.isISOControl() }) {
             "Der IPP-Ressourcenpfad ist ungültig."
         }
         require(!host.contains('%')) { "IPv6-Zonenkennungen werden für IPP derzeit nicht unterstützt." }
