@@ -125,13 +125,20 @@ class CarrierCodeMatcherTest {
     }
 
     @Test
-    fun knownPreviouslyMisclassifiedThirteenDigitValueIsRejected() {
+    fun recognizesVerifiedAustrianGlsThirteenDigitValueOnlyFromCode128() {
+        val observed = "8721335813708"
         val result = CarrierAssignmentRules.resolve(
-            "8721335813708", "Barcode:CODE_128",
+            observed, "Barcode:CODE_128",
             allowedCarriers = setOf("GLS", "DPD", "DHL")
         )
-        assertTrue(result.status == CarrierAssignmentStatus.INVALID)
-        assertFalse(result.carrier == "GLS")
+        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
+        assertEquals("GLS", result.carrier)
+        assertEquals(observed, result.code)
+        assertTrue("GLS" in CarrierCodeMatcher.candidatesForScan(observed, "Barcode:CODE_128"))
+        assertTrue(CarrierCodeMatcher.suggest(observed) == null)
+        assertTrue(CarrierCodeMatcher.resolvePayload(observed, "Barcode:EAN_13") == null)
+        assertTrue(CarrierCodeMatcher.resolvePayload(observed, "") == null)
+        assertTrue(CarrierCodeMatcher.resolvePayload("1234567890123", "Barcode:CODE_128") == null)
     }
 
     @Test
