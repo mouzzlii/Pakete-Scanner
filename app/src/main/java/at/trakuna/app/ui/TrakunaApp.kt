@@ -1,0 +1,536 @@
+package at.trakuna.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import at.trakuna.app.data.ParcelStore
+import at.trakuna.app.domain.BarcodeKind
+import at.trakuna.app.domain.Carrier
+import at.trakuna.app.domain.CarrierDetector
+import at.trakuna.app.domain.OperatorRole
+import at.trakuna.app.domain.ParcelRecord
+import at.trakuna.app.domain.ParcelStatus
+import at.trakuna.app.domain.ParcelWorkflow
+import at.trakuna.app.domain.PrinterMode
+import at.trakuna.app.domain.ShopSettings
+import at.trakuna.app.domain.WorkType
+import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+private val Forest = Color(0xFF12382F)
+private val Gold = Color(0xFFD0AE58)
+private val ElectricBlue = Color(0xFF2676C8)
+private val Copper = Color(0xFFB66B45)
+private val Steel = Color(0xFF69777B)
+
+@Composable
+fun TrakunaTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Forest,
+            onPrimary = Color.White,
+            secondary = Gold,
+            onSecondary = Color(0xFF1E241F),
+            tertiary = ElectricBlue,
+            background = Color(0xFFF3F5F4),
+            surface = Color.White,
+            onSurface = Color(0xFF18221F),
+            outline = Steel
+        ),
+        typography = Typography(),
+        content = content
+    )
+}
+
+private enum class AppScreen(val label: String) {
+    TASKS("Aufgaben"),
+    SCAN("Erfassen"),
+    PARCELS("Pakete"),
+    SETTINGS("Einstellungen")
+}
+
+@Composable
+fun TrakunaApp(store: ParcelStore) {
+    var screenName by rememberSaveable { mutableStateOf(AppScreen.TASKS.name) }
+    var parcels by remember { mutableStateOf(store.loadParcels()) }
+    var settings by remember { mutableStateOf(store.loadSettings()) }
+    var selectedWorkName by rememberSaveable { mutableStateOf(WorkType.CUSTOMER_ACCEPTANCE.name) }
+    var trackingInput by rememberSaveable { mutableStateOf("") }
+    var selectedCarrierName by rememberSaveable { mutableStateOf(settings.defaultCarrier.name) }
+    var suggestedCarrierName by rememberSaveable { mutableStateOf<String?>(null) }
+    var message by rememberSaveable { mutableStateOf("Nur lokale Erfassung. Kein Carrier-Auftrag und kein echter Druck.") }
+
+    val screen = runCatching { AppScreen.valueOf(screenName) }.getOrDefault(AppScreen.TASKS)
+    val selectedWork = runCatching { WorkType.valueOf(selectedWorkName) }.getOrDefault(WorkType.CUSTOMER_ACCEPTANCE)
+    val selectedCarrier = runCatching { Carrier.valueOf(selectedCarrierName) }.getOrDefault(Carrier.UNKNOWN)
+    val suggestedCarrier = suggestedCarrierName?.let { name ->
+        runCatching { Carrier.valueOf(name) }.getOrNull()
+    }
+
+    fun saveParcel() {
+        val number = trackingInput.trim()
+        if (!CarrierDetector.isValidTrackingNumber(number)) {
+            message = "Bitte eine gültige Sendungsnummer mit mindestens einer Ziffer eingeben."
+            return
+        }
+        if (selectedCarrier == Carrier.UNKNOWN) {
+            message = "Bitte DPD, GLS oder Hermes ausdrücklich auswählen."
+            return
+        }
+        val parcel = ParcelRecord(
+            id = UUID.randomUUID().toString(),
+            trackingNumber = number,
+            carrier = selectedCarrier,
+            workType = selectedWork
+        )
+        store.upsertParcel(parcel)
+        parcels = store.loadParcels()
+        trackingInput = ""
+        suggestedCarrierName = null
+        message = "Aufgabe lokal im Testmodus gespeichert."
+        screenName = AppScreen.PARCELS.name
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Forest)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                Text(
+                    text = "TRAKUNA",
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = settings.shopName,
+                    color = Gold,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("TESTMODUS IST FEST AKTIV", color = Forest, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Keine Buchungen, keine automatischen Portalaktionen, keine echten Druckaufträge.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+            ) {
+                when (screen) {
+                    AppScreen.TASKS -> TasksPanel(
+                        records = parcels,
+                        onChoose = { work ->
+                            selectedWorkName = work.name
+                            trackingInput = ""
+                            selectedCarrierName = settings.defaultCarrier.name
+                            suggestedCarrierName = null
+                            screenName = AppScreen.SCAN.name
+                        }
+                    )
+                    AppScreen.SCAN -> ScanPanel(
+                        selectedTask = selectedWork,
+                        trackingInput = trackingInput,
+                        onTrackingChange = { trackingInput = it },
+                        selectedCarrier = selectedCarrier,
+                        onCarrierChange = {
+                            selectedCarrierName = it.name
+                            suggestedCarrierName = null
+                        },
+                        suggestedCarrier = suggestedCarrier,
+                        onConfirmSuggestion = {
+                            selectedCarrierName = it.name
+                            suggestedCarrierName = null
+                            message = "${it.label} ausdrücklich bestätigt. Bitte vor dem Speichern die Sendungsnummer prüfen."
+                        },
+                        message = message,
+                        onMessage = { message = it },
+                        onAssessment = { assessment ->
+                            assessment.trackingNumber?.let { trackingInput = it }
+                            suggestedCarrierName = assessment.suggestedCarrier?.name
+                            message = assessment.message
+                        },
+                        onSave = ::saveParcel
+                    )
+                    AppScreen.PARCELS -> ParcelsPanel(
+                        parcels = parcels,
+                        onComplete = { parcel ->
+                            ParcelWorkflow.complete(parcel)?.let {
+                                store.upsertParcel(it)
+                                parcels = store.loadParcels()
+                            }
+                        },
+                        onCancel = { parcel ->
+                            ParcelWorkflow.cancel(parcel)?.let {
+                                store.upsertParcel(it)
+                                parcels = store.loadParcels()
+                            }
+                        }
+                    )
+                    AppScreen.SETTINGS -> SettingsPanel(
+                        settings = settings,
+                        onSave = { updated ->
+                            store.saveSettings(updated)
+                            settings = store.loadSettings()
+                            selectedCarrierName = settings.defaultCarrier.name
+                            message = "Einstellungen lokal gespeichert."
+                        }
+                    )
+                }
+            }
+
+            NavigationBar {
+                AppScreen.values().forEach { item ->
+                    NavigationBarItem(
+                        selected = screen == item,
+                        onClick = { screenName = item.name },
+                        icon = { Text(item.label.take(1), fontWeight = FontWeight.Bold) },
+                        label = { Text(item.label) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TasksPanel(
+    records: List<ParcelRecord>,
+    onChoose: (WorkType) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Was möchtest du erledigen?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text("${records.count { it.status == ParcelStatus.OPEN }} offene lokale Aufgaben", color = Steel)
+        WorkType.values().forEach { work ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(work.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(3.dp))
+                    Text(work.description, style = MaterialTheme.typography.bodySmall, color = Steel)
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { onChoose(work) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Aufgabe starten")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScanPanel(
+    selectedTask: WorkType,
+    trackingInput: String,
+    onTrackingChange: (String) -> Unit,
+    selectedCarrier: Carrier,
+    onCarrierChange: (Carrier) -> Unit,
+    suggestedCarrier: Carrier?,
+    onConfirmSuggestion: (Carrier) -> Unit,
+    message: String,
+    onMessage: (String) -> Unit,
+    onAssessment: (at.trakuna.app.domain.ScanAssessment) -> Unit,
+    onSave: () -> Unit
+) {
+    val context = LocalContext.current
+    val options = remember {
+        GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(
+                Barcode.FORMAT_CODE_128,
+                Barcode.FORMAT_CODE_39,
+                Barcode.FORMAT_QR_CODE,
+                Barcode.FORMAT_DATA_MATRIX,
+                Barcode.FORMAT_PDF417,
+                Barcode.FORMAT_AZTEC
+            )
+            .build()
+    }
+    val scanner = remember(context) { GmsBarcodeScanning.getClient(context, options) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(selectedTask.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text("Scannen oder Sendungsnummer manuell eingeben.", color = Steel)
+        Button(
+            onClick = {
+                scanner.startScan()
+                    .addOnSuccessListener { barcode ->
+                        val kind = when (barcode.format) {
+                            Barcode.FORMAT_CODE_128 -> BarcodeKind.CODE_128
+                            Barcode.FORMAT_CODE_39 -> BarcodeKind.CODE_39
+                            Barcode.FORMAT_QR_CODE -> BarcodeKind.QR
+                            Barcode.FORMAT_DATA_MATRIX -> BarcodeKind.DATA_MATRIX
+                            Barcode.FORMAT_PDF417 -> BarcodeKind.PDF_417
+                            Barcode.FORMAT_AZTEC -> BarcodeKind.AZTEC
+                            else -> BarcodeKind.OTHER
+                        }
+                        onAssessment(CarrierDetector.assess(barcode.rawValue.orEmpty(), kind))
+                    }
+                    .addOnCanceledListener { onMessage("Scan wurde abgebrochen.") }
+                    .addOnFailureListener { onMessage("Scanner nicht verfügbar. Bitte Sendungsnummer manuell eingeben.") }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Barcode / QR-Code scannen")
+        }
+        OutlinedTextField(
+            value = trackingInput,
+            onValueChange = onTrackingChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Sendungsnummer") },
+            singleLine = true
+        )
+        CarrierChoice(
+            label = "Paketdienst",
+            selected = selectedCarrier,
+            values = Carrier.values().toList(),
+            onSelected = onCarrierChange
+        )
+        if (suggestedCarrier != null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Erkennungsvorschlag: ${suggestedCarrier.label}", color = Forest, fontWeight = FontWeight.Bold)
+                    Text("Der Vorschlag wird nicht automatisch übernommen.")
+                    Button(onClick = { onConfirmSuggestion(suggestedCarrier) }) {
+                        Text("${suggestedCarrier.label} ausdrücklich bestätigen")
+                    }
+                }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Text(message, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+        }
+        Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
+            Text("Lokal im Testmodus speichern")
+        }
+        Text(
+            "Der Scan-Rohinhalt wird nicht gespeichert. Unbekannte oder mehrdeutige Codes bleiben ungeordnet.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Steel
+        )
+    }
+}
+
+@Composable
+private fun ParcelsPanel(
+    parcels: List<ParcelRecord>,
+    onComplete: (ParcelRecord) -> Unit,
+    onCancel: (ParcelRecord) -> Unit
+) {
+    if (parcels.isEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Noch keine Aufgaben", style = MaterialTheme.typography.titleLarge)
+            Text("Erfasste Pakete erscheinen hier.", color = Steel)
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                Text("Paketaufgaben", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            }
+            items(parcels, key = { it.id }) { parcel ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(parcel.trackingNumber, fontWeight = FontWeight.Bold)
+                        Text("${parcel.carrier.label} · ${parcel.workType.label}")
+                        Text("${parcel.status.label} · ${formatTimestamp(parcel.createdAt)}", color = Steel, style = MaterialTheme.typography.bodySmall)
+                        if (parcel.status == ParcelStatus.OPEN) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { onComplete(parcel) }) { Text("Erledigt") }
+                                TextButton(onClick = { onCancel(parcel) }) { Text("Abbrechen") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPanel(
+    settings: ShopSettings,
+    onSave: (ShopSettings) -> Unit
+) {
+    var shopName by remember(settings) { mutableStateOf(settings.shopName) }
+    var deviceName by remember(settings) { mutableStateOf(settings.deviceName) }
+    var role by remember(settings) { mutableStateOf(settings.operatorRole) }
+    var defaultCarrier by remember(settings) { mutableStateOf(settings.defaultCarrier) }
+    var printerMode by remember(settings) { mutableStateOf(settings.printerMode) }
+    var printerName by remember(settings) { mutableStateOf(settings.printerName) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Shop-Einstellungen", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(shopName, { shopName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Shopname") }, singleLine = true)
+        OutlinedTextField(deviceName, { deviceName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Gerätebezeichnung") }, singleLine = true)
+        ChoiceDropdown("Ansichtsrolle (lokale Geräteauswahl)", role, OperatorRole.values().toList(), { it.label }, { role = it })
+        ChoiceDropdown("Bevorzugter Paketdienst", defaultCarrier, Carrier.values().toList(), { it.label }, { defaultCarrier = it })
+        Text("Druckerprofil")
+        ChoiceDropdown("Verbindungstyp", printerMode, PrinterMode.values().toList(), { it.label }, { printerMode = it })
+        OutlinedTextField(printerName, { printerName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Druckername / Modell") }, singleLine = true)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Drucker noch nicht verbunden", color = Copper, fontWeight = FontWeight.Bold)
+                Text("Das Profil speichert nur deine Auswahl. WLAN-/Bluetooth-Verbindung und echte Druckaufträge sind noch nicht aktiv.")
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Testmodus: dauerhaft aktiv", color = Forest, fontWeight = FontWeight.Bold)
+                Text("Kein Schalter zum Deaktivieren. Keine Buchung, keine echte Partnerübergabe und kein echter Druck.")
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Datenschutz", fontWeight = FontWeight.Bold)
+                Text("Pakete und Einstellungen bleiben lokal auf diesem Gerät. Es gibt keine Cloud-Synchronisierung und keine Speicherung roher QR-Payloads.")
+            }
+        }
+        Button(
+            onClick = {
+                onSave(
+                    ShopSettings(
+                        shopName = shopName,
+                        operatorRole = role,
+                        deviceName = deviceName,
+                        defaultCarrier = defaultCarrier,
+                        printerMode = printerMode,
+                        printerName = printerName,
+                        testMode = true
+                    )
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Einstellungen speichern")
+        }
+        Text(
+            "Hinweis: Die Rollenwahl ist aktuell nur eine lokale Ansichtsrolle, keine Anmeldung und keine Zugriffskontrolle.",
+            color = Steel,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+@Composable
+private fun <T> ChoiceDropdown(
+    label: String,
+    selected: T,
+    values: List<T>,
+    display: (T) -> String,
+    onSelected: (T) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(display(selected))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                values.forEach { value ->
+                    DropdownMenuItem(
+                        text = { Text(display(value)) },
+                        onClick = {
+                            onSelected(value)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarrierChoice(
+    label: String,
+    selected: Carrier,
+    values: List<Carrier>,
+    onSelected: (Carrier) -> Unit
+) {
+    ChoiceDropdown(label, selected, values, { it.label }, onSelected)
+}
+
+private fun formatTimestamp(value: Long): String =
+    SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date(value))
