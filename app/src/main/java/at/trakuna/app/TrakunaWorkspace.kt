@@ -497,7 +497,7 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
                     is TcpEndpointValidation.Invalid -> ippStatus = endpoint.reason
                     is TcpEndpointValidation.Valid -> {
                         if (!ippPath.startsWith("/") || ippPath.length > 200 ||
-                            ippPath.contains("..") || ippPath.any { it.isISOControl() || it == '?' || it == '#' || it == '\\' }) {
+                            ippPath.contains("..") || ippPath.contains('%') || ippPath.any { it.isISOControl() || it == '?' || it == '#' || it == '\\' }) {
                             ippStatus = "Der IPP-Ressourcenpfad ist ungültig."
                         } else {
                             ippChecking = true
