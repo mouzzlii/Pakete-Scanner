@@ -33,6 +33,20 @@ enum class ParcelStatus(val label: String) {
     CANCELLED("Abgebrochen")
 }
 
+enum class ParcelEventType {
+    CREATED,
+    STATUS_CHANGED,
+    ARCHIVED,
+    RESTORED
+}
+
+data class ParcelEvent(
+    val at: Long,
+    val type: ParcelEventType,
+    val fromStatus: ParcelStatus? = null,
+    val toStatus: ParcelStatus? = null
+)
+
 enum class OperatorRole(val label: String) {
     ADMIN("Administrator"),
     EMPLOYEE("Mitarbeiter")
@@ -50,7 +64,10 @@ data class ParcelRecord(
     val carrier: Carrier,
     val workType: WorkType,
     val status: ParcelStatus = ParcelStatus.OPEN,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = createdAt,
+    val history: List<ParcelEvent> = listOf(ParcelEvent(createdAt, ParcelEventType.CREATED, toStatus = status)),
+    val archivedAt: Long? = null
 )
 
 data class ScanAssessment(
@@ -69,3 +86,8 @@ data class ShopSettings(
     val printerName: String = "",
     val testMode: Boolean = true
 )
+
+sealed class BackupValidation {
+    data class Valid(val recordCount: Int) : BackupValidation()
+    data class Invalid(val reason: String) : BackupValidation()
+}
