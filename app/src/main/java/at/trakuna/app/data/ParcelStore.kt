@@ -339,11 +339,13 @@ class ParcelStore(context: Context) {
             when (event.type) {
                 ParcelEventType.CREATED -> if (index != 0) return false
                 ParcelEventType.STATUS_CHANGED -> {
+                    val from = event.fromStatus ?: return false
+                    val to = event.toStatus ?: return false
                     if (knownStatus != ParcelStatus.OPEN ||
-                        event.fromStatus != knownStatus ||
-                        event.toStatus !in setOf(ParcelStatus.COMPLETED, ParcelStatus.CANCELLED)
+                        from != knownStatus ||
+                        to !in setOf(ParcelStatus.COMPLETED, ParcelStatus.CANCELLED)
                     ) return false
-                    knownStatus = event.toStatus
+                    knownStatus = to
                 }
                 ParcelEventType.ARCHIVED -> {
                     if (!ParcelWorkflow.isTerminal(knownStatus) ||
