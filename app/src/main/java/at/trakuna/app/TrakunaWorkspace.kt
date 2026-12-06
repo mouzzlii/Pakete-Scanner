@@ -129,7 +129,14 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
     val tasks = remember { mutableStateListOf<LocalTask>().apply { addAll(loadLocalTasks(context)) } }
     var selectedType by remember { mutableStateOf(WorkflowType.SHIPMENT_ACCEPT) }
     var code by remember { mutableStateOf("") }
-    var carrier by remember { mutableStateOf(context.getSharedPreferences("trakuna-shop-settings", Context.MODE_PRIVATE).getString("default_carrier", "DPD").orEmpty().takeIf { it in WorkspaceCarriers } ?: "DPD") }
+    val defaultCarrier = remember(context) {
+        context.getSharedPreferences("trakuna-shop-settings", Context.MODE_PRIVATE)
+            .getString("default_carrier", "DPD")
+            .orEmpty()
+            .takeIf { it in WorkspaceCarriers } ?: "DPD"
+    }
+    var carrier by remember(defaultCarrier) { mutableStateOf(defaultCarrier) }
+    var qrDetectedCarrier by remember { mutableStateOf<String?>(null) }
     var customer by remember { mutableStateOf("") }
     var recipient by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
@@ -150,6 +157,10 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
             statusMessage = "Für einen neuen Versand Empfänger und Adresse eintragen."
             return
         }
+        if (qrDetectedCarrier != null && carrier != qrDetectedCarrier) {
+            statusMessage = "Der Paketdienst wurde aus dem Kunden-QR erkannt und darf für diese Aufgabe nicht überschrieben werden."
+            return
+        }
         val now = System.currentTimeMillis()
         val newTask = LocalTask(
             UUID.randomUUID().toString(), selectedType, code.trim().take(120), carrier,
@@ -158,7 +169,12 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
         )
         tasks.add(0, newTask)
         persist()
-        code = ""; customer = ""; recipient = ""; address = ""
+        code = ""
+        customer = ""
+        recipient = ""
+        address = ""
+        qrDetectedCarrier = null
+        carrier = defaultCarrier
         statusMessage = "Aufgabe angelegt. Nächsten Schritt in der Aufgabenkarte ausführen."
     }
     fun advance(task: LocalTask) {
@@ -246,12 +262,26 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
         )
         options.forEach { (type, title) ->
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                RadioButton(selected = selectedType == type, onClick = { selectedType = type })
+                RadioButton(selected = selectedType == type, onClick = {
+                    selectedType = type
+                    code = ""
+                    qrDetectedCarrier = null
+                    carrier = defaultCarrier
+                    carrierMenu = false
+                    statusMessage = ""
+                })
                 Text(title, modifier = Modifier.weight(1f))
             }
         }
         if (selectedType != WorkflowType.SHIPMENT_CREATE_AT_COUNTER) {
-            OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = {
+            OutlinedTextField(code, { value ->
+                code = value
+                if (qrDetectedCarrier != null) {
+                    qrDetectedCarrier = null
+                    carrier = defaultCarrier
+                    statusMessage = "Sendungsnummer manuell geändert. Bitte den Paketdienst erneut prüfen."
+                }
+            }, Modifier.fillMaxWidth(), label = {
                 Text(
                     when (selectedType) {
                         WorkflowType.PARCEL_PICKUP -> "Abholcode / Sendungsnummer"
@@ -272,6 +302,11 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
                         statusMessage = "Kamera-Scanner kann in diesem App-Kontext nicht gestartet werden."
                     } else {
                         qrScanInProgress = true
+                        code = ""
+                        qrDetectedCarrier = null
+                        carrier = defaultCarrier
+                        carrierMenu = false
+                        statusMessage = "Kunden-QR wird geprüft …"
                         try {
                             val options = GmsBarcodeScannerOptions.Builder()
                                 .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
@@ -294,9 +329,13 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
                                             !resolved.carrier.isNullOrBlank()
                                         ) {
                                             code = resolved.code
+                                            qrDetectedCarrier = resolved.carrier.orEmpty()
                                             carrier = resolved.carrier.orEmpty()
-                                            statusMessage = "Kunden-QR eindeutig erkannt: ${resolved.carrier}. Nur die extrahierte Sendungsnummer wird übernommen; die QR-Rohdaten werden verworfen."
+                                            statusMessage = "Kunden-QR eindeutig erkannt: ${resolved.carrier}. Paketdienstauswahl ist für diese Aufgabe gesperrt; nur die extrahierte Sendungsnummer wird übernommen."
                                         } else {
+                                            code = ""
+                                            qrDetectedCarrier = null
+                                            carrier = defaultCarrier
                                             statusMessage = resolved.message
                                         }
                                     }
@@ -327,12 +366,32 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
         }
         if (selectedType in setOf(WorkflowType.SHIPMENT_ACCEPT, WorkflowType.CUSTOMER_RETURN, WorkflowType.SHIPMENT_CREATE_FROM_QR,
                 WorkflowType.SHIPMENT_CREATE_AT_COUNTER, WorkflowType.CARRIER_DELIVERY, WorkflowType.CARRIER_COLLECTION)) {
-            ExposedDropdownMenuBox(expanded = carrierMenu, onExpandedChange = { carrierMenu = !carrierMenu }) {
-                OutlinedTextField(carrier, {}, Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(), readOnly = true,
-                    label = { Text("Paketdienst") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(carrierMenu) })
-                ExposedDropdownMenu(expanded = carrierMenu, onDismissRequest = { carrierMenu = false }) {
-                    carriers.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { carrier = option; carrierMenu = false }) }
+            ExposedDropdownMenuBox(
+                expanded = carrierMenu,
+                onExpandedChange = {
+                    if (qrDetectedCarrier == null) carrierMenu = !carrierMenu
                 }
+            ) {
+                OutlinedTextField(
+                    carrier,
+                    {},
+                    Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    readOnly = true,
+                    label = { Text("Paketdienst") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(carrierMenu) }
+                )
+                ExposedDropdownMenu(expanded = carrierMenu, onDismissRequest = { carrierMenu = false }) {
+                    carriers.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            enabled = qrDetectedCarrier == null,
+                            onClick = { carrier = option; carrierMenu = false }
+                        )
+                    }
+                }
+            }
+            if (qrDetectedCarrier != null) {
+                Text("Paketdienst durch QR-Erkennung festgelegt: $qrDetectedCarrier", color = WorkspaceGold)
             }
         }
         if (selectedType == WorkflowType.PARCEL_PICKUP) {
