@@ -112,8 +112,13 @@ fun TrakunaApp(store: ParcelStore) {
     var selectedCarrierName by rememberSaveable { mutableStateOf(settings.defaultCarrier.name) }
     var suggestedCarrierName by rememberSaveable { mutableStateOf<String?>(null) }
     var message by rememberSaveable { mutableStateOf("Nur lokale Erfassung. Kein Carrier-Auftrag und kein echter Druck.") }
+    var roleMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var pendingPermanentDelete by remember { mutableStateOf<ParcelRecord?>(null) }
 
     val screen = runCatching { AppScreen.valueOf(screenName) }.getOrDefault(AppScreen.TASKS)
+    val activeScreen = if (
+        screen == AppScreen.SETTINGS && settings.operatorRole != OperatorRole.ADMIN
+    ) AppScreen.TASKS else screen
     val selectedWork = runCatching { WorkType.valueOf(selectedWorkName) }.getOrDefault(WorkType.CUSTOMER_ACCEPTANCE)
     val selectedCarrier = runCatching { Carrier.valueOf(selectedCarrierName) }.getOrDefault(Carrier.UNKNOWN)
     val suggestedCarrier = suggestedCarrierName?.let { name ->
@@ -195,6 +200,24 @@ fun TrakunaApp(store: ParcelStore) {
         screenName = AppScreen.PARCELS.name
     }
 
+    fun changeLocalRole(role: OperatorRole) {
+        roleMenuExpanded = false
+        if (role == settings.operatorRole) return
+        val saved = store.saveSettings(settings.copy(operatorRole = role))
+        if (saved) {
+            settings = store.loadSettings()
+            storageError = store.storageError()
+            screenName = AppScreen.TASKS.name
+            message = if (role == OperatorRole.ADMIN) {
+                "Administrator-Testansicht aktiviert. Dies ist keine sichere Anmeldung."
+            } else {
+                "Mitarbeiter-Testansicht aktiviert. Dies ist keine sichere Anmeldung."
+            }
+        } else {
+            storageError = store.storageError() ?: "Ansicht konnte nicht geändert werden."
+        }
+    }
+
     fun lookupCustomerQr() {
         val number = CarrierDetector.normalizeTrackingNumber(trackingInput)
         if (!CarrierDetector.isValidTrackingNumber(number)) {
@@ -215,23 +238,48 @@ fun TrakunaApp(store: ParcelStore) {
         color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Forest)
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "TRAKUNA",
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = settings.shopName,
-                    color = Gold,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "TRAKUNA",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = settings.shopName,
+                        color = Gold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                Box {
+                    TextButton(onClick = { roleMenuExpanded = true }) {
+                        Text(
+                            if (settings.operatorRole == OperatorRole.ADMIN) "ADMIN" else "MITARBEITER",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = roleMenuExpanded,
+                        onDismissRequest = { roleMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Mitarbeiteransicht") },
+                            onClick = { changeLocalRole(OperatorRole.EMPLOYEE) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Administratoransicht") },
+                            onClick = { changeLocalRole(OperatorRole.ADMIN) }
+                        )
+                    }
+                }
             }
 
             Card(
@@ -242,7 +290,7 @@ fun TrakunaApp(store: ParcelStore) {
                 Column(Modifier.padding(12.dp)) {
                     Text("TESTMODUS IST FEST AKTIV", color = Forest, fontWeight = FontWeight.Bold)
                     Text(
-                        "Keine Buchungen, keine automatischen Portalaktionen, keine echten Druckaufträge.",
+                        "Keine Buchungen, keine automatischen Portalaktionen, keine echten Druckaufträge. Die Rollenwahl wechselt nur die Testansicht und schützt nicht vor unberechtigtem Zugriff.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -267,7 +315,7 @@ fun TrakunaApp(store: ParcelStore) {
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp)
             ) {
-                when (screen) {
+                when (activeScreen) {
                     AppScreen.TASKS -> TasksPanel(
                         records = parcels,
                         onChoose = { work ->
@@ -355,12 +403,7 @@ fun TrakunaApp(store: ParcelStore) {
                                 storageError = store.storageError()
                             } else storageError = store.storageError() ?: "Wiederherstellen fehlgeschlagen."
                         },
-                        onDelete = { parcel ->
-                            if (store.permanentlyDeleteArchivedParcel(parcel.id)) {
-                                parcels = store.loadParcels()
-                                storageError = store.storageError()
-                            } else storageError = store.storageError() ?: "Löschen fehlgeschlagen."
-                        }
+                        onDelete = { parcel -> pendingPermanentDelete = parcel }
                     )
                     AppScreen.SETTINGS -> SettingsPanel(
                         settings = settings,
@@ -388,14 +431,48 @@ fun TrakunaApp(store: ParcelStore) {
             }
 
             NavigationBar {
-                AppScreen.values().forEach { item ->
-                    NavigationBarItem(
-                        selected = screen == item,
-                        onClick = { screenName = item.name },
-                        icon = { Text(item.label.take(1), fontWeight = FontWeight.Bold) },
-                        label = { Text(item.label) }
-                    )
-                }
+                AppScreen.values()
+                    .filter { it != AppScreen.SETTINGS || settings.operatorRole == OperatorRole.ADMIN }
+                    .forEach { item ->
+                        NavigationBarItem(
+                            selected = activeScreen == item,
+                            onClick = { screenName = item.name },
+                            icon = { Text(item.label.take(1), fontWeight = FontWeight.Bold) },
+                            label = { Text(item.label) }
+                        )
+                    }
+            }
+
+            val deleteCandidate = pendingPermanentDelete
+            if (deleteCandidate != null) {
+                AlertDialog(
+                    onDismissRequest = { pendingPermanentDelete = null },
+                    title = { Text("Paket endgültig löschen?") },
+                    text = {
+                        Text(
+                            "Der archivierte Vorgang ${deleteCandidate.trackingNumber} wird dauerhaft von diesem Gerät entfernt. Diese Aktion kann nicht rückgängig gemacht werden."
+                        )
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            if (store.permanentlyDeleteArchivedParcel(deleteCandidate.id)) {
+                                parcels = store.loadParcels()
+                                storageError = store.storageError()
+                                message = "Archivierter Vorgang endgültig gelöscht."
+                            } else {
+                                storageError = store.storageError() ?: "Löschen fehlgeschlagen."
+                            }
+                            pendingPermanentDelete = null
+                        }) {
+                            Text("Endgültig löschen")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingPermanentDelete = null }) {
+                            Text("Abbrechen")
+                        }
+                    }
+                )
             }
         }
     }
@@ -698,7 +775,6 @@ private fun SettingsPanel(
     val context = LocalContext.current
     var shopName by remember(settings) { mutableStateOf(settings.shopName) }
     var deviceName by remember(settings) { mutableStateOf(settings.deviceName) }
-    var role by remember(settings) { mutableStateOf(settings.operatorRole) }
     var defaultCarrier by remember(settings) { mutableStateOf(settings.defaultCarrier) }
     var printerMode by remember(settings) { mutableStateOf(settings.printerMode) }
     var printerName by remember(settings) { mutableStateOf(settings.printerName) }
@@ -773,7 +849,6 @@ private fun SettingsPanel(
         Text("Shop-Einstellungen", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         OutlinedTextField(shopName, { shopName = it.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("Shopname") }, singleLine = true)
         OutlinedTextField(deviceName, { deviceName = it.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("Gerätebezeichnung") }, singleLine = true)
-        ChoiceDropdown("Ansichtsrolle (lokale Geräteauswahl)", role, OperatorRole.values().toList(), { it.label }, { role = it })
         ChoiceDropdown("Bevorzugter Paketdienst", defaultCarrier, Carrier.values().toList(), { it.label }, { defaultCarrier = it })
         Text("Druckerprofil")
         ChoiceDropdown("Verbindungstyp", printerMode, PrinterMode.values().toList(), { it.label }, { printerMode = it })
@@ -818,7 +893,7 @@ private fun SettingsPanel(
                 onSave(
                     ShopSettings(
                         shopName = shopName,
-                        operatorRole = role,
+                        operatorRole = settings.operatorRole,
                         deviceName = deviceName,
                         defaultCarrier = defaultCarrier,
                         printerMode = printerMode,
@@ -832,7 +907,7 @@ private fun SettingsPanel(
             Text("Einstellungen speichern")
         }
         Text(
-            "Hinweis: Die Rollenwahl ist aktuell nur eine lokale Ansichtsrolle, keine Anmeldung und keine Zugriffskontrolle.",
+            "Die Mitarbeiteransicht blendet die Shop-Einstellungen aus. Die Rollenwahl oben ist nur eine lokale Testansicht, keine Anmeldung und keine Zugriffskontrolle.",
             color = Steel,
             style = MaterialTheme.typography.bodySmall
         )
