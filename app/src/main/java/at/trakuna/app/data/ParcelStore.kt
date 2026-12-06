@@ -337,7 +337,10 @@ class ParcelStore(context: Context) {
             when (event.type) {
                 ParcelEventType.CREATED -> if (index != 0) return false
                 ParcelEventType.STATUS_CHANGED -> {
-                    if (event.fromStatus != knownStatus || event.toStatus !in setOf(ParcelStatus.COMPLETED, ParcelStatus.CANCELLED)) return false
+                    if (knownStatus != ParcelStatus.OPEN ||
+                        event.fromStatus != knownStatus ||
+                        event.toStatus !in setOf(ParcelStatus.COMPLETED, ParcelStatus.CANCELLED)
+                    ) return false
                     knownStatus = event.toStatus
                 }
                 ParcelEventType.ARCHIVED, ParcelEventType.RESTORED -> {
