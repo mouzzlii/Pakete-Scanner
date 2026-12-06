@@ -7,10 +7,12 @@ on:
       - trakuna-2.0-hardening
       - trakuna-2.0-unified-2026-12-02
       - trakuna-2.0-settings-customer-workflows
+      - feat/trakuna-v2-readonly-printer-discovery-2026-12-06
   pull_request:
     branches:
       - main
       - trakuna-2.0-hardening
+      - trakuna-2.0-settings-customer-workflows
 
 concurrency:
   group: trakuna-2-build-${{ github.head_ref || github.ref_name }}
@@ -67,9 +69,18 @@ jobs:
           grep -Fq 'android:label="TRAKUNA 2.0 TEST"' app/src/main/AndroidManifest.xml
           grep -Fq 'android:name="android.permission.CAMERA" tools:node="remove"' app/src/main/AndroidManifest.xml
           grep -Fq 'android:name="android.hardware.camera" android:required="false"' app/src/main/AndroidManifest.xml
+          # Local-network discovery is read-only and requires only these normal permissions.
+          grep -Fq 'android:name="android.permission.INTERNET"' app/src/main/AndroidManifest.xml
+          grep -Fq 'android:name="android.permission.ACCESS_WIFI_STATE"' app/src/main/AndroidManifest.xml
+          grep -Fq 'android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"' app/src/main/AndroidManifest.xml
           # TEST builds must never regain real clipboard, portal handoff or print actions.
           if grep -En 'ClipboardManager|ClipData|PrintManager|ACTION_PRINT_SETTINGS|startActivity[[:space:]]*\(|\.print[[:space:]]*\(' "$scanner_source"; then
             echo "::error::TESTMODUS darf keine echte Portal-, Zwischenablage- oder Druckaktion ausführen."
+            exit 1
+          fi
+          # Printer integration in this branch is strictly read-only: no Print-Job builder/sender.
+          if grep -R -En 'buildPrintJobRequest|IppPrintJobSender' app/src/main/java/at/trakuna/app; then
+            echo "::error::TESTMODUS darf keinen IPP-Druckauftrag implementieren oder senden."
             exit 1
           fi
           grep -Fq 'TESTMODUS · KEINE ECHTEN AKTIONEN' "$scanner_source"
@@ -93,8 +104,8 @@ jobs:
           test "$(apkanalyzer manifest version-code "$APK")" = "11"
           aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$aapt" dump permissions "$APK" | tee /tmp/trakuna-permissions.txt
-          if grep -Eq "android.permission.(CAMERA|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)" /tmp/trakuna-permissions.txt; then
-            echo "::error::TRAKUNA 2.0 TEST APK enthält eine unerlaubte Kamera-, Netzwerk-, WLAN- oder Bluetooth-Berechtigung."
+          if grep -Eq "android.permission.(CAMERA|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?)" /tmp/trakuna-permissions.txt; then
+            echo "::error::TRAKUNA 2.0 TEST APK enthält eine unerlaubte Kamera- oder Bluetooth-Berechtigung."
             exit 1
           fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
