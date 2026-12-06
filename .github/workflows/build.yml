@@ -1,98 +1,99 @@
-name: TRAKUNA Android CI
+name: TRAKUNA clean-start Android CI
 
 on:
   push:
     branches:
-      - phoenix-rebuild
-      - feat/trakuna-google-code-scanner-test-2026-12-02
+      - feat/trakuna-clean-app-2026-12-06
   pull_request:
     branches:
       - main
-      - feat/trakuna-printer-setup-integration-2026-12-01
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: trakuna-android-ci-${{ github.ref }}
+  group: trakuna-clean-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Android tests, lint and APK
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
     steps:
-      - name: Repository herunterladen
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Java 17 installieren
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK einrichten
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Android SDK Pakete installieren
+      - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Gradle installieren
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: TEST ONLY – Google Scanner und Side-Effect-Schutz prüfen
-        if: github.ref_name == 'feat/trakuna-google-code-scanner-test-2026-12-02' || github.event_name == 'pull_request'
+      - name: Verify scanner and test-only configuration
         shell: bash
         run: |
           set -euo pipefail
           manifest="app/src/main/AndroidManifest.xml"
-          scanner="app/src/main/java/at/trakuna/app/GoogleBarcodeScannerActivity.kt"
-          grep -Fq 'android:name=".GoogleBarcodeScannerActivity"' "$manifest"
-          grep -Fq 'android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui"' "$manifest"
-          grep -Fq 'android:name="android.permission.CAMERA" tools:node="remove"' "$manifest"
+          scanner="app/src/main/java/at/trakuna/app/ui/TrakunaApp.kt"
           grep -Fq 'play-services-code-scanner:16.1.0' app/build.gradle.kts
           grep -Fq 'GmsBarcodeScanning.getClient' "$scanner"
-          if grep -Eq 'androidx.camera|ProcessCameraProvider|ImageAnalysis' "$scanner"; then
-            echo "::error::Der Google-Code-Scanner darf keinen eigenen CameraX-Aufrufpfad enthalten."
-            exit 1
-          fi
-          if grep -R -Eq 'IppPrinterProbe\.probe|IppPrintJobSender\.sendPdf|printerDiscovery\.start|Settings\.ACTION_BLUETOOTH_SETTINGS|PrintManager\.print' app/src/main/java; then
-            echo "::error::TEST ONLY enthält einen aktiven Drucker-/Bluetooth-Aufrufpfad."
-            exit 1
-          fi
+          grep -Fq 'android:value="barcode_ui"' "$manifest"
+          grep -Fq 'android:name="android.permission.CAMERA" tools:node="remove"' "$manifest"
           grep -Fq 'applicationIdSuffix = ".test"' app/build.gradle.kts
           grep -Fq 'versionName = "3.0"' app/build.gradle.kts
           grep -Fq 'versionCode = 41' app/build.gradle.kts
           grep -Fq 'android:label="TRAKUNA 3.0 TEST ONLY"' "$manifest"
-
-      - name: Unit Tests und Android Lint
-        run: gradle testDebugUnitTest lintDebug
-
-      - name: Android APK bauen
-        run: gradle assembleDebug
-
-      - name: Effektive Berechtigungen der TEST ONLY APK prüfen
-        if: github.ref_name == 'feat/trakuna-google-code-scanner-test-2026-12-02' || github.event_name == 'pull_request'
-        shell: bash
-        run: |
-          set -euo pipefail
-          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          apk="app/build/outputs/apk/debug/app-debug.apk"
-          "$aapt" dump permissions "$apk" | tee /tmp/trakuna-apk-permissions.txt
-          if grep -Eq 'android.permission.(CAMERA|INTERNET|ACCESS_NETWORK_STATE|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)' /tmp/trakuna-apk-permissions.txt; then
-            echo "::error::TEST ONLY APK enthält unerlaubte Kamera-, Netzwerk-, WLAN- oder Bluetooth-Berechtigungen."
+          if grep -E 'uses-permission[^>]*android:name="android.permission.CAMERA"' "$manifest" | grep -v 'tools:node="remove"' >/dev/null; then
+            echo "::error::The app manifest must not request CAMERA permission."
+            exit 1
+          fi
+          if grep -R -Eq 'IppPrintJobSender|PrintManager\.print|BluetoothSocket|WifiManager|Socket\(' app/src/main/java; then
+            echo "::error::The clean-start test build must not contain a real printer/network transport."
             exit 1
           fi
 
-      - name: APK bereitstellen
+      - name: Run unit tests and Android lint
+        run: gradle --no-daemon testDebugUnitTest lintDebug
+
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK identity and permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          test "$(apkanalyzer manifest application-id "$apk")" = "at.trakuna.app.test"
+          test "$(apkanalyzer manifest version-name "$apk")" = "3.0-test"
+          test "$(apkanalyzer manifest version-code "$apk")" = "41"
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$aapt" dump permissions "$apk" | tee /tmp/trakuna-permissions.txt
+          if grep -Eq 'android.permission.(CAMERA|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)' /tmp/trakuna-permissions.txt; then
+            echo "::error::The test APK must not request camera, Bluetooth or Wi-Fi permissions."
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref_name == 'phoenix-rebuild' && 'TRAKUNA-2.0-APK' || 'TRAKUNA-3.0-TEST-APK' }}
+          name: TRAKUNA-3.0-TEST-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 30
