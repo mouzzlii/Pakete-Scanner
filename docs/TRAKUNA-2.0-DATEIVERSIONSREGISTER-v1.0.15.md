@@ -5,6 +5,7 @@
 - Feature-Branch: `trakuna-2.0-settings-customer-workflows`
 - Pull Request: [#38 – Shop-Einstellungen und Kundenaufgaben](https://github.com/mouzzlii/Pakete-Scanner/pull/38)
 - Testpaket-Basis: `at.trakuna.app.test`, versionName `2.0-test`, versionCode `11`
+- Geprüfter Feature-Branch-Head: `ceac8d583971d402247a9fa38bf8d534eed9ca8c`
 - Status: Draft; nicht gemergt; keine Produktionsfreigabe
 
 ## Ergänzte App-Oberfläche
@@ -19,7 +20,7 @@
   - Pakete vom Zusteller übernehmen und an Zusteller übergeben.
 - Aufgaben werden lokal auf dem Gerät gespeichert; zulässige Statusübergänge werden durch `WorkflowStateMachine` geprüft.
 - Shop-Einstellungen: Shopname, Mitarbeiter-/Gerätebezeichnung, lokale Ansichtsrolle, bevorzugter Paketdienst und Druckerbezeichnung.
-- Paketdienstauswahl im aktuellen Stand: DPD, GLS, Hermes, UPS, DHL und FedEx. Österreichische Post ist ausgeschlossen.
+- Paketdienstauswahl im aktuellen Stand: DPD, GLS, Hermes, UPS, DHL und FedEx. Österreichische Post ist aus der UI und dem internen CarrierId-Modell entfernt.
 - Der gespeicherte bevorzugte Paketdienst wird beim Anlegen neuer Kundenaufgaben als vorausgewählter Dienst übernommen; ungültige/fehlende Werte fallen auf DPD zurück.
 
 ## Domänenmodell und Regressionstests
@@ -28,13 +29,15 @@
 - Shop-Arbeitsbereich mit Partnerverbindungen und genau einem zugeordneten Drucker.
 - Getrennte Workflows für Versand, Annahme, Kundenabholung, Retoure und Zustellerübergabe.
 - Tests für unzulässige Statuswechsel, Rollenberechtigungen, inaktive Mitglieder und doppelte Partnerverbindungen ergänzt.
+- Die Carrier-Code-Regeln behandeln die unterstützten Paketdienste weiter konservativ; generische numerische Längenmuster sind kein automatischer Beweis für einen Carrier.
 
 ## CI / Build-Nachweis
 
-- GitHub Actions Run [#821](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47589659440) für Code-Head `2880ba8f3cc946732facd2f772a8273155e5e165`: **success**.
+- GitHub Actions Run [#825](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47592871799) für den vollständigen Feature-Branch-Head `ceac8d583971d402247a9fa38bf8d534eed9ca8c`: **success**.
 - Erfolgreiche Schritte: Scanner-/Testbuild-Konfiguration, Unit-Tests, Android Lint, APK-Build, APK-Prüfung und Artefaktbereitstellung.
-- Code-Head-Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, 9.334.709 Bytes; SHA-256 `fcbb9a4c5e7e7263f7383200a1c785fbbb6d71784da4d3b53fa7723f1b37e5b4`.
-- Artefakt-ID: `15961993635`; verfügbar bis 2027-01-05 (GitHub-Ablaufdatum).
+- Code-Head-Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, 9.334.022 Bytes; ZIP-SHA-256 `4047532da978d32123ba26a84029c009b789976ff6a08a65a58510c6751a3481`.
+- Artefakt-ID: `15963886182`; verfügbar bis 2027-01-05 (GitHub-Ablaufdatum).
+- Im Artefakt enthaltene APK: `app-debug.apk`; SHA-256 nach Extraktion `a4cc811a2dc5309403cf7fa75cfec1463503129a3d8c27badd2fd48836cab18b`.
 - Kein physischer Android-Gerätetest durchgeführt.
 
 ## Grenzen / nicht als fertig ausgeben
