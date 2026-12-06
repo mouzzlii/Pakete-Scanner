@@ -4,6 +4,7 @@ enum class Carrier(val label: String) {
     DPD("DPD"),
     GLS("GLS"),
     HERMES("Hermes"),
+    UPS("UPS"),
     UNKNOWN("Unbekannt")
 }
 
