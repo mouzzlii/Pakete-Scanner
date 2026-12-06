@@ -69,8 +69,8 @@ Ein lokaler Speichervorgang darf nie als `SUBMITTED` oder `CONFIRMED` angezeigt 
 - AES-Schlüssel wird vom Android Keystore erzeugt und verwaltet.
 - Paketbestand und Shop-Einstellungen werden gemeinsam verschlüsselt.
 - Beschädigte oder nicht entschlüsselbare Daten führen in einen gesperrten Zustand. Sie werden nicht stillschweigend als leer behandelt.
-- Portable JSON-Backups werden vor dem Import vollständig strukturell validiert; der Austausch des lokalen Bestands erfordert eine ausdrückliche Bestätigung.
-- Backups sind derzeit nicht passwortverschlüsselt und müssen daher vertraulich aufbewahrt werden.
+- Portable Backups verwenden eine passphrase-abgeleitete AES-256-GCM-Verschlüsselung (PBKDF2-HMAC-SHA256 mit 600.000 Iterationen), frischen Zufallssalt und Nonce. Der authentifizierte Inhalt wird vor dem Import vollständig strukturell validiert; der Austausch des lokalen Bestands erfordert eine ausdrückliche Bestätigung.
+- Die Passphrase wird nicht in der App gespeichert oder wiederhergestellt. Sie muss getrennt und sicher aufbewahrt werden; ohne sie ist die portable Sicherung nicht wiederherstellbar.
 - Ereignishistorie ist zeitlich monoton. Kundenabholung und Zustellerübergabe werden als eigene Ereignisse gespeichert und nur für passende Ursprungsaufgaben zugelassen. Abgeschlossene oder abgebrochene Vorgänge müssen vor endgültigem Löschen archiviert werden.
 
 ## 6. Mehrgeräte-Synchronisierung – späterer sicherer Weg

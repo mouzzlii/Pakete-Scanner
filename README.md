@@ -18,7 +18,7 @@ TRAKUNA ist eine Android-App für die Paketannahme und Paketbearbeitung im Shop.
 
 Das Projekt verwendet Kotlin, Jetpack Compose, Android SDK 36 und Java 17. Die fachliche Kernlogik liegt im Domain-Paket; die ersten Regressionstests liegen im Android-Testverzeichnis.
 
-Der erste CI-Build und ein Test auf einem echten Android-Gerät stehen noch aus. Bitte die App daher als Entwicklungs-/Teststand behandeln, nicht als produktionsfertig.
+Die CI prüft Unit-Tests, Android-Lint, Debug-APK-Identität und Berechtigungen sowie getrennt die Android-Keystore-Instrumentierung. Ein Test auf einem echten Shopgerät, mit Carrier-Originaletiketten oder mit dem konkreten Drucker steht noch aus. Bitte die App daher als Entwicklungs-/Teststand behandeln, nicht als produktionsfertig.
 
 ## Projektentscheidungen
 

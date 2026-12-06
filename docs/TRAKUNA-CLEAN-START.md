@@ -27,4 +27,4 @@ The domain package contains Android-independent models, carrier assessment and s
 
 ## Build and verification
 
-The repository Android workflow expects Java 17, Android SDK 36 and Gradle 8.11.1. The CI build and Android emulator checks run as separate jobs so an emulator startup failure does not suppress a valid debug APK. The app targets Android 16 / API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. No physical phone, carrier label set or printer has been tested by this commit.
+The repository Android workflow expects Java 17, Android SDK 36 and Gradle 8.11.1. The CI build, Android emulator Keystore tests and installable APK checks run as separate jobs so an emulator startup failure does not suppress a valid debug APK. The app targets Android 16 / API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. No physical phone, carrier label set or printer has been tested by this commit.

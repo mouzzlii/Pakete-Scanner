@@ -180,7 +180,7 @@ class ParcelStore(context: Context) {
             }
             return BackupEncryption.encrypt(payload.toString(), passphrase)
         } finally {
-            passphrase.fill('\\u0000')
+            passphrase.fill(Char.MIN_VALUE)
         }
     }
 
@@ -200,7 +200,7 @@ class ParcelStore(context: Context) {
         } catch (error: Exception) {
             BackupValidation.Invalid(error.message ?: "Sicherung konnte nicht geprüft werden.")
         } finally {
-            passphrase.fill('\\u0000')
+            passphrase.fill(Char.MIN_VALUE)
         }
     }
 
@@ -224,7 +224,7 @@ class ParcelStore(context: Context) {
             lastStorageError = "Wiederherstellung abgelehnt: ${error.message ?: "Sicherung ungültig"}"
             return false
         } finally {
-            passphrase.fill('\\u0000')
+            passphrase.fill(Char.MIN_VALUE)
         }
         return writeState(state)
     }
