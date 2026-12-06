@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -119,7 +118,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
     var address by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("") }
     var carrierMenu by remember { mutableStateOf(false) }
-    val carriers = listOf("DPD", "GLS", "Hermes", "UPS", "Österreichische Post", "DHL", "FedEx")
+    val carriers = listOf("DPD", "GLS", "Hermes", "UPS", "DHL", "FedEx")
 
     fun persist() = saveLocalTasks(context, tasks.toList())
     fun addTask() {
@@ -306,7 +305,7 @@ private fun ShopSettingsScreen(onBack: () -> Unit) {
         HorizontalDivider()
         Text("PAKETDIENSTE")
         OutlinedTextField(defaultCarrier, { defaultCarrier = it }, Modifier.fillMaxWidth(), label = { Text("Bevorzugter Paketdienst") }, singleLine = true)
-        Text("GLS · DPD · Hermes · UPS · Österreichische Post · DHL · FedEx", color = Color.LightGray)
+        Text("GLS · DPD · Hermes · UPS · DHL · FedEx", color = Color.LightGray)
         Text("Partnerkonten und Freischaltungen werden hier noch nicht verbunden. Keine Zugangsdaten eingeben.")
         HorizontalDivider()
         Text("DRUCKER")
