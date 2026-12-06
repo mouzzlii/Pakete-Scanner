@@ -2,10 +2,20 @@ package at.trakuna.app.domain
 
 object ParcelWorkflow {
     fun complete(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? =
-        transition(parcel, ParcelStatus.COMPLETED, now)
+        transition(parcel, ParcelStatus.COMPLETED, ParcelEventType.STATUS_CHANGED, now)
 
     fun cancel(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? =
-        transition(parcel, ParcelStatus.CANCELLED, now)
+        transition(parcel, ParcelStatus.CANCELLED, ParcelEventType.STATUS_CHANGED, now)
+
+    fun confirmCustomerPickup(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? {
+        if (parcel.workType != WorkType.COURIER_ACCEPTANCE) return null
+        return transition(parcel, ParcelStatus.COMPLETED, ParcelEventType.CUSTOMER_PICKUP_CONFIRMED, now)
+    }
+
+    fun confirmCourierHandover(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? {
+        if (parcel.workType !in setOf(WorkType.CUSTOMER_ACCEPTANCE, WorkType.CUSTOMER_RETURN, WorkType.NEW_SHIPMENT)) return null
+        return transition(parcel, ParcelStatus.COMPLETED, ParcelEventType.COURIER_HANDOVER_CONFIRMED, now)
+    }
 
     fun archive(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? {
         if (parcel.archivedAt != null || !isTerminal(parcel.status)) return null
@@ -33,13 +43,18 @@ object ParcelWorkflow {
     fun isTerminal(status: ParcelStatus): Boolean =
         status == ParcelStatus.COMPLETED || status == ParcelStatus.CANCELLED
 
-    private fun transition(parcel: ParcelRecord, target: ParcelStatus, now: Long): ParcelRecord? {
+    private fun transition(
+        parcel: ParcelRecord,
+        target: ParcelStatus,
+        eventType: ParcelEventType,
+        now: Long
+    ): ParcelRecord? {
         if (parcel.archivedAt != null || parcel.status != ParcelStatus.OPEN) return null
         val changedAt = maxOf(parcel.updatedAt, now)
         return parcel.copy(
             status = target,
             updatedAt = changedAt,
-            history = (normalizedHistory(parcel) + ParcelEvent(changedAt, ParcelEventType.STATUS_CHANGED, parcel.status, target))
+            history = (normalizedHistory(parcel) + ParcelEvent(changedAt, eventType, parcel.status, target))
                 .takeLast(MAX_HISTORY)
         )
     }
