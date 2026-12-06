@@ -8,7 +8,7 @@ import org.junit.Test
 
 class CarrierAssignmentRulesTest {
     private val providers = setOf(
-        "Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx"
+        "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx"
     )
 
     @Test
@@ -80,16 +80,16 @@ class CarrierAssignmentRulesTest {
     }
 
     @Test
-    fun recognizesAustrianPostIdentCodeUsingOfficialV63ChecksumExample() {
-        // 10 + customer reference + sequential number + PPC 01 + postcode 1010 + check digit 3
+    fun rejectsAustrianPostIdentCodeBecausePostIsNotASupportedCarrier() {
+        // This former Post IdentCode example must not be assigned to any
+        // supported carrier after Austrian Post was removed from TRAKUNA.
         val result = CarrierAssignmentRules.resolve(
             "1012345123456780110103",
             "Barcode:CODE_128",
             allowedCarriers = providers
         )
-        assertEquals(CarrierAssignmentStatus.AUTOMATIC, result.status)
-        assertEquals("Österreichische Post", result.carrier)
-        assertEquals("1012345123456780110103", result.code)
+        assertEquals(CarrierAssignmentStatus.INVALID, result.status)
+        assertNull(result.carrier)
     }
 
     @Test
