@@ -156,7 +156,12 @@ class ParcelStore(context: Context) {
             lastStorageError = "Einstellungen können nicht gespeichert werden: lokaler Speicher ist gesperrt."
             return false
         }
-        val safeSettings = settings.copy(testMode = true)
+        val safeSettings = settings.copy(
+            shopName = normalizeSetting(settings.shopName, "Mein Paketshop"),
+            deviceName = normalizeSetting(settings.deviceName, "Shop-Gerät"),
+            printerName = normalizeSetting(settings.printerName, ""),
+            testMode = true
+        )
         if (!isValidSettings(safeSettings)) {
             lastStorageError = "Einstellungen enthalten ungültige Werte."
             return false
@@ -409,8 +414,16 @@ class ParcelStore(context: Context) {
         return active.map { it.trackingNumber.uppercase() }.distinct().size == active.size
     }
 
+    private fun normalizeSetting(value: String, fallback: String): String =
+        value.filterNot(Char::isISOControl)
+            .trim()
+            .replace(Regex("\\s+"), " ")
+            .take(100)
+            .ifBlank { fallback }
+
     private fun isValidSettings(settings: ShopSettings): Boolean =
-        settings.shopName.length <= 100 && settings.deviceName.length <= 100 &&
+        settings.shopName.isNotBlank() && settings.deviceName.isNotBlank() &&
+            settings.shopName.length <= 100 && settings.deviceName.length <= 100 &&
             settings.printerName.length <= 100 && settings.testMode
 
     private fun getOrCreateKey(): SecretKey {
