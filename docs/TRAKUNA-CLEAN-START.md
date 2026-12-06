@@ -5,17 +5,17 @@ This branch is a fresh Android application implementation created from the repos
 ## Product scope
 
 - Android app for a parcel-shop counter, optimized for staff phones.
-- Supported carriers in this first controlled scope: DPD, GLS and Hermes. Austrian Post is excluded.
+- Supported carriers in this first controlled scope: DPD, GLS, Hermes and UPS. Austrian Post is excluded.
 - Workflows: customer parcel acceptance, customer returns, customer pickup, customer QR scan, new shipment intake, courier acceptance and courier handover.
 - One local shop profile, device label, preferred carrier and printer profile.
 - A locked test mode: no real carrier booking, no automated portal interaction, no external shipment state changes and no real print jobs.
-- Local-only storage; raw QR payloads and customer personal details are not persisted.
+- AES-GCM encrypted device-local storage with an Android Keystore key; raw QR payloads and customer personal details are not persisted. Backups are explicit, validated JSON exports.
 - Google Code Scanner handles barcode capture without the app declaring camera permission.
 
 ## Strict boundaries
 
 - A detected number is not proof of its carrier. Only a narrowly defined sample rule may suggest a carrier; staff confirmation is required.
-- The GLS sample 8721335813708 is accepted only as an exact CODE_128 sample and is still a suggestion, not an automatic carrier assignment. No generic 13-digit GLS heuristic exists.
+- The GLS sample 8721335813708 is accepted only as an exact CODE_128 sample and is still a suggestion, not an automatic carrier assignment. The common UPS 1Z format is also only a confirmation-required hint. No generic 13-digit GLS heuristic exists.
 - DPD and Hermes remain manual selection until the carrier matrix is backed by multiple verified label samples and tests.
 - Operator role is currently a local UI profile, not authentication or authorization.
 - Printer settings are stored as a profile only. No network/Bluetooth permissions, discovery, connection or print command is active.
