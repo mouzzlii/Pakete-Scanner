@@ -134,8 +134,22 @@ fun TrakunaApp(store: ParcelStore) {
                 message = "Kein offener lokaler Paketvorgang mit dieser Sendungsnummer gefunden. Es wurde nichts angelegt oder verändert."
                 return
             }
-            val completed = ParcelWorkflow.complete(existing)
-            if (completed == null || !store.upsertParcel(completed)) {
+            val completed = when (selectedWork) {
+                WorkType.CUSTOMER_PICKUP -> ParcelWorkflow.confirmCustomerPickup(existing)
+                WorkType.COURIER_HANDOVER -> ParcelWorkflow.confirmCourierHandover(existing)
+                else -> null
+            }
+            if (completed == null) {
+                message = when (selectedWork) {
+                    WorkType.CUSTOMER_PICKUP ->
+                        "Dieser lokale Vorgang ist keine zuvor erfasste Zustellerannahme. Er wurde nicht verändert."
+                    WorkType.COURIER_HANDOVER ->
+                        "Nur eine zuvor angenommene Kundensendung, Retoure oder ein neuer Versand kann dem Zusteller übergeben werden."
+                    else -> "Dieser Vorgang kann in diesem Arbeitsablauf nicht abgeschlossen werden."
+                }
+                return
+            }
+            if (!store.upsertParcel(completed)) {
                 storageError = store.storageError() ?: "Übergabe konnte nicht sicher dokumentiert werden."
                 message = storageError ?: "Übergabe fehlgeschlagen."
                 return
