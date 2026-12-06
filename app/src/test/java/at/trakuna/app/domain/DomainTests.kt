@@ -91,7 +91,9 @@ class ParcelWorkflowTest {
         id = "test-1",
         trackingNumber = "AB123456789",
         carrier = Carrier.DPD,
-        workType = WorkType.CUSTOMER_ACCEPTANCE
+        workType = WorkType.CUSTOMER_ACCEPTANCE,
+        createdAt = 10L,
+        updatedAt = 10L
     )
 
     @Test
