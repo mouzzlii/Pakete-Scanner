@@ -17,7 +17,7 @@ jobs:
   build:
     name: Android tests, lint and APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -68,6 +68,17 @@ jobs:
 
       - name: Run unit tests and Android lint
         run: gradle --no-daemon testDebugUnitTest lintDebug
+
+      - name: Run Android Keystore instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: Pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: gradle --no-daemon connectedDebugAndroidTest
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
