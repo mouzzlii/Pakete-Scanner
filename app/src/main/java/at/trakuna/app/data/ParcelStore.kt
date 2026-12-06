@@ -66,6 +66,25 @@ class ParcelStore(context: Context) {
             ShopSettings(testMode = true)
         }
 
+    /**
+     * Finds an open local package by an explicitly entered or scanned tracking number.
+     * Raw QR payloads are never passed here or persisted.
+     */
+    fun findOpenParcelByTrackingNumber(value: String): ParcelRecord? {
+        val number = at.trakuna.app.domain.CarrierDetector.normalizeTrackingNumber(value)
+        if (!at.trakuna.app.domain.CarrierDetector.isValidTrackingNumber(number)) return null
+        return runCatching {
+            readState().parcels.firstOrNull {
+                it.archivedAt == null &&
+                    it.status == ParcelStatus.OPEN &&
+                    it.trackingNumber.equals(number, ignoreCase = true)
+            }
+        }.getOrElse {
+            storageLockedError = "Paketbestand ist nicht lesbar. Daten wurden nicht verändert."
+            null
+        }
+    }
+
     @Synchronized
     fun upsertParcel(parcel: ParcelRecord): Boolean {
         val current = runCatching { readState() }.getOrElse {
