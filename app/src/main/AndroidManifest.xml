@@ -3,15 +3,16 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Google Code Scanner runs through Google Play services; the app itself does not request camera access. -->
-    <uses-permission
-        android:name="android.permission.CAMERA"
-        tools:node="remove" />
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
 
     <application
         android:allowBackup="false"
         android:label="TRAKUNA 2.0 TEST"
         android:supportsRtl="true"
         android:theme="@style/Theme.Trakuna">
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
