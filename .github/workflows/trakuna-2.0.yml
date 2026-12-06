@@ -1,4 +1,4 @@
-name: Build TRAKUNA 2.0
+name: Build TRAKUNA 3.0 (clean start)
 
 on:
   workflow_dispatch:
@@ -51,7 +51,7 @@ jobs:
           grep -Fq 'play-services-code-scanner:16.1.0' app/build.gradle.kts
           grep -Fq 'android:value="barcode_ui"' app/src/main/AndroidManifest.xml
           grep -Fq 'applicationIdSuffix = ".test"' app/build.gradle.kts
-          grep -Fq 'android:label="TRAKUNA 2.0 TEST"' app/src/main/AndroidManifest.xml
+          grep -Fq 'android:label="TRAKUNA 3.0 TEST"' app/src/main/AndroidManifest.xml
           grep -Fq 'android:name="android.permission.CAMERA" tools:node="remove"' app/src/main/AndroidManifest.xml
           if grep -E 'uses-permission[^>]*android:name="android.permission.CAMERA"' app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"' >/dev/null; then
             echo "::error::Google Code Scanner benötigt keine CAMERA-Berechtigung."
@@ -67,12 +67,12 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           test "$(apkanalyzer manifest application-id "$APK")" = "at.trakuna.app.test"
-          test "$(apkanalyzer manifest version-name "$APK")" = "2.0-test"
-          test "$(apkanalyzer manifest version-code "$APK")" = "2"
+          test "$(apkanalyzer manifest version-name "$APK")" = "3.0-test"
+          test "$(apkanalyzer manifest version-code "$APK")" = "41"
           aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$aapt" dump permissions "$APK" | tee /tmp/trakuna-permissions.txt
           if grep -Eq "android.permission.(CAMERA|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)" /tmp/trakuna-permissions.txt; then
-            echo "::error::TRAKUNA 2.0 TEST APK enthält eine unerlaubte Kamera-, Netzwerk-, WLAN- oder Bluetooth-Berechtigung."
+            echo "::error::TRAKUNA 3.0 TEST APK enthält eine unerlaubte Kamera-, Netzwerk-, WLAN- oder Bluetooth-Berechtigung."
             exit 1
           fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
@@ -80,7 +80,7 @@ jobs:
       - name: APK bereitstellen
         uses: actions/upload-artifact@v6
         with:
-          name: TRAKUNA-2.0-TEST-Android
+          name: TRAKUNA-3.0-TEST-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
