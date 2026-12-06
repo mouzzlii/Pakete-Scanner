@@ -18,22 +18,22 @@ object ParcelWorkflow {
     }
 
     fun archive(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? {
-        if (parcel.archivedAt != null || !isTerminal(parcel.status)) return null
+        if (parcel.archivedAt != null || !isTerminal(parcel.status) || parcel.history.size >= MAX_HISTORY) return null
         val changedAt = maxOf(parcel.updatedAt, now)
         return parcel.copy(
             updatedAt = changedAt,
             archivedAt = changedAt,
-            history = (normalizedHistory(parcel) + ParcelEvent(changedAt, ParcelEventType.ARCHIVED)).takeLast(MAX_HISTORY)
+            history = normalizedHistory(parcel) + ParcelEvent(changedAt, ParcelEventType.ARCHIVED)
         )
     }
 
     fun restore(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? {
-        if (parcel.archivedAt == null) return null
+        if (parcel.archivedAt == null || parcel.history.size >= MAX_HISTORY) return null
         val changedAt = maxOf(parcel.updatedAt, now)
         return parcel.copy(
             updatedAt = changedAt,
             archivedAt = null,
-            history = (normalizedHistory(parcel) + ParcelEvent(changedAt, ParcelEventType.RESTORED)).takeLast(MAX_HISTORY)
+            history = normalizedHistory(parcel) + ParcelEvent(changedAt, ParcelEventType.RESTORED)
         )
     }
 
@@ -49,13 +49,12 @@ object ParcelWorkflow {
         eventType: ParcelEventType,
         now: Long
     ): ParcelRecord? {
-        if (parcel.archivedAt != null || parcel.status != ParcelStatus.OPEN) return null
+        if (parcel.archivedAt != null || parcel.status != ParcelStatus.OPEN || parcel.history.size >= MAX_HISTORY) return null
         val changedAt = maxOf(parcel.updatedAt, now)
         return parcel.copy(
             status = target,
             updatedAt = changedAt,
-            history = (normalizedHistory(parcel) + ParcelEvent(changedAt, eventType, parcel.status, target))
-                .takeLast(MAX_HISTORY)
+            history = normalizedHistory(parcel) + ParcelEvent(changedAt, eventType, parcel.status, target)
         )
     }
 
