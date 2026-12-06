@@ -43,7 +43,7 @@ private val Night = Color(0xFF050B07)
 private val Panel = Color(0xFF0D1C12)
 private val TextMain = Color(0xFFF2F3EC)
 private val TextMuted = Color(0xFFB4C0B5)
-private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
+private val providers = listOf("Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 private const val MAX_PARTNER_IMAGE_PIXELS = 8_000_000L
 
@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         receivePartnerPrintJob(intent)
-        setContent { BatchScanScreen() }
+        setContent { TrakunaWorkspace { BatchScanScreen() } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -235,7 +235,15 @@ class MainActivity : ComponentActivity() {
         var code by remember { mutableStateOf("") }
         var codeSource by remember { mutableStateOf<String?>(null) }
         var suggestedCarriers by remember { mutableStateOf(emptySet<String>()) }
-        var carrier by remember { mutableStateOf("") }
+        var carrier by remember {
+            mutableStateOf(
+                getSharedPreferences("trakuna-shop-settings", MODE_PRIVATE)
+                    .getString("default_carrier", "")
+                    .orEmpty()
+                    .takeIf { it in providers }
+                    .orEmpty()
+            )
+        }
         var menu by remember { mutableStateOf(false) }
         var confirmed by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("") }
@@ -316,7 +324,6 @@ class MainActivity : ComponentActivity() {
         }
 
         fun partnerUrl(provider: String): String = when (provider) {
-            "Österreichische Post" -> "https://plc.post.at/"
             "Hermes" -> "https://www.myhermes.at/geschaeftskunden/uebersicht/"
             "DPD" -> "https://business.dpd.at/"
             "GLS" -> "https://gls-group.eu/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT"

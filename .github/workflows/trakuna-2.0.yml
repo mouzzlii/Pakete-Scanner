@@ -6,6 +6,7 @@ on:
     branches:
       - trakuna-2.0-hardening
       - trakuna-2.0-unified-2026-12-02
+      - trakuna-2.0-settings-customer-workflows
   pull_request:
     branches:
       - main
