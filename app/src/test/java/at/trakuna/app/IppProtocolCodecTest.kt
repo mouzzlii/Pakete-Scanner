@@ -30,6 +30,9 @@ class IppProtocolCodecTest {
         assertThrows(IllegalArgumentException::class.java) {
             IppProtocolCodec.buildGetPrinterAttributesRequest("ipp://192.168.1.20/ipp/../admin")
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            IppProtocolCodec.buildGetPrinterAttributesRequest("ipp://192.168.1.20/%2e%2e/admin")
+        }
     }
 
     @Test fun parsesTextAndRepeatedAttributeValues() {
