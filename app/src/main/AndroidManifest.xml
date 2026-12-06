@@ -7,7 +7,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="TRAKUNA 2.0 TEST"
+        android:label="TRAKUNA 3.0 TEST ONLY"
         android:supportsRtl="true"
         android:theme="@style/Theme.Trakuna">
         <meta-data
