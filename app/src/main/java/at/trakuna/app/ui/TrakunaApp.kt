@@ -564,7 +564,15 @@ private fun ParcelsPanel(
     onDelete: (ParcelRecord) -> Unit
 ) {
     var showArchive by rememberSaveable { mutableStateOf(false) }
-    val visible = parcels.filter { (it.archivedAt != null) == showArchive }
+    var searchText by rememberSaveable { mutableStateOf("") }
+    val visible = parcels
+        .filter { (it.archivedAt != null) == showArchive }
+        .filter {
+            searchText.isBlank() ||
+                it.trackingNumber.contains(searchText.trim(), ignoreCase = true) ||
+                it.carrier.label.contains(searchText.trim(), ignoreCase = true) ||
+                it.workType.label.contains(searchText.trim(), ignoreCase = true)
+        }
     Column(modifier = Modifier.fillMaxSize()) {
         Text("Paketaufgaben", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -575,12 +583,26 @@ private fun ParcelsPanel(
                 Text("Archiv (${parcels.count { it.archivedAt != null }})")
             }
         }
+        OutlinedTextField(
+            value = searchText,
+            onValueChange = { searchText = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Sendungsnummer, Paketdienst oder Aufgabe suchen") },
+            singleLine = true
+        )
         if (visible.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (showArchive) "Das Archiv ist leer." else "Noch keine Paketaufgaben.", color = Steel)
+                Text(
+                    when {
+                        searchText.isNotBlank() -> "Keine passenden Vorgänge gefunden."
+                        showArchive -> "Das Archiv ist leer."
+                        else -> "Noch keine Paketaufgaben."
+                    },
+                    color = Steel
+                )
             }
         } else {
             LazyColumn(
