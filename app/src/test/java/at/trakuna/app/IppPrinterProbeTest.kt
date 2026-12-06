@@ -19,6 +19,13 @@ class IppPrinterProbeTest {
     }
 
     @Test
+    fun rejectsPercentEncodedTraversalBeforeOpeningSocket() {
+        assertThrows(IllegalArgumentException::class.java) {
+            IppPrinterProbe.probe("192.168.1.20", 631, "/%2e%2e/admin", true)
+        }
+    }
+
+    @Test
     fun rejectsPublicNetworkTargetsBeforeOpeningSocket() {
         assertThrows(IllegalArgumentException::class.java) {
             IppPrinterProbe.probe("8.8.8.8", 631, "/ipp/print", false)
