@@ -184,8 +184,13 @@ fun TrakunaApp(store: ParcelStore) {
                         onChoose = { work ->
                             selectedWorkName = work.name
                             trackingInput = ""
-                            selectedCarrierName = settings.defaultCarrier.name
+                            selectedCarrierName = Carrier.UNKNOWN.name
                             suggestedCarrierName = null
+                            message = if (settings.defaultCarrier == Carrier.UNKNOWN) {
+                                "Bitte Paketdienst für diese Sendung auswählen."
+                            } else {
+                                "Shop-Standard ist ${settings.defaultCarrier.label}. Für diese Sendung bitte ausdrücklich bestätigen."
+                            }
                             screenName = AppScreen.SCAN.name
                         }
                     )
@@ -194,6 +199,11 @@ fun TrakunaApp(store: ParcelStore) {
                         trackingInput = trackingInput,
                         onTrackingChange = { trackingInput = it },
                         selectedCarrier = selectedCarrier,
+                        defaultCarrier = settings.defaultCarrier,
+                        onUseDefaultCarrier = { carrier ->
+                            selectedCarrierName = carrier.name
+                            message = "${carrier.label} als Paketdienst für diese Sendung bestätigt."
+                        },
                         onCarrierChange = {
                             selectedCarrierName = it.name
                             suggestedCarrierName = null
@@ -289,6 +299,8 @@ private fun ScanPanel(
     trackingInput: String,
     onTrackingChange: (String) -> Unit,
     selectedCarrier: Carrier,
+    defaultCarrier: Carrier,
+    onUseDefaultCarrier: (Carrier) -> Unit,
     onCarrierChange: (Carrier) -> Unit,
     suggestedCarrier: Carrier?,
     onConfirmSuggestion: (Carrier) -> Unit,
@@ -355,6 +367,17 @@ private fun ScanPanel(
             values = Carrier.values().toList(),
             onSelected = onCarrierChange
         )
+        if (selectedCarrier == Carrier.UNKNOWN && defaultCarrier != Carrier.UNKNOWN) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Shop-Standard: ${defaultCarrier.label}", fontWeight = FontWeight.Bold)
+                    Text("Der Standard wird nicht stillschweigend zugewiesen.")
+                    Button(onClick = { onUseDefaultCarrier(defaultCarrier) }) {
+                        Text("${defaultCarrier.label} für diese Sendung bestätigen")
+                    }
+                }
+            }
+        }
         if (suggestedCarrier != null) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
