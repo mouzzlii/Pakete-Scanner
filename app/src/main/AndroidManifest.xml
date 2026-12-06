@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-
-    <!-- Google Code Scanner runs through Google Play services; the app itself does not request camera access. -->
-    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+   >
 
     <application
         android:allowBackup="false"
