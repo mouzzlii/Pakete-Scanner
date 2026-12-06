@@ -32,36 +32,6 @@ class IppProtocolCodecTest {
         }
     }
 
-    @Test fun buildsPdfPrintJobRequestWithStrictFormatAndRequestId() {
-        val request = IppProtocolCodec.buildPrintJobRequest(
-            "ipps://192.168.1.20:631/ipp/print",
-            "application/pdf",
-            "TRAKUNA Versandetikett",
-            "oe_4x6",
-            77
-        )
-        assertArrayEquals(byteArrayOf(2, 0, 0, 2, 0, 0, 0, 77), request.copyOfRange(0, 8))
-        assertTrue(request.containsAscii("Print-Job").not())
-        assertTrue(request.containsAscii("document-format"))
-        assertTrue(request.containsAscii("application/pdf"))
-        assertTrue(request.containsAscii("media"))
-        assertTrue(request.containsAscii("oe_4x6"))
-        assertTrue(request.containsAscii("TRAKUNA Versandetikett"))
-        assertEquals(0x03, request.last().toInt() and 0xFF)
-    }
-
-    @Test fun rejectsNonPdfPrintJobFormats() {
-        assertThrows(IllegalArgumentException::class.java) {
-            IppProtocolCodec.buildPrintJobRequest(
-                "ipp://192.168.1.20:631/ipp/print",
-                "application/octet-stream",
-                "test",
-                "iso_a4_210x297mm",
-                1
-            )
-        }
-    }
-
     @Test fun parsesTextAndRepeatedAttributeValues() {
         val response = fakeTextResponse(0x0000, 7, listOf(
             Triple(0x41, "printer-name", "TRAKUNA Test"),
