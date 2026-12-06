@@ -5,6 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import at.trakuna.app.domain.Carrier
 import at.trakuna.app.domain.ParcelRecord
+import at.trakuna.app.domain.ParcelWorkflow
+import at.trakuna.app.domain.OperatorRole
 import at.trakuna.app.domain.WorkType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,4 +122,40 @@ class ParcelStoreInstrumentedTest {
         assertFalse(store.restoreBackup(corruptedBackup, "Waldweg-Backup-2026!".toCharArray()))
         assertEquals(listOf(parcel), store.loadParcels())
     }
+
+    @Test
+    fun permanentDeletionRequiresArchivedTerminalParcel() {
+        val store = ParcelStore(context)
+        val open = ParcelRecord(
+            id = "open-delete-guard",
+            trackingNumber = "OPENDELETE123",
+            carrier = Carrier.DPD,
+            workType = WorkType.CUSTOMER_ACCEPTANCE
+        )
+        assertTrue(store.upsertParcel(open))
+        assertFalse(store.permanentlyDeleteArchivedParcel(open.id))
+        assertEquals(listOf(open), store.loadParcels())
+
+        val completed = ParcelWorkflow.complete(open)!!
+        assertTrue(store.upsertParcel(completed))
+        assertFalse(store.permanentlyDeleteArchivedParcel(open.id))
+        assertEquals(listOf(completed), store.loadParcels())
+
+        assertTrue(store.archiveParcel(open.id))
+        val archived = store.loadParcels().single()
+        assertNotNull(archived.archivedAt)
+        assertTrue(store.permanentlyDeleteArchivedParcel(open.id))
+        assertTrue(store.loadParcels().isEmpty())
+    }
+
+    @Test
+    fun operatorRolePersistsAcrossStoreRecreation() {
+        val store = ParcelStore(context)
+        assertTrue(store.saveSettings(store.loadSettings().copy(operatorRole = OperatorRole.ADMIN)))
+
+        val reopened = ParcelStore(context)
+        assertEquals(OperatorRole.ADMIN, reopened.loadSettings().operatorRole)
+        assertNull(reopened.storageError())
+    }
+
 }
