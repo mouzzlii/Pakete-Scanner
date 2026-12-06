@@ -1,6 +1,8 @@
 package at.trakuna.app
 
 import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +15,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import at.trakuna.app.domain.*
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.util.UUID
 
 private val WorkspaceNight = Color(0xFF050B07)
@@ -86,6 +91,16 @@ private data class LocalTask(
     val updatedAt: Long
 )
 
+private fun Context.findComponentActivity(): ComponentActivity? {
+    val visited = mutableSetOf<Context>()
+    var current: Context? = this
+    while (current != null && visited.add(current)) {
+        if (current is ComponentActivity) return current
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return null
+}
+
 private fun loadLocalTasks(context: Context): List<LocalTask> =
     context.getSharedPreferences("trakuna-customer-tasks", Context.MODE_PRIVATE)
         .getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
@@ -110,6 +125,7 @@ private fun saveLocalTasks(context: Context, tasks: List<LocalTask>) {
 @Composable
 private fun CustomerTasksScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val hostActivity = remember(context) { context.findComponentActivity() }
     val tasks = remember { mutableStateListOf<LocalTask>().apply { addAll(loadLocalTasks(context)) } }
     var selectedType by remember { mutableStateOf(WorkflowType.SHIPMENT_ACCEPT) }
     var code by remember { mutableStateOf("") }
@@ -119,6 +135,7 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
     var address by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("") }
     var carrierMenu by remember { mutableStateOf(false) }
+    var qrScanInProgress by remember { mutableStateOf(false) }
     val carriers = WorkspaceCarriers
 
     fun persist() = saveLocalTasks(context, tasks.toList())
@@ -235,11 +252,78 @@ private fun CustomerTasksScreen(onBack: () -> Unit) {
         }
         if (selectedType != WorkflowType.SHIPMENT_CREATE_AT_COUNTER) {
             OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = {
-                Text(if (selectedType == WorkflowType.PARCEL_PICKUP) "Abholcode / Sendungsnummer" else "Sendungsnummer / QR-Inhalt")
+                Text(
+                    when (selectedType) {
+                        WorkflowType.PARCEL_PICKUP -> "Abholcode / Sendungsnummer"
+                        WorkflowType.SHIPMENT_CREATE_FROM_QR -> "Sendungsnummer (manuelle Eingabe)"
+                        else -> "Sendungsnummer"
+                    }
+                )
             }, singleLine = true)
         } else {
             OutlinedTextField(recipient, { recipient = it }, Modifier.fillMaxWidth(), label = { Text("Empfängername") }, singleLine = true)
             OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Empfängeradresse") })
+        }
+        if (selectedType == WorkflowType.SHIPMENT_CREATE_FROM_QR) {
+            Button(
+                onClick = {
+                    val activity = hostActivity
+                    if (activity == null) {
+                        statusMessage = "Kamera-Scanner kann in diesem App-Kontext nicht gestartet werden."
+                    } else {
+                        qrScanInProgress = true
+                        try {
+                            val options = GmsBarcodeScannerOptions.Builder()
+                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                                .enableAutoZoom()
+                                .build()
+                            GmsBarcodeScanning.getClient(activity, options).startScan()
+                                .addOnSuccessListener { scannedBarcode ->
+                                    qrScanInProgress = false
+                                    val rawPayload = scannedBarcode.rawValue.orEmpty()
+                                    if (rawPayload.isBlank()) {
+                                        statusMessage = "Der QR-Code enthält keinen lesbaren Inhalt."
+                                    } else {
+                                        val resolved = CarrierAssignmentRules.resolve(
+                                            raw = rawPayload,
+                                            source = "QR-Code",
+                                            allowedCarriers = carriers.toSet()
+                                        )
+                                        if (
+                                            resolved.status == CarrierAssignmentStatus.AUTOMATIC &&
+                                            !resolved.carrier.isNullOrBlank()
+                                        ) {
+                                            code = resolved.code
+                                            carrier = resolved.carrier.orEmpty()
+                                            statusMessage = "Kunden-QR eindeutig erkannt: ${resolved.carrier}. Nur die extrahierte Sendungsnummer wird übernommen; die QR-Rohdaten werden verworfen."
+                                        } else {
+                                            statusMessage = resolved.message
+                                        }
+                                    }
+                                }
+                                .addOnCanceledListener {
+                                    qrScanInProgress = false
+                                    statusMessage = "QR-Scan abgebrochen."
+                                }
+                                .addOnFailureListener {
+                                    qrScanInProgress = false
+                                    statusMessage = "QR-Scan fehlgeschlagen. Prüfe Google Play-Dienste oder gib die Sendungsnummer manuell ein."
+                                }
+                        } catch (_: Exception) {
+                            qrScanInProgress = false
+                            statusMessage = "QR-Scanner konnte nicht gestartet werden. Gib die Sendungsnummer manuell ein."
+                        }
+                    }
+                },
+                enabled = hostActivity != null && !qrScanInProgress,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (qrScanInProgress) "QR-SCAN LÄUFT …" else "KUNDEN-QR MIT KAMERA SCANNEN")
+            }
+            Text(
+                "Es werden nur eindeutig erkannte Paketdienst-QRs übernommen. Unbekannte QR-Inhalte werden nicht gespeichert.",
+                color = Color.LightGray
+            )
         }
         if (selectedType in setOf(WorkflowType.SHIPMENT_ACCEPT, WorkflowType.CUSTOMER_RETURN, WorkflowType.SHIPMENT_CREATE_FROM_QR,
                 WorkflowType.SHIPMENT_CREATE_AT_COUNTER, WorkflowType.CARRIER_DELIVERY, WorkflowType.CARRIER_COLLECTION)) {
