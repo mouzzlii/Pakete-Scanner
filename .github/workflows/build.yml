@@ -1,9 +1,6 @@
 name: TRAKUNA clean-start Android CI
 
 on:
-  push:
-    branches:
-      - feat/trakuna-clean-app-2026-12-06
   pull_request:
     branches:
       - main
