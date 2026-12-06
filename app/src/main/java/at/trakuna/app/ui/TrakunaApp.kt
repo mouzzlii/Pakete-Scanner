@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import at.trakuna.app.data.ParcelStore
+import at.trakuna.app.domain.BackupValidation
 import at.trakuna.app.domain.BarcodeKind
 import at.trakuna.app.domain.Carrier
 import at.trakuna.app.domain.CarrierDetector
@@ -97,6 +101,7 @@ fun TrakunaApp(store: ParcelStore) {
     var screenName by rememberSaveable { mutableStateOf(AppScreen.TASKS.name) }
     var parcels by remember { mutableStateOf(store.loadParcels()) }
     var settings by remember { mutableStateOf(store.loadSettings()) }
+    var storageError by remember { mutableStateOf(store.storageError()) }
     var selectedWorkName by rememberSaveable { mutableStateOf(WorkType.CUSTOMER_ACCEPTANCE.name) }
     var trackingInput by rememberSaveable { mutableStateOf("") }
     var selectedCarrierName by rememberSaveable { mutableStateOf(settings.defaultCarrier.name) }
@@ -126,11 +131,16 @@ fun TrakunaApp(store: ParcelStore) {
             carrier = selectedCarrier,
             workType = selectedWork
         )
-        store.upsertParcel(parcel)
+        if (!store.upsertParcel(parcel)) {
+            storageError = store.storageError() ?: "Aufgabe konnte nicht sicher gespeichert werden."
+            message = storageError ?: "Speichern fehlgeschlagen."
+            return
+        }
         parcels = store.loadParcels()
+        storageError = store.storageError()
         trackingInput = ""
         suggestedCarrierName = null
-        message = "Aufgabe lokal im Testmodus gespeichert."
+        message = "Aufgabe lokal verschlüsselt im Testmodus gespeichert."
         screenName = AppScreen.PARCELS.name
     }
 
@@ -169,6 +179,19 @@ fun TrakunaApp(store: ParcelStore) {
                         "Keine Buchungen, keine automatischen Portalaktionen, keine echten Druckaufträge.",
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+            }
+
+            if (storageError != null) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("SPEICHERHINWEIS", color = Copper, fontWeight = FontWeight.Bold)
+                        Text(storageError.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
 
@@ -227,24 +250,63 @@ fun TrakunaApp(store: ParcelStore) {
                         parcels = parcels,
                         onComplete = { parcel ->
                             ParcelWorkflow.complete(parcel)?.let {
-                                store.upsertParcel(it)
-                                parcels = store.loadParcels()
+                                if (store.upsertParcel(it)) {
+                                    parcels = store.loadParcels()
+                                    storageError = store.storageError()
+                                } else {
+                                    storageError = store.storageError() ?: "Status konnte nicht gespeichert werden."
+                                }
                             }
                         },
                         onCancel = { parcel ->
                             ParcelWorkflow.cancel(parcel)?.let {
-                                store.upsertParcel(it)
-                                parcels = store.loadParcels()
+                                if (store.upsertParcel(it)) {
+                                    parcels = store.loadParcels()
+                                    storageError = store.storageError()
+                                } else {
+                                    storageError = store.storageError() ?: "Status konnte nicht gespeichert werden."
+                                }
                             }
+                        },
+                        onArchive = { parcel ->
+                            if (store.archiveParcel(parcel.id)) {
+                                parcels = store.loadParcels()
+                                storageError = store.storageError()
+                            } else storageError = store.storageError() ?: "Archivieren fehlgeschlagen."
+                        },
+                        onRestore = { parcel ->
+                            if (store.restoreParcel(parcel.id)) {
+                                parcels = store.loadParcels()
+                                storageError = store.storageError()
+                            } else storageError = store.storageError() ?: "Wiederherstellen fehlgeschlagen."
+                        },
+                        onDelete = { parcel ->
+                            if (store.permanentlyDeleteArchivedParcel(parcel.id)) {
+                                parcels = store.loadParcels()
+                                storageError = store.storageError()
+                            } else storageError = store.storageError() ?: "Löschen fehlgeschlagen."
                         }
                     )
                     AppScreen.SETTINGS -> SettingsPanel(
                         settings = settings,
+                        store = store,
                         onSave = { updated ->
-                            store.saveSettings(updated)
+                            val saved = store.saveSettings(updated)
+                            if (saved) {
+                                settings = store.loadSettings()
+                                storageError = store.storageError()
+                                selectedCarrierName = settings.defaultCarrier.name
+                                message = "Einstellungen verschlüsselt gespeichert."
+                            } else {
+                                storageError = store.storageError() ?: "Einstellungen konnten nicht gespeichert werden."
+                            }
+                            saved
+                        },
+                        onVaultChanged = {
+                            parcels = store.loadParcels()
                             settings = store.loadSettings()
+                            storageError = store.storageError()
                             selectedCarrierName = settings.defaultCarrier.name
-                            message = "Einstellungen lokal gespeichert."
                         }
                     )
                 }
@@ -407,36 +469,64 @@ private fun ScanPanel(
 private fun ParcelsPanel(
     parcels: List<ParcelRecord>,
     onComplete: (ParcelRecord) -> Unit,
-    onCancel: (ParcelRecord) -> Unit
+    onCancel: (ParcelRecord) -> Unit,
+    onArchive: (ParcelRecord) -> Unit,
+    onRestore: (ParcelRecord) -> Unit,
+    onDelete: (ParcelRecord) -> Unit
 ) {
-    if (parcels.isEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("Noch keine Aufgaben", style = MaterialTheme.typography.titleLarge)
-            Text("Erfasste Pakete erscheinen hier.", color = Steel)
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item {
-                Text("Paketaufgaben", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+    var showArchive by rememberSaveable { mutableStateOf(false) }
+    val visible = parcels.filter { (it.archivedAt != null) == showArchive }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text("Paketaufgaben", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { showArchive = false }) {
+                Text("Aktiv / erledigt (${parcels.count { it.archivedAt == null }})")
             }
-            items(parcels, key = { it.id }) { parcel ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(parcel.trackingNumber, fontWeight = FontWeight.Bold)
-                        Text("${parcel.carrier.label} · ${parcel.workType.label}")
-                        Text("${parcel.status.label} · ${formatTimestamp(parcel.createdAt)}", color = Steel, style = MaterialTheme.typography.bodySmall)
-                        if (parcel.status == ParcelStatus.OPEN) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { onComplete(parcel) }) { Text("Erledigt") }
-                                TextButton(onClick = { onCancel(parcel) }) { Text("Abbrechen") }
+            TextButton(onClick = { showArchive = true }) {
+                Text("Archiv (${parcels.count { it.archivedAt != null }})")
+            }
+        }
+        if (visible.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (showArchive) "Das Archiv ist leer." else "Noch keine Paketaufgaben.", color = Steel)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(visible, key = { it.id }) { parcel ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(parcel.trackingNumber, fontWeight = FontWeight.Bold)
+                            Text("${parcel.carrier.label} · ${parcel.workType.label}")
+                            Text(
+                                "${parcel.status.label} · erstellt ${formatTimestamp(parcel.createdAt)}",
+                                color = Steel,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            if (parcel.archivedAt != null) {
+                                Text("Archiviert: ${formatTimestamp(parcel.archivedAt)}", color = Steel, style = MaterialTheme.typography.bodySmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { onRestore(parcel) }) { Text("Wiederherstellen") }
+                                    TextButton(onClick = { onDelete(parcel) }) { Text("Endgültig löschen") }
+                                }
+                            } else if (parcel.status == ParcelStatus.OPEN) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { onComplete(parcel) }) { Text("Erledigt") }
+                                    TextButton(onClick = { onCancel(parcel) }) { Text("Abbrechen") }
+                                }
+                            } else {
+                                TextButton(onClick = { onArchive(parcel) }) { Text("Ins Archiv verschieben") }
                             }
+                            Text(
+                                "Historie: ${parcel.history.size} Ereignisse",
+                                color = Steel,
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 }
@@ -448,14 +538,75 @@ private fun ParcelsPanel(
 @Composable
 private fun SettingsPanel(
     settings: ShopSettings,
-    onSave: (ShopSettings) -> Unit
+    store: ParcelStore,
+    onSave: (ShopSettings) -> Boolean,
+    onVaultChanged: () -> Unit
 ) {
+    val context = LocalContext.current
     var shopName by remember(settings) { mutableStateOf(settings.shopName) }
     var deviceName by remember(settings) { mutableStateOf(settings.deviceName) }
     var role by remember(settings) { mutableStateOf(settings.operatorRole) }
     var defaultCarrier by remember(settings) { mutableStateOf(settings.defaultCarrier) }
     var printerMode by remember(settings) { mutableStateOf(settings.printerMode) }
     var printerName by remember(settings) { mutableStateOf(settings.printerName) }
+    var backupMessage by rememberSaveable { mutableStateOf("") }
+    var pendingBackup by remember { mutableStateOf<String?>(null) }
+    var pendingBackupCount by remember { mutableStateOf<Int?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) {
+            backupMessage = "Export abgebrochen."
+        } else {
+            backupMessage = runCatching {
+                val json = store.exportBackupJson()
+                val output = context.contentResolver.openOutputStream(uri, "wt")
+                    ?: error("Datei konnte nicht geöffnet werden.")
+                output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                "Sicherung mit ${store.loadParcels().size} Datensätzen exportiert. Datei enthält sensible Sendungsnummern; sicher aufbewahren."
+            }.getOrElse { "Export fehlgeschlagen: ${it.message ?: "unbekannter Fehler"}" }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) {
+            backupMessage = "Import abgebrochen."
+        } else {
+            val result = runCatching {
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: error("Datei konnte nicht geöffnet werden.")
+                val raw = input.use { stream ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 4 * 1024 * 1024) { "Sicherungsdatei ist größer als 4 MiB." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                }
+                raw to store.validateBackup(raw)
+            }
+            if (result.isFailure) {
+                backupMessage = "Importprüfung fehlgeschlagen: ${result.exceptionOrNull()?.message ?: "Datei nicht lesbar"}"
+            } else {
+                val (raw, validation) = result.getOrThrow()
+                when (validation) {
+                    is BackupValidation.Valid -> {
+                        pendingBackup = raw
+                        pendingBackupCount = validation.recordCount
+                    }
+                    is BackupValidation.Invalid -> backupMessage = "Sicherung abgelehnt: ${validation.reason}"
+                }
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -479,14 +630,27 @@ private fun SettingsPanel(
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
-                Text("Testmodus: dauerhaft aktiv", color = Forest, fontWeight = FontWeight.Bold)
-                Text("Kein Schalter zum Deaktivieren. Keine Buchung, keine echte Partnerübergabe und kein echter Druck.")
+                Text("Lokale Verschlüsselung", color = Forest, fontWeight = FontWeight.Bold)
+                Text("Paketdaten und Einstellungen liegen AES-GCM-verschlüsselt im privaten App-Speicher. Der Schlüssel wird vom Android Keystore verwaltet. Beschädigte Daten werden nicht als leerer Bestand überschrieben.")
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
-                Text("Datenschutz", fontWeight = FontWeight.Bold)
-                Text("Pakete und Einstellungen bleiben lokal auf diesem Gerät. Es gibt keine Cloud-Synchronisierung und keine Speicherung roher QR-Payloads.")
+                Text("Datensicherung", fontWeight = FontWeight.Bold)
+                Text("Sicherungen enthalten Sendungsnummern und sind derzeit unverschlüsselte JSON-Dateien. Nur in einem geschützten Speicherort ablegen.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { exportLauncher.launch("TRAKUNA-Sicherung.json") }) { Text("Exportieren") }
+                    TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) }) { Text("Importieren") }
+                }
+                if (backupMessage.isNotBlank()) {
+                    Text(backupMessage, style = MaterialTheme.typography.bodySmall, color = Steel)
+                }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Testmodus: dauerhaft aktiv", color = Forest, fontWeight = FontWeight.Bold)
+                Text("Kein Schalter zum Deaktivieren. Keine Buchung, keine echte Partnerübergabe und kein echter Druck.")
             }
         }
         Button(
@@ -511,6 +675,42 @@ private fun SettingsPanel(
             "Hinweis: Die Rollenwahl ist aktuell nur eine lokale Ansichtsrolle, keine Anmeldung und keine Zugriffskontrolle.",
             color = Steel,
             style = MaterialTheme.typography.bodySmall
+        )
+    }
+
+    if (pendingBackup != null && pendingBackupCount != null) {
+        AlertDialog(
+            onDismissRequest = {
+                pendingBackup = null
+                pendingBackupCount = null
+            },
+            title = { Text("Sicherung wiederherstellen?") },
+            text = {
+                Text("Die geprüfte Sicherung enthält ${pendingBackupCount} Pakete. Sie ersetzt den gesamten aktuellen lokalen Paketbestand und die Shop-Einstellungen.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val restored = store.restoreBackupJson(pendingBackup.orEmpty())
+                    backupMessage = if (restored) {
+                        "Sicherung erfolgreich wiederhergestellt."
+                    } else {
+                        store.storageError() ?: "Wiederherstellung fehlgeschlagen."
+                    }
+                    pendingBackup = null
+                    pendingBackupCount = null
+                    if (restored) onVaultChanged()
+                }) {
+                    Text("Ersetzen und wiederherstellen")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingBackup = null
+                    pendingBackupCount = null
+                }) {
+                    Text("Abbrechen")
+                }
+            }
         )
     }
 }
