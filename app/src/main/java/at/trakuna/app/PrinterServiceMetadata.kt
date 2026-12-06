@@ -33,7 +33,7 @@ internal object PrinterServiceMetadataParser {
         val safePath = advertisedPath
             ?.let { if (it.startsWith("/")) it else "/$it" }
             ?.takeIf { it.length <= 200 && !it.contains("..") &&
-                !it.contains('\\') && !it.contains('?') &&
+                !it.contains('%') && !it.contains('\\') && !it.contains('?') &&
                 !it.contains('#') && it.none(Char::isISOControl) }
         return PrinterServiceMetadata(
             protocolLabel = protocol,
