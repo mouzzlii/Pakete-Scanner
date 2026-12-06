@@ -58,7 +58,7 @@ internal object IppProtocolCodec {
         require(uri.host != null && uri.userInfo == null && uri.fragment == null) {
             "Printer URI must contain a host and no credentials or fragment."
         }
-        require(uri.rawPath.orEmpty().isNotEmpty() && !uri.rawPath.contains("..")) {
+        require(uri.rawPath.orEmpty().isNotEmpty() && !uri.rawPath.contains("..") && !uri.rawPath.contains("%")) {
             "Printer URI must contain a safe resource path."
         }
 
