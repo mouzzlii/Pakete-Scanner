@@ -1,7 +1,7 @@
 package at.trakuna.app.domain
 
 enum class CarrierId {
-    AUSTRIAN_POST, DPD, GLS, HERMES, UPS, DHL, FEDEX, OTHER
+    DPD, GLS, HERMES, UPS, DHL, FEDEX, OTHER
 }
 
 enum class PartnerConnectionState {
