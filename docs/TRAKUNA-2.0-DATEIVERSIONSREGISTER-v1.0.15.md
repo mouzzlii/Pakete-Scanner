@@ -5,7 +5,7 @@
 - Feature-Branch: `trakuna-2.0-settings-customer-workflows`
 - Pull Request: [#38 – Shop-Einstellungen und Kundenaufgaben](https://github.com/mouzzlii/Pakete-Scanner/pull/38)
 - Testpaket-Basis: `at.trakuna.app.test`, versionName `2.0-test`, versionCode `11`
-- Geprüfter App-Code-Head: `a24c0cb50aea8b27524439a82c4d41c70c20d6be`
+- Geprüfter App-Code-Head: `d2a34d4814acc8b9318568a9c056d7c5efae8700`
 - Status: Draft; nicht gemergt; keine Produktionsfreigabe
 
 ## Ergänzte App-Oberfläche
@@ -19,6 +19,7 @@
   - Neuen Versand am Schalter mit Empfänger und Adresse erfassen.
   - Pakete vom Zusteller übernehmen und an Zusteller übergeben.
 - Beim Kunden-QR-Scan werden nur eindeutig erkannte Paketdienst-Sendungsnummern und der zugehörige Carrier übernommen. Die QR-Rohdaten werden nicht als Aufgabe persistiert; mehrdeutige und unbekannte QR-Payloads werden abgewiesen. Manuelle Eingabe bleibt möglich.
+- Nach erfolgreicher QR-Erkennung ist der erkannte Paketdienst für diese Aufgabe gesperrt. Manuelle Änderung der Sendungsnummer oder Wechsel des Aufgabentyps setzt die Erkennung zurück; ein abgebrochener/ungültiger Folgescan übernimmt keine alte Sendungsnummer.
 - Aufgaben werden lokal auf dem Gerät gespeichert; zulässige Statusübergänge werden durch `WorkflowStateMachine` geprüft.
 - Shop-Einstellungen: Shopname, Mitarbeiter-/Gerätebezeichnung, lokale Ansichtsrolle, bevorzugter Paketdienst und Druckerbezeichnung.
 - Paketdienstauswahl im aktuellen Stand: DPD, GLS, Hermes, UPS, DHL und FedEx. Österreichische Post ist aus der UI und dem internen CarrierId-Modell entfernt.
@@ -34,11 +35,12 @@
 
 ## CI / Build-Nachweis
 
-- GitHub Actions Run [#827](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47597045421) für App-Code-Head `a24c0cb50aea8b27524439a82c4d41c70c20d6be`: **success**.
+- GitHub Actions Run [#829](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47597446422) für App-Code-Head `d2a34d4814acc8b9318568a9c056d7c5efae8700`: **success**.
 - Erfolgreiche Schritte: Scanner-/Testbuild-Konfiguration, Unit-Tests, Android Lint, APK-Build, APK-Prüfung und Artefaktbereitstellung.
-- Code-Head-Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, Artefakt-ID `15965850299`, 9.338.688 Bytes; ZIP-SHA-256 `969617d62e35431e4d9085193efbb6e509e57279627c4a1bd35dae77595b2e13`.
+- Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, Artefakt-ID `15966155430`, 9.340.188 Bytes; ZIP-SHA-256 `dab72e9629a6ae3c91667b317f2c46c25296466f3bd315571808ea1b36e813b2`.
 - Artefakt verfügbar bis 2027-01-05 (GitHub-Ablaufdatum).
-- Enthaltene APK: `app-debug.apk`, 9.870.500 Bytes; SHA-256 `ec5fa4022635d3b8e1e93e8c109a8732e0c5a668d2b9f18618eb59e180cf4fd1`.
+- Enthaltene APK: `app-debug.apk`, 9.870.500 Bytes; SHA-256 `41d78a4e7aff4c78caf5640f37465697a8940d247d6cef8d80d0a5a293d7eedf`.
+- Das heruntergeladene APK wurde lokal als Android-Paket erkannt und der ZIP-Inhaltstest war fehlerfrei.
 - Kein physischer Android-Gerätetest durchgeführt.
 
 ## Grenzen / nicht als fertig ausgeben
