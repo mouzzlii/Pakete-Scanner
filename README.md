@@ -12,7 +12,7 @@ TRAKUNA ist eine Android-App für die Paketannahme und Paketbearbeitung im Shop.
 - Testmodus ist fest aktiv. Es gibt keine echten Buchungen, Partneraktionen oder Druckaufträge.
 - Passwortgeschützte AES-GCM-Sicherungen können exportiert und nach Passphrase-Prüfung sowie ausdrücklicher Bestätigung wiederhergestellt werden. Ohne die eigene Passphrase ist kein Wiederherstellen möglich.
 - Ein Druckerprofil kann vorbereitet werden; eine Geräteverbindung oder ein echter Ausdruck ist noch nicht implementiert.
-- Die lokale Rollenwahl dient nur der Ansichtssteuerung und ist keine Authentifizierung.
+- Die Mitarbeiteransicht zeigt Aufgaben, Erfassen und Pakete; die Administratoransicht zeigt zusätzlich Shop- und Druckereinstellungen. Die Rollenwahl ist nur ein lokaler Testansichtswechsel und keine Authentifizierung oder Zugriffssicherung.
 
 ## Entwicklung
 
