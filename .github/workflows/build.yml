@@ -61,7 +61,10 @@ jobs:
           grep -Fq 'AndroidKeyStore' app/src/main/java/at/trakuna/app/data/ParcelStore.kt
           grep -Fq 'AES/GCM/NoPadding' app/src/main/java/at/trakuna/app/data/AesGcmCipher.kt
           grep -Fq 'storageLockedError' app/src/main/java/at/trakuna/app/data/ParcelStore.kt
-          grep -Fq 'restoreBackupJson' app/src/main/java/at/trakuna/app/data/ParcelStore.kt
+          grep -Fq 'restoreBackup(' app/src/main/java/at/trakuna/app/data/ParcelStore.kt
+          grep -Fq 'PBKDF2WithHmacSHA256' app/src/main/java/at/trakuna/app/data/BackupEncryption.kt
+          grep -Fq 'AES/GCM/NoPadding' app/src/main/java/at/trakuna/app/data/BackupEncryption.kt
+          grep -Fq '600_000' app/src/main/java/at/trakuna/app/data/BackupEncryption.kt
           if grep -Fq 'android.permission.CAMERA' "$manifest"; then
             echo "::error::The app manifest must not request CAMERA permission."
             exit 1
