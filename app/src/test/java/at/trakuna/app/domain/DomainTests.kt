@@ -157,6 +157,17 @@ class ParcelWorkflowTest {
     }
 
     @Test
+    fun workflowRefusesToDiscardOldAuditEventsAtCapacity() {
+        val fullHistory = parcel.copy(
+            history = listOf(parcel.history.first()) + (1..99).map {
+                ParcelEvent(10L, ParcelEventType.RESTORED)
+            }
+        )
+        assertNull(ParcelWorkflow.archive(fullHistory, 20L))
+        assertNull(ParcelWorkflow.complete(fullHistory, 20L))
+    }
+
+    @Test
     fun terminalParcelCannotBeCompletedOrCancelledAgain() {
         val completed = ParcelWorkflow.complete(parcel, 20L)!!
         assertNull(ParcelWorkflow.complete(completed, 30L))
