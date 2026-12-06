@@ -131,6 +131,31 @@ class ParcelWorkflowTest {
         assertEquals(ParcelEventType.RESTORED, restored.history.last().type)
     }
 
+
+    @Test
+    fun customerPickupOnlyCompletesCourierAcceptedParcelAndRecordsReason() {
+        val courierParcel = parcel.copy(workType = WorkType.COURIER_ACCEPTANCE)
+        val pickedUp = ParcelWorkflow.confirmCustomerPickup(courierParcel, 20L)
+        assertEquals(ParcelStatus.COMPLETED, pickedUp?.status)
+        assertEquals(ParcelEventType.CUSTOMER_PICKUP_CONFIRMED, pickedUp?.history?.last()?.type)
+        assertNull(ParcelWorkflow.confirmCustomerPickup(parcel, 20L))
+    }
+
+    @Test
+    fun courierHandoverOnlyCompletesEligibleOutboundParcelAndRecordsReason() {
+        val handedOver = ParcelWorkflow.confirmCourierHandover(parcel, 20L)
+        assertEquals(ParcelStatus.COMPLETED, handedOver?.status)
+        assertEquals(ParcelEventType.COURIER_HANDOVER_CONFIRMED, handedOver?.history?.last()?.type)
+
+        val returnParcel = parcel.copy(workType = WorkType.CUSTOMER_RETURN)
+        assertEquals(
+            ParcelEventType.COURIER_HANDOVER_CONFIRMED,
+            ParcelWorkflow.confirmCourierHandover(returnParcel, 20L)?.history?.last()?.type
+        )
+        val courierInbound = parcel.copy(workType = WorkType.COURIER_ACCEPTANCE)
+        assertNull(ParcelWorkflow.confirmCourierHandover(courierInbound, 20L))
+    }
+
     @Test
     fun terminalParcelCannotBeCompletedOrCancelledAgain() {
         val completed = ParcelWorkflow.complete(parcel, 20L)!!
