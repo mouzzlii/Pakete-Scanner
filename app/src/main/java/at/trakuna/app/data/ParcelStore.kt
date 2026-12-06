@@ -182,6 +182,7 @@ class ParcelStore(context: Context) {
             val root = JSONObject(raw)
             require(root.optString("format") == BACKUP_FORMAT) { "Datei ist keine TRAKUNA-Sicherung." }
             require(root.optInt("schemaVersion", -1) == SCHEMA_VERSION) { "Sicherungsversion wird nicht unterstützt." }
+            require(root.optLong("exportedAt", 0L) > 0L) { "Sicherungszeitpunkt fehlt." }
             decodeState(root).also {
                 require(root.optInt("recordCount", -1) == it.parcels.size) { "Anzahl der Pakete stimmt nicht." }
             }
@@ -333,6 +334,7 @@ class ParcelStore(context: Context) {
         if (record.history.any { it.at !in record.createdAt..record.updatedAt }) return false
 
         var knownStatus = ParcelStatus.OPEN
+        var isArchived = false
         for ((index, event) in record.history.withIndex()) {
             when (event.type) {
                 ParcelEventType.CREATED -> if (index != 0) return false
@@ -343,12 +345,22 @@ class ParcelStore(context: Context) {
                     ) return false
                     knownStatus = event.toStatus
                 }
-                ParcelEventType.ARCHIVED, ParcelEventType.RESTORED -> {
-                    if (event.fromStatus != null || event.toStatus != null) return false
+                ParcelEventType.ARCHIVED -> {
+                    if (!ParcelWorkflow.isTerminal(knownStatus) ||
+                        event.fromStatus != null || event.toStatus != null || isArchived
+                    ) return false
+                    isArchived = true
+                }
+                ParcelEventType.RESTORED -> {
+                    if (!ParcelWorkflow.isTerminal(knownStatus) ||
+                        event.fromStatus != null || event.toStatus != null || !isArchived
+                    ) return false
+                    isArchived = false
                 }
             }
         }
         if (knownStatus != record.status) return false
+        if ((record.archivedAt != null) != isArchived) return false
         val lastArchiveEvent = record.history.lastOrNull { it.type == ParcelEventType.ARCHIVED || it.type == ParcelEventType.RESTORED }
         if (record.archivedAt != null && (lastArchiveEvent?.type != ParcelEventType.ARCHIVED || lastArchiveEvent.at != record.archivedAt)) return false
         if (record.archivedAt == null && lastArchiveEvent?.type == ParcelEventType.ARCHIVED) return false
