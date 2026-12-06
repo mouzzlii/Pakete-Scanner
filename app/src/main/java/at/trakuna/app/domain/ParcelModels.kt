@@ -37,6 +37,8 @@ enum class ParcelStatus(val label: String) {
 enum class ParcelEventType {
     CREATED,
     STATUS_CHANGED,
+    CUSTOMER_PICKUP_CONFIRMED,
+    COURIER_HANDOVER_CONFIRMED,
     ARCHIVED,
     RESTORED
 }
