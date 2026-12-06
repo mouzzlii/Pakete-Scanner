@@ -4,8 +4,8 @@ TRAKUNA ist eine Android-App für die Paketannahme und Paketbearbeitung im Shop.
 
 ## Aktueller Neuentwicklungsstand
 
-- Klare Arbeitsbereiche für Aufgaben, Erfassung, Pakete und Shop-Einstellungen.
-- Kundenpaketannahme, Retouren, Abholung, Kunden-QR, neuer Versand sowie Zustellerannahme und -übergabe.
+- Klare Arbeitsbereiche für Aufgaben, Erfassung, durchsuchbare Paketliste/Archiv und Shop-Einstellungen.
+- Annahme, Retouren, neuer Versand und Zustellerannahme legen Vorgänge an; Kundenabholung und Zustellerübergabe suchen bestehende offene Vorgänge; Kunden-QR prüft nur lokal, ohne einen neuen Vorgang anzulegen.
 - DPD, GLS, Hermes und UPS; Österreichische Post ist ausgeschlossen.
 - Google Code Scanner mit eingeschränkten Barcodeformaten; unbekannte Codes bleiben ungeordnet.
 - AES-GCM-verschlüsselte lokale Speicherung mit Android Keystore, Ereignishistorie und Archivpflicht vor endgültigem Löschen.
