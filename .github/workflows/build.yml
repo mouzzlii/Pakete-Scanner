@@ -53,8 +53,8 @@ jobs:
           grep -Fq 'GmsBarcodeScanning.getClient' "$scanner"
           grep -Fq 'android:value="barcode_ui"' "$manifest"
           grep -Fq 'applicationIdSuffix = ".test"' app/build.gradle.kts
-          grep -Fq 'versionName = "3.0"' app/build.gradle.kts
-          grep -Fq 'versionCode = 41' app/build.gradle.kts
+          grep -Fq 'versionName = "3.0.1"' app/build.gradle.kts
+          grep -Fq 'versionCode = 42' app/build.gradle.kts
           grep -Fq 'compileSdk = 36' app/build.gradle.kts
           grep -Fq 'targetSdk = 36' app/build.gradle.kts
           grep -Fq 'android:label="TRAKUNA 3.0 TEST ONLY"' "$manifest"
@@ -87,8 +87,8 @@ jobs:
           apk="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$apk"
           test "$(apkanalyzer manifest application-id "$apk")" = "at.trakuna.app.test"
-          test "$(apkanalyzer manifest version-name "$apk")" = "3.0-test"
-          test "$(apkanalyzer manifest version-code "$apk")" = "41"
+          test "$(apkanalyzer manifest version-name "$apk")" = "3.0.1-test"
+          test "$(apkanalyzer manifest version-code "$apk")" = "42"
           aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$aapt" dump permissions "$apk" | tee /tmp/trakuna-permissions.txt
           if grep -Eq 'android.permission.(CAMERA|BLUETOOTH(_ADMIN|_CONNECT|_SCAN|_ADVERTISE)?|ACCESS_WIFI_STATE|CHANGE_WIFI_MULTICAST_STATE)' /tmp/trakuna-permissions.txt; then

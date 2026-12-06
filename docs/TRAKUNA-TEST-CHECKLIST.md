@@ -6,32 +6,26 @@ Stand: 06.12.2026
 
 - App: TRAKUNA 3.0 TEST ONLY
 - Paketkennung: `at.trakuna.app.test`
-- Version: `3.0-test`, Buildnummer `41`
+- Version: `3.0.1-test`, Buildnummer `42`
 - Mindestversion: Android 8.0 / API 26
 - Testmodus: fest aktiv; keine echten Buchungen, Carrier-Portalaktionen oder Druckaufträge
 
 Die APK ist ein Debug-Testbuild. Sie ist nicht produktionsreif und ersetzt keine autorisierten Paketdienstsysteme.
 
-## 1. Installation und Start
+## 1. Installation und Rollenansichten
 
-1. Im Kopfbereich die Rollenwahl prüfen. In der Mitarbeiteransicht sind nur Aufgaben, Erfassen und Pakete verfügbar.
-2. Auf Administratoransicht wechseln. Jetzt muss zusätzlich der Bereich Einstellungen erscheinen.
-3. Zur Mitarbeiteransicht zurückwechseln. Die Einstellungen müssen wieder aus der Navigation verschwinden.
+1. APK auf ein eigenes Android-Testgerät laden und die Installation bestätigen, falls Android die Installation aus dieser Quelle ausdrücklich freigeben lässt.
+2. TRAKUNA öffnen und prüfen, ob die Mitarbeiteransicht mit Aufgaben, Erfassen und Pakete erscheint.
+3. Im Kopfbereich auf Administratoransicht wechseln. Jetzt muss zusätzlich der Bereich Einstellungen erscheinen.
+4. Zur Mitarbeiteransicht zurückwechseln. Die Einstellungen müssen wieder aus der Navigation verschwinden.
+5. In der Administratoransicht Shopname und Gerätebezeichnung setzen und speichern.
+6. App vollständig schließen und erneut starten. Prüfen, ob Einstellungen und die gewählte Ansicht erhalten bleiben.
 
 Die Rollenumschaltung ist ausschließlich eine lokale Testansicht und keine Anmeldung. Jeder Gerätebenutzer kann sie umstellen; sie darf nicht als Sicherheitsgrenze verwendet werden.
 
-## 2. Installation und Start
-
-1. APK auf ein eigenes Android-Testgerät laden.
-2. Installation bestätigen, falls Android die Installation aus dieser Quelle ausdrücklich freigeben lässt.
-3. TRAKUNA öffnen.
-4. Prüfen, ob die App ohne Absturz startet und die Bereiche Aufgaben, Erfassen, Pakete und Einstellungen sichtbar sind.
-5. In den Einstellungen einen Shopnamen und eine Gerätebezeichnung setzen und speichern.
-6. App vollständig schließen und erneut starten. Prüfen, ob Einstellungen erhalten bleiben.
-
 Keine echten Kundendaten, Adressen oder aktiven Sendungsnummern verwenden.
 
-## 3. Aufgaben und lokale Paketabläufe
+## 2. Aufgaben und lokale Paketabläufe
 
 Mit selbst erfundenen Testnummern arbeiten, die dem allgemeinen Eingabeformat entsprechen. Jede Sendungsnummer nur einmal als offene Aufgabe verwenden.
 
@@ -48,7 +42,7 @@ Mit selbst erfundenen Testnummern arbeiten, die dem allgemeinen Eingabeformat en
 | I | Kunden-QR scannen oder QR-Trackingwert erfassen | Es erfolgt nur die Suche im lokalen Bestand; kein neuer Paketdatensatz entsteht |
 | J | Eine bereits offene Sendungsnummer ein zweites Mal speichern | Doppelte offene Sendung wird abgelehnt |
 
-## 4. Scan und Carrier-Hinweise
+## 3. Scan und Carrier-Hinweise
 
 - QR-Code: nur explizite Tracking-Felder bzw. ein kompakter Trackingwert werden übernommen.
 - Unbekannte oder mehrdeutige QR-Inhalte müssen abgelehnt werden.
@@ -61,7 +55,7 @@ Mit selbst erfundenen Testnummern arbeiten, die dem allgemeinen Eingabeformat en
 
 Die genannten Testwerte sind keine Carrier-Buchung und dürfen nicht als produktive Testsendungen bei Paketdiensten verwendet werden.
 
-## 5. Verschlüsselte Speicherung und Backup
+## 4. Verschlüsselte Speicherung und Backup
 
 1. Testpaket speichern, App schließen und neu starten. Prüfen, ob der Vorgang erhalten bleibt.
 2. In Einstellungen eine verschlüsselte Sicherung erstellen.
@@ -75,7 +69,7 @@ Die genannten Testwerte sind keine Carrier-Buchung und dürfen nicht als produkt
 
 Wichtig: Ohne Passphrase ist eine verschlüsselte Sicherung nicht wiederherstellbar. Die App speichert diese Passphrase nicht.
 
-## 6. Paketliste, Historie und Archiv
+## 5. Paketliste, Historie und Archiv
 
 - Paketliste nach Sendungsnummer und Aufgabe durchsuchen.
 - Ereignishistorie öffnen und Zeitstempel sowie Aktion prüfen.
@@ -87,7 +81,7 @@ Wichtig: Ohne Passphrase ist eine verschlüsselte Sicherung nicht wiederherstell
 - Erst die ausdrückliche Bestätigung darf den archivierten Vorgang endgültig entfernen.
 - Endgültiges Löschen ist nur für archivierte, abgeschlossene Vorgänge möglich.
 
-## 7. Bewusste Grenzen dieses Testbuilds
+## 6. Bewusste Grenzen dieses Testbuilds
 
 - Keine echte Anmeldung oder sichere Administrator-/Mitarbeiter-Zugriffskontrolle.
 - Rollenwahl ist eine lokale Ansichtsoption.
@@ -97,7 +91,7 @@ Wichtig: Ohne Passphrase ist eine verschlüsselte Sicherung nicht wiederherstell
 - Keine Veränderung bestehender Carrier-Handgeräte oder Drucker.
 - Keine externe Carrier-Bestätigung oder Buchung.
 
-## 8. Rückmeldung
+## 7. Rückmeldung
 
 Bei einem Fehler notieren:
 

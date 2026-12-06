@@ -1,6 +1,6 @@
 # TRAKUNA – Paketshop-Arbeitsplatz
 
-TRAKUNA ist eine Android-App für die Paketannahme und Paketbearbeitung im Shop. Die Neuentwicklung auf dem Branch [feat/trakuna-clean-app-2026-12-06](https://github.com/mouzzlii/Pakete-Scanner/tree/feat/trakuna-clean-app-2026-12-06) startet mit einer eigenständigen Codebasis.
+TRAKUNA 3.0.1 ist eine Android-App für die Paketannahme und Paketbearbeitung im Shop. Die Neuentwicklung auf dem Branch [feat/trakuna-clean-app-2026-12-06](https://github.com/mouzzlii/Pakete-Scanner/tree/feat/trakuna-clean-app-2026-12-06) startet mit einer eigenständigen Codebasis.
 
 ## Aktueller Neuentwicklungsstand
 
@@ -18,7 +18,7 @@ TRAKUNA ist eine Android-App für die Paketannahme und Paketbearbeitung im Shop.
 
 Das Projekt verwendet Kotlin, Jetpack Compose, Android SDK 36 und Java 17. Die fachliche Kernlogik liegt im Domain-Paket; die ersten Regressionstests liegen im Android-Testverzeichnis.
 
-Die CI prüft Unit-Tests, Android-Lint, Debug-APK-Identität und Berechtigungen sowie getrennt die Android-Keystore-Instrumentierung. Ein Test auf einem echten Shopgerät, mit Carrier-Originaletiketten oder mit dem konkreten Drucker steht noch aus. Bitte die App daher als Entwicklungs-/Teststand behandeln, nicht als produktionsfertig.
+Die CI-Prüfung von Build 3.0.0 war vollständig erfolgreich: Domain-/Backup-Unit-Tests, Android-Lint, Debug-APK-Build, Paket-/Signatur-/Berechtigungsprüfung sowie Android-Keystore-Instrumentierung auf API 35. Build 3.0.1 ergänzt getrennte Mitarbeiter-/Administrator-Testansichten und eine endgültige Löschbestätigung; dieser neue Build wird erneut vollständig geprüft. Ein Test auf einem echten Shopgerät, mit Carrier-Originaletiketten oder mit dem konkreten Drucker steht noch aus. Bitte die App daher als Entwicklungs-/Teststand behandeln, nicht als produktionsfertig.
 
 ## Projektentscheidungen
 
