@@ -52,14 +52,13 @@ jobs:
           grep -Fq 'play-services-code-scanner:16.1.0' app/build.gradle.kts
           grep -Fq 'GmsBarcodeScanning.getClient' "$scanner"
           grep -Fq 'android:value="barcode_ui"' "$manifest"
-          grep -Fq 'android:name="android.permission.CAMERA" tools:node="remove"' "$manifest"
           grep -Fq 'applicationIdSuffix = ".test"' app/build.gradle.kts
           grep -Fq 'versionName = "3.0"' app/build.gradle.kts
           grep -Fq 'versionCode = 41' app/build.gradle.kts
           grep -Fq 'compileSdk = 36' app/build.gradle.kts
           grep -Fq 'targetSdk = 36' app/build.gradle.kts
           grep -Fq 'android:label="TRAKUNA 3.0 TEST ONLY"' "$manifest"
-          if grep -E 'uses-permission[^>]*android:name="android.permission.CAMERA"' "$manifest" | grep -v 'tools:node="remove"' >/dev/null; then
+          if grep -Fq 'android.permission.CAMERA' "$manifest"; then
             echo "::error::The app manifest must not request CAMERA permission."
             exit 1
           fi
