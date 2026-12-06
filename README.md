@@ -8,18 +8,21 @@
 |---|---|---|
 | Konsolidierte Android-App | [PR #36](https://github.com/mouzzlii/Pakete-Scanner/pull/36) | Draft / TEST ONLY |
 | Shop-Einstellungen und Kundenaufgaben | [PR #38](https://github.com/mouzzlii/Pakete-Scanner/pull/38), baut auf PR #36 auf | Draft / TEST ONLY |
-| GLS-ShipIT-/DPD-Matrix | [PR #18](https://github.com/mouzzlii/Pakete-Scanner/pull/18) | Draft |
-| Alpha: GLS-CODE_128-13-stellig | [PR #20](https://github.com/mouzzlii/Pakete-Scanner/pull/20) | Draft |
-| Beta: Originaletiketten und separates Testpaket | [PR #19](https://github.com/mouzzlii/Pakete-Scanner/pull/19) | Draft |
-| Ein-Drucker-/IPP-Entwicklung | [PR #29](https://github.com/mouzzlii/Pakete-Scanner/pull/29) und zugehörige Druckerzweige | Draft / abhängig |
+| GLS-ShipIT-/DPD-Matrix | [PR #18](https://github.com/mouzzlii/Pakete-Scanner/pull/18) | Älterer Draft / Review-Quelle |
+| Bestätigter GLS-Code-128-Scanwert | [PR #43](https://github.com/mouzzlii/Pakete-Scanner/pull/43) | Draft / CI erfolgreich |
+| Druckerkonfiguration und IPP/IPPS-Fähigkeitsprüfung | [PR #42](https://github.com/mouzzlii/Pakete-Scanner/pull/42) | Draft / CI erfolgreich / kein Druckauftrag |
+| Beta: Originaletiketten und separates Testpaket | [PR #19](https://github.com/mouzzlii/Pakete-Scanner/pull/19) | Draft / blockiert bis Original-PDF unverändert bleibt |
+| Ältere direkte IPP-Druckstrecke | [PR #29](https://github.com/mouzzlii/Pakete-Scanner/pull/29) | Draft / keine pauschale Übernahme |
+| Alpha: GLS-CODE_128-13-stellig | [PR #20](https://github.com/mouzzlii/Pakete-Scanner/pull/20) | Geschlossen / durch PR #43 ersetzt |
 
 ### Aktueller V2-Teststand
 
-- Aktueller V2-Head auf PR #38: `4fa1ac1f35cfa5fe3312e20388f049573c286e08` (App-Code-Stand).
+- Aktueller V2-Head auf PR #38: `7f137cbe6876f51bec92d14abc0d106b41bc1e8c`.
 - Shop-Einstellungen, Kundenaufgaben, Kunden-QR-Ablauf, lokale Workflow-State-Machine sowie Rollen-/Berechtigungsmodelle sind in diesem Draft enthalten.
-- GitHub Actions [Run #47598372531](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47598372531) ist für genau diesen App-Code-Commit erfolgreich abgeschlossen.
-- Der PR-#38-Branch enthält inzwischen zusätzlich eine reine Dokumentationsaktualisierung (`2258991f3a6b6e9ecef2cbcca46ef77f62c8ef36`); der zugehörige CI-Lauf [#47598719380](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47598719380) läuft noch. Der oben genannte App-Code-Stand `4fa1ac1` wurde separat erfolgreich geprüft.
-- PR #18 (GLS-Matrix), PR #20 (Alpha) und PR #29 (IPP-Druck) basieren auf älteren Integrationszweigen. Sie sind Review-/Portierungsquellen, aber nicht Teil der aktuellen V2-Kette und noch nicht integriert.
+- GitHub Actions [Run #47599090046](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47599090046) ist für genau diesen aktuellen PR-#38-Head erfolgreich abgeschlossen.
+- Der sichere Drucker-Konfigurationsport [PR #42](https://github.com/mouzzlii/Pakete-Scanner/pull/42) hat mit [Run #843](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47603510808) Unit-Tests, Android Lint, Debug-APK-Build und APK-Prüfung bestanden. Es wird nur IPP/IPPS abgefragt; kein Druckauftrag.
+- Der GLS-Code-128-Port [PR #43](https://github.com/mouzzlii/Pakete-Scanner/pull/43) hat mit [Run #844](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47603439062) Unit-Tests, Android Lint, Debug-APK-Build und APK-Prüfung bestanden. Die Erkennung gilt nur für den verifizierten österreichischen Scanwert `8721335813708` mit `Barcode:CODE_128`.
+- PR #18 und PR #29 bleiben ältere Review-/Portierungsquellen. PR #19 bleibt wegen automatischer PDF-Umformatierung blockiert. PR #20 wurde als durch PR #43 ersetzt geschlossen; alle historischen Branches bleiben erhalten.
 - Der Lauf ist ein CI-/APK-Prüfnachweis. Er ersetzt keine reale Kamera-/Paketetikettenprüfung, keine Shop-Abnahme, keine Carrier-Freigabe und keinen physischen Druckertest.
 - PR #36 und PR #38 sind Drafts, ungemergt und TEST ONLY. Es gibt daraus kein freigegebenes Produktionsrelease.
 
