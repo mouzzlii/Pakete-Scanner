@@ -34,8 +34,8 @@ internal data class IppResponse(
 }
 
 /**
- * Small, dependency-free IPP codec for capability probes.
- * It deliberately does not implement Print-Job or trust printer-supplied URLs.
+ * Small, dependency-free IPP codec for read-only capability probes.
+ * No print operation is exposed; printer-supplied URLs are never trusted.
  */
 internal object IppProtocolCodec {
     private val requestedAttributes = listOf(
