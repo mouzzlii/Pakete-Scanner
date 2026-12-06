@@ -448,7 +448,7 @@ private fun ScanPanel(
         }
         builder.enableAutoZoom().build()
     }
-    val scanner = remember(context) { GmsBarcodeScanning.getClient(context, options) }
+    val scanner = remember(context, options) { GmsBarcodeScanning.getClient(context, options) }
 
     Column(
         modifier = Modifier
@@ -485,13 +485,13 @@ private fun ScanPanel(
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Barcode / QR-Code scannen")
+            Text(if (isCustomerQr) "Kunden-QR-Code scannen" else "Barcode / QR-Code scannen")
         }
         OutlinedTextField(
             value = trackingInput,
             onValueChange = onTrackingChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Sendungsnummer") },
+            label = { Text(if (isCustomerQr) "Sendungsnummer aus Kunden-QR (optional)" else "Sendungsnummer") },
             singleLine = true
         )
         if (!isCustomerQr && !isExistingParcelAction) {
