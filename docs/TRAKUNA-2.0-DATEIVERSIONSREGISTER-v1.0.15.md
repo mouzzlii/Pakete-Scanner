@@ -14,11 +14,12 @@
   - Frankiertes Kundenpaket annehmen.
   - Kundenretoure annehmen.
   - Paket zur Abholung erfassen und Ausgabe erst nach simuliertem Freigabeschritt dokumentieren.
-  - Versandlabel aus einem Kunden-QR starten.
+  - Versandlabel aus einem Kunden-QR starten (derzeit manuelle Texteingabe, kein Kamera-QR-Scan).
   - Neuen Versand am Schalter mit Empfänger und Adresse erfassen.
   - Pakete vom Zusteller übernehmen und an Zusteller übergeben.
 - Aufgaben werden lokal auf dem Gerät gespeichert; zulässige Statusübergänge werden durch `WorkflowStateMachine` geprüft.
 - Shop-Einstellungen: Shopname, Mitarbeiter-/Gerätebezeichnung, lokale Ansichtsrolle, bevorzugter Paketdienst und Druckerbezeichnung.
+- Paketdienstauswahl im aktuellen Stand: DPD, GLS, Hermes, UPS, DHL und FedEx. Österreichische Post ist ausgeschlossen.
 
 ## Domänenmodell und Regressionstests
 
@@ -29,10 +30,10 @@
 
 ## CI / Build-Nachweis
 
-- GitHub Actions Run [#816](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47586102672) für Head `22af46aadf5ab7067623fa6635420de5fa0ba9a3`: **success**.
+- GitHub Actions Run [#818](https://github.com/mouzzlii/Pakete-Scanner/actions/runs/47586741647) für Head `a6cf50b26e8f4a547c27b37bb0e760c29e4fdd80`: **success**.
 - Erfolgreiche Schritte: Scanner-/Testbuild-Konfiguration, Unit-Tests, Android Lint, APK-Build, APK-Prüfung und Artefaktbereitstellung.
-- Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, 9.331.700 Bytes; SHA-256 `4cf29621cfe94eea2f8ac95f359c8a5d94abf906660103b824a757b8819beefe`.
-- Das Artefakt gehört zum oben genannten Head; die nachfolgende reine Dokumentationsaktualisierung wird durch diesen Lauf nicht mitgebaut.
+- Aktuelles Artefakt: `TRAKUNA-2.0-TEST-v11-Android`, 9.331.644 Bytes; SHA-256 `08185a37fa381dba5a91a6c83b6ed42a81193ce278b3e9686cccb2e4bdcfc7ad`.
+- Artefakt-ID: `15960104324`; verfügbar bis 2027-01-05 (GitHub-Ablaufdatum).
 - Kein physischer Android-Gerätetest durchgeführt.
 
 ## Grenzen / nicht als fertig ausgeben
