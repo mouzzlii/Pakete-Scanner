@@ -38,7 +38,12 @@ object CarrierDetector {
             return ScanAssessment(null, null, true, "Der Inhalt ist zu lang und wurde aus Datenschutzgründen verworfen.")
         }
 
-        val shipItTrackId = extractAustrianGlsShipItTrackId(payload)
+        val shipItTrackId = if (kind in setOf(
+            BarcodeKind.QR,
+            BarcodeKind.DATA_MATRIX,
+            BarcodeKind.PDF_417,
+            BarcodeKind.AZTEC
+        )) extractAustrianGlsShipItTrackId(payload) else null
         if (shipItTrackId != null) {
             return ScanAssessment(
                 shipItTrackId,
