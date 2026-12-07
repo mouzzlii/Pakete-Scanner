@@ -43,7 +43,7 @@ object CarrierDetector {
             BarcodeKind.DATA_MATRIX,
             BarcodeKind.PDF_417,
             BarcodeKind.AZTEC
-        )) extractAustrianGlsShipItTrackId(payload) else null
+        )) extractAustrianGlsShipItTrackId(payload, kind) else null
         if (shipItTrackId != null) {
             return ScanAssessment(
                 shipItTrackId,
@@ -97,8 +97,23 @@ object CarrierDetector {
      * ShipIT sample. Other country markers and incomplete/ambiguous layouts
      * deliberately remain unassigned until separately verified.
      */
-    private fun extractAustrianGlsShipItTrackId(payload: String): String? {
-        val normalized = payload.trim().removePrefix("]Q3").trim().uppercase(Locale.ROOT)
+    private fun extractAustrianGlsShipItTrackId(payload: String, kind: BarcodeKind): String? {
+        val trimmed = payload.trim()
+        val normalizedPayload = if (trimmed.startsWith("]")) {
+            val aimPrefix = trimmed.take(3)
+            val matchesKind = when (kind) {
+                BarcodeKind.QR -> Regex("^\\]Q[0-6]$").matches(aimPrefix)
+                BarcodeKind.DATA_MATRIX -> Regex("^\\]d[0-6]$").matches(aimPrefix)
+                BarcodeKind.PDF_417 -> Regex("^\\]L[0-2]$").matches(aimPrefix)
+                BarcodeKind.AZTEC -> Regex("^\\]z[0-9A-C]$").matches(aimPrefix)
+                else -> false
+            }
+            if (!matchesKind) return null
+            trimmed.drop(3).trim()
+        } else {
+            trimmed
+        }
+        val normalized = normalizedPayload.uppercase(Locale.ROOT)
         val fields = normalized.split(Regex("\\s+"))
         if (fields.size != 7 || fields[0] != "AAT") return null
         if (!Regex("^[0-9]{3}AT$").matches(fields[1])) return null

@@ -27,14 +27,37 @@ class CarrierDetectorTest {
     }
 
     @Test
-    fun austrianShipItPrimary2dSupportsTabsAndScannerAimPrefix() {
-        val payload = "]Q3AAT\t520AT\t3201234567890040rrd554\tTEST5678AA\t0\t04018970\t02320001001"
-        val result = CarrierDetector.assess(payload, BarcodeKind.DATA_MATRIX)
+    fun austrianShipItPrimary2dSupportsTabsAndMatchingQrScannerAimPrefix() {
+        val payload = "]Q3AAT\\t520AT\\t3201234567890040rrd554\\tTEST5678AA\\t0\\t04018970\\t02320001001"
+        val result = CarrierDetector.assess(payload, BarcodeKind.QR)
 
         assertEquals("TEST5678", result.trackingNumber)
         assertEquals(Carrier.GLS, result.suggestedCarrier)
         assertTrue(result.requiresConfirmation)
     }
+
+    @Test
+    fun shipItPrimary2dAimPrefixesMustMatchDetectedSymbology() {
+        val payload = "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001"
+        val samples = listOf(
+            BarcodeKind.QR to "]Q3",
+            BarcodeKind.DATA_MATRIX to "]d2",
+            BarcodeKind.PDF_417 to "]L0",
+            BarcodeKind.AZTEC to "]z0"
+        )
+
+        for ((kind, prefix) in samples) {
+            val result = CarrierDetector.assess(prefix + payload, kind)
+            assertEquals("TEST5678", result.trackingNumber, "Wrong TrackID for $kind")
+            assertEquals(Carrier.GLS, result.suggestedCarrier, "Wrong carrier for $kind")
+            assertTrue(result.requiresConfirmation)
+        }
+
+        val mismatched = CarrierDetector.assess("]Q3" + payload, BarcodeKind.DATA_MATRIX)
+        assertNull(mismatched.trackingNumber)
+        assertNull(mismatched.suggestedCarrier)
+    }
+
 
     @Test
     fun foreignShipItCountryMarkerIsNotTreatedAsAustrianGlsMatrix() {
