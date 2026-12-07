@@ -16,6 +16,8 @@ This branch is a fresh Android application implementation created from the repos
 
 - A detected number is not proof of its carrier. Only a narrowly defined sample rule may suggest a carrier; staff confirmation is required.
 - The GLS sample 8721335813708 is accepted only as an exact CODE_128 sample and is still a suggestion, not an automatic carrier assignment. The common UPS 1Z format is also only a confirmation-required hint. No generic 13-digit GLS heuristic exists.
+- A separate conservative Austrian GLS ShipIT Primary2D parser recognizes only the complete seven-field `AAT` structure and its eight-character TrackID field immediately before `AA`. It accepts QR, Data Matrix, PDF417 or Aztec input, returns only a confirmation-required GLS suggestion, and rejects malformed/foreign-country layouts and isolated number formats. This parser is currently on coordination branch `coord/trakuna-gls-austrian-shipit-primary2d-20261207`; it is not yet integrated into PR #44 and has not been built or tested on this branch.
+- Official references: [GLS ShipIT shipment processing](https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_shipment_processing.html) and [GLS Austria sample requests](https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_web_service_requests_samples.html).
 - DPD and Hermes remain manual selection until the carrier matrix is backed by multiple verified label samples and tests.
 - Operator role is currently a local UI profile, not authentication or authorization.
 - Printer settings are stored as a profile only. No network/Bluetooth permissions, discovery, connection or print command is active.
