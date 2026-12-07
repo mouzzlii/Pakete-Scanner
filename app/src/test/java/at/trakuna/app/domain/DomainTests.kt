@@ -16,6 +16,59 @@ class CarrierDetectorTest {
     }
 
     @Test
+    fun officialAustrianShipItPrimary2dSuggestsGlsOnlyAfterFullSevenFieldMatch() {
+        val payload = "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001 "
+        val result = CarrierDetector.assess(payload, BarcodeKind.QR)
+
+        assertEquals("TEST5678", result.trackingNumber)
+        assertEquals(Carrier.GLS, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+        assertTrue(result.message.contains("ausdrücklich bestätigen"))
+    }
+
+    @Test
+    fun austrianShipItPrimary2dSupportsTabsAndScannerAimPrefix() {
+        val payload = "]Q3AAT\\t520AT\\t3201234567890040rrd554\\tTEST5678AA\\t0\\t04018970\\t02320001001"
+        val result = CarrierDetector.assess(payload, BarcodeKind.DATA_MATRIX)
+
+        assertEquals("TEST5678", result.trackingNumber)
+        assertEquals(Carrier.GLS, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun foreignShipItCountryMarkerIsNotTreatedAsAustrianGlsMatrix() {
+        val payload = "ADE 777DE 7771234567890 1234567890 TEST1234AA 3esa123465760 02320001001 "
+        val result = CarrierDetector.assess(payload, BarcodeKind.QR)
+
+        assertNull(result.trackingNumber)
+        assertNull(result.suggestedCarrier)
+    }
+
+    @Test
+    fun incompleteOrMalformedAustrianShipItMatrixIsNotAssigned() {
+        val incomplete = "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970"
+        val badTrackId = "AAT 520AT 3201234567890040rrd554 TEST5678AB 0 04018970 02320001001"
+        val extraField = "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001 1"
+
+        for (payload in listOf(incomplete, badTrackId, extraField)) {
+            val result = CarrierDetector.assess(payload, BarcodeKind.QR)
+            assertNull(result.trackingNumber)
+            assertNull(result.suggestedCarrier)
+            assertTrue(result.requiresConfirmation)
+        }
+    }
+
+    @Test
+    fun fullPrimary2dMatrixIsNotGuessedFromCode128Text() {
+        val payload = "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001"
+        val result = CarrierDetector.assess(payload, BarcodeKind.CODE_128)
+
+        assertNull(result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
     fun thirteenDigitNumberIsNotGenericallyClassifiedAsGls() {
         val result = CarrierDetector.assess("1234567890123", BarcodeKind.CODE_128)
         assertNull(result.suggestedCarrier)
