@@ -3,6 +3,7 @@ package at.trakuna.app.domain
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 /**
  * Conservative barcode assessment.
@@ -35,6 +36,16 @@ object CarrierDetector {
         }
         if (payload.length > MAX_PAYLOAD_LENGTH) {
             return ScanAssessment(null, null, true, "Der Inhalt ist zu lang und wurde aus Datenschutzgründen verworfen.")
+        }
+
+        val shipItTrackId = extractAustrianGlsShipItTrackId(payload)
+        if (shipItTrackId != null) {
+            return ScanAssessment(
+                shipItTrackId,
+                Carrier.GLS,
+                true,
+                "Österreichisches GLS-ShipIT-Primary2D-Etikett erkannt. Paketdienst und TrackID bitte ausdrücklich bestätigen."
+            )
         }
 
         val number = when (kind) {
@@ -71,6 +82,33 @@ object CarrierDetector {
                 "Sendungsnummer erkannt. Paketdienst bitte manuell auswählen; keine unsichere Automatik."
             )
         }
+    }
+
+    /**
+     * Extracts the GLS TrackID only from the complete Austrian ShipIT
+     * Primary2D field layout. A bare TrackID or ParcelNumber is not enough.
+     *
+     * The seven-field structure is taken from the official Austrian domestic
+     * ShipIT sample. Other country markers and incomplete/ambiguous layouts
+     * deliberately remain unassigned until separately verified.
+     */
+    private fun extractAustrianGlsShipItTrackId(payload: String): String? {
+        val normalized = payload.trim().removePrefix("]Q3").trim().uppercase(Locale.ROOT)
+        val fields = normalized.split(Regex("\\s+"))
+        if (fields.size != 7 || fields[0] != "AAT") return null
+        if (!Regex("^[0-9]{3}AT$").matches(fields[1])) return null
+        if (fields[2].length !in 20..32 || !Regex("^[A-Z0-9]+$").matches(fields[2])) return null
+
+        val trackId = Regex("^([A-Z0-9]{8})AA[A-Z]?$")
+            .matchEntire(fields[3])
+            ?.groupValues
+            ?.getOrNull(1)
+            ?: return null
+
+        if (!fields[4].matches(Regex("^[0-9]{1,3}$"))) return null
+        if (!fields[5].matches(Regex("^[0-9]{8}$"))) return null
+        if (!fields[6].matches(Regex("^[0-9]{11}$"))) return null
+        return trackId
     }
 
     private fun extractBarcodeNumber(payload: String): String? {
