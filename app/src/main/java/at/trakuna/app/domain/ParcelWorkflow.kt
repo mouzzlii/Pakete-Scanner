@@ -74,8 +74,6 @@ object ParcelWorkflow {
 
     fun complete(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? =
         transition(parcel, ParcelStatus.COMPLETED, ParcelEventType.STATUS_CHANGED, now)
-(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? =
-        transition(parcel, ParcelStatus.COMPLETED, ParcelEventType.STATUS_CHANGED, now)
 
     fun cancel(parcel: ParcelRecord, now: Long = System.currentTimeMillis()): ParcelRecord? =
         transition(parcel, ParcelStatus.CANCELLED, ParcelEventType.STATUS_CHANGED, now)
