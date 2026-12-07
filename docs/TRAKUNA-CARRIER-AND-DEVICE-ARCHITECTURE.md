@@ -58,6 +58,10 @@ Ein lokaler Speichervorgang darf nie als `SUBMITTED` oder `CONFIRMED` angezeigt 
 - QR-URLs werden nur über explizit erlaubte Tracking-Parameter ausgewertet.
 - Widersprüchliche Tracking-Felder, fremde URI-Schemata oder mehrdeutige Payloads werden abgelehnt.
 - Der GLS-Beispielwert `8721335813708` wird nur bei CODE_128 als exakter Vorschlag angezeigt und bleibt bestätigungspflichtig.
+- Ein vollständiges österreichisches GLS-ShipIT-Primary2D-Etikett kann zusätzlich über den Ländermarker `AAT`, das siebenfeldrige Layout und das eigene achtstellige TrackID-Feld direkt vor `AA` erkannt werden. Das Ergebnis ist ausschließlich ein bestätigungspflichtiger GLS-Hinweis, keine automatische Carrier-Zuweisung.
+- Der österreichische Parser akzeptiert nur die dokumentierte AAT-Feldstruktur und die 2D-Symbologien QR, Data Matrix, PDF417 oder Aztec. Deutsche/andere Ländermarker, fehlende oder zusätzliche Felder und fehlerhafte TrackID-Felder werden abgewiesen. Isolierte 8-stellige Tokens, 11-/12-stellige Zahlen und reine Nummernlängen werden nicht als GLS interpretiert.
+- Der Parser ist auf dem Koordinations-Branch `coord/trakuna-gls-austrian-shipit-primary2d-20261207` ergänzt; er ist noch nicht in PR #44 integriert und für diesen Stand noch nicht per Android-Build oder Testlauf verifiziert.
+- Referenz: [GLS ShipIT 5.2.5 – Shipment processing](https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_shipment_processing.html) und [GLS ShipIT 5.2.5 – Austria sample requests](https://shipit.gls-group.eu/documentation/webservices/5_2_5/WS-REST-API/rest_web_service_requests_samples.html).
 - UPS-Format `1Z` ist ein bestätigungspflichtiger Hinweis, kein Beweis.
 - DPD und Hermes bleiben manuell auswählbar, bis ausreichend freigegebene Testetiketten eine belastbare Matrix belegen.
 - Keine automatische Zuordnung aufgrund bloßer Ziffernanzahl.
