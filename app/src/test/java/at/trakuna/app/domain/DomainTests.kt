@@ -28,7 +28,7 @@ class CarrierDetectorTest {
 
     @Test
     fun austrianShipItPrimary2dSupportsTabsAndScannerAimPrefix() {
-        val payload = "]Q3AAT\\t520AT\\t3201234567890040rrd554\\tTEST5678AA\\t0\\t04018970\\t02320001001"
+        val payload = "]Q3AAT\t520AT\t3201234567890040rrd554\tTEST5678AA\t0\t04018970\t02320001001"
         val result = CarrierDetector.assess(payload, BarcodeKind.DATA_MATRIX)
 
         assertEquals("TEST5678", result.trackingNumber)
