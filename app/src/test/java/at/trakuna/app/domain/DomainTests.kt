@@ -173,4 +173,49 @@ class ParcelWorkflowTest {
         assertNull(ParcelWorkflow.complete(completed, 30L))
         assertNull(ParcelWorkflow.cancel(completed, 30L))
     }
+
+    @Test
+    fun newRecordsMustStartAsPristineOpenTasks() {
+        assertTrue(ParcelWorkflow.isNewRecord(parcel))
+        assertFalse(ParcelWorkflow.isNewRecord(ParcelWorkflow.complete(parcel, 20L)!!))
+        assertFalse(ParcelWorkflow.isNewRecord(parcel.copy(workType = WorkType.CUSTOMER_QR)))
+        assertFalse(ParcelWorkflow.isNewRecord(parcel.copy(workType = WorkType.CUSTOMER_PICKUP)))
+        assertFalse(ParcelWorkflow.isNewRecord(parcel.copy(workType = WorkType.COURIER_HANDOVER)))
+        assertFalse(ParcelWorkflow.isNewRecord(parcel.copy(updatedAt = 11L)))
+    }
+
+    @Test
+    fun onlyOneAppendOnlyLegalTransitionCanFollowLatestState() {
+        val completed = ParcelWorkflow.complete(parcel, 20L)!!
+        assertTrue(ParcelWorkflow.isAllowedSuccessor(parcel, completed))
+        assertFalse(ParcelWorkflow.isAllowedSuccessor(completed, completed))
+        assertFalse(ParcelWorkflow.isAllowedSuccessor(parcel, completed.copy(history = completed.history.dropLast(1))))
+    }
+
+    @Test
+    fun staleConflictingTransitionCannotOverwriteCompletedParcel() {
+        val completed = ParcelWorkflow.complete(parcel, 20L)!!
+        val staleCancellation = ParcelWorkflow.cancel(parcel, 21L)!!
+        assertFalse(ParcelWorkflow.isAllowedSuccessor(completed, staleCancellation))
+    }
+
+    @Test
+    fun transitionCannotChangeParcelIdentityOrCarrier() {
+        val completed = ParcelWorkflow.complete(parcel, 20L)!!
+        assertFalse(ParcelWorkflow.isAllowedSuccessor(parcel, completed.copy(carrier = Carrier.GLS)))
+        assertFalse(ParcelWorkflow.isAllowedSuccessor(parcel, completed.copy(trackingNumber = "CD987654321")))
+        assertFalse(ParcelWorkflow.isAllowedSuccessor(parcel, completed.copy(workType = WorkType.CUSTOMER_RETURN)))
+    }
+
+    @Test
+    fun pickupAndHandoverRequireTheirMatchingOriginalWorkflows() {
+        val courierInbound = parcel.copy(workType = WorkType.COURIER_ACCEPTANCE)
+        val customerPickup = ParcelWorkflow.confirmCustomerPickup(courierInbound, 20L)!!
+        assertTrue(ParcelWorkflow.isAllowedSuccessor(courierInbound, customerPickup))
+        assertFalse(ParcelWorkflow.isAllowedSuccessor(parcel, customerPickup))
+
+        val handedOver = ParcelWorkflow.confirmCourierHandover(parcel, 20L)!!
+        assertTrue(ParcelWorkflow.isAllowedSuccessor(parcel, handedOver))
+        assertFalse(ParcelWorkflow.isAllowedSuccessor(courierInbound, handedOver))
+    }
 }

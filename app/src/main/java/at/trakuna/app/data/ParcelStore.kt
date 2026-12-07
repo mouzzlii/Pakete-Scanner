@@ -98,8 +98,17 @@ class ParcelStore(context: Context) {
         val existing = current.parcels.indexOfFirst { it.id == parcel.id }
         val updated = current.parcels.toMutableList()
         if (existing >= 0) {
+            val currentParcel = current.parcels[existing]
+            if (!ParcelWorkflow.isAllowedSuccessor(currentParcel, parcel)) {
+                lastStorageError = "Veraltete oder unzulässige Paketänderung abgelehnt. Bitte den aktuellen Vorgang neu öffnen."
+                return false
+            }
             updated[existing] = parcel
         } else {
+            if (!ParcelWorkflow.isNewRecord(parcel)) {
+                lastStorageError = "Neue Paketvorgänge müssen als unveränderte offene Aufgabe beginnen. Es wurde nichts gespeichert."
+                return false
+            }
             if (updated.any {
                     it.archivedAt == null && it.status == ParcelStatus.OPEN &&
                         it.trackingNumber.equals(parcel.trackingNumber, ignoreCase = true)
