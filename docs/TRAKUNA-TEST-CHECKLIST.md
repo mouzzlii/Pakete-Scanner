@@ -61,6 +61,9 @@ Mit selbst erfundenen Testnummern arbeiten, die dem allgemeinen Eingabeformat en
 - DPD und Hermes bleiben manuelle Auswahl.
 - Eine beliebige 13-stellige Nummer darf nicht automatisch als GLS erkannt werden.
 - Scannerfehler müssen weiterhin manuelle Eingabe erlauben.
+- Österreichisches GLS-ShipIT-Primary2D-Testmuster: nur das vollständige siebenfeldrige AAT-Layout mit gültigem TrackID-Feld darf einen GLS-Hinweis erzeugen; QR, Data Matrix, PDF417 und Aztec nur mit passendem AIM-Präfix (falls vorhanden: `]Q`, `]d`, `]L`, `]z`).
+- Fehlendes/falsches AIM-Präfix, falscher Symbologie-Typ, ausländischer Ländermarker, unvollständige oder zusätzliche Felder müssen fail-closed bleiben.
+- Der erkannte TrackID-/GLS-Wert bleibt ausdrücklich bestätigungspflichtig. Es darf keine Buchung, Portalaktion, Statusänderung oder Druckaktion ausgelöst werden.
 
 Die genannten Testwerte sind keine Carrier-Buchung und dürfen nicht als produktive Testsendungen bei Paketdiensten verwendet werden.
 
