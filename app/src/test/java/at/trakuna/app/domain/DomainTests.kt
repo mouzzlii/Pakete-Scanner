@@ -48,8 +48,8 @@ class CarrierDetectorTest {
 
         for ((kind, prefix) in samples) {
             val result = CarrierDetector.assess(prefix + payload, kind)
-            assertEquals("TEST5678", result.trackingNumber, "Wrong TrackID for $kind")
-            assertEquals(Carrier.GLS, result.suggestedCarrier, "Wrong carrier for $kind")
+            assertEquals("Wrong TrackID for $kind", "TEST5678", result.trackingNumber)
+            assertEquals("Wrong carrier for $kind", Carrier.GLS, result.suggestedCarrier)
             assertTrue(result.requiresConfirmation)
         }
 
