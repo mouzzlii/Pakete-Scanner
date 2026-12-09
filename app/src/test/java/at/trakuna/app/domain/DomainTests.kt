@@ -160,6 +160,47 @@ class CarrierDetectorTest {
         assertNull(result.trackingNumber)
         assertFalse(result.message.contains("x".repeat(50)))
     }
+
+    @Test
+    fun dpdCode128ExtractsShipmentNumberFromVerifiedFullLabelStructure() {
+        val samples = listOf(
+            "%007110601632532948375179276" to "01632532948375",
+            "%000403006215303748826327040" to "06215303748826",
+            "A000650006425410147007136100" to "06425410147007"
+        )
+        for ((payload, expected) in samples) {
+            val result = CarrierDetector.assess(payload, BarcodeKind.CODE_128)
+            assertEquals(expected, result.trackingNumber)
+            assertEquals(Carrier.DPD, result.suggestedCarrier)
+            assertTrue(result.requiresConfirmation)
+        }
+    }
+
+    @Test
+    fun dpdFullLengthPayloadIsNotAssignedWithoutCode128Evidence() {
+        val payload = "%007110601632532948375179276"
+        val result = CarrierDetector.assess(payload, BarcodeKind.CODE_39)
+        assertNull(result.suggestedCarrier)
+        assertNull(result.trackingNumber)
+    }
+
+    @Test
+    fun glsElevenDigitPrimary1dCode128IsSuggestedForConfirmation() {
+        val result = CarrierDetector.assess("31220879741", BarcodeKind.CODE_128)
+        assertEquals("31220879741", result.trackingNumber)
+        assertEquals(Carrier.GLS, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun glsPrimary2dAcceptsGroupSeparatorFieldBoundaries() {
+        val payload = "AAT\u001D520AT\u001D3201234567890040rrd554\u001DTEST5678AA\u001D0\u001D04018970\u001D02320001001"
+        val result = CarrierDetector.assess(payload, BarcodeKind.DATA_MATRIX)
+        assertEquals("TEST5678", result.trackingNumber)
+        assertEquals(Carrier.GLS, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
 }
 
 class ParcelWorkflowTest {
