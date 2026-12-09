@@ -151,8 +151,8 @@ object CarrierDetector {
      */
     private fun extractDpdTrackingNumber(payload: String): String? {
         val cleaned = payload.trim()
-            .replace(Regex("^(?:\\\\]C[01])"), "")
-            .replace(Regex("\\\\s+"), "")
+            .replace(Regex("^(?:\\]C[01])"), "")
+            .replace(Regex("\\s+"), "")
         val hasIdentificationTag = cleaned.length == 28
         val hasNoIdentificationTag = cleaned.length == 27
         if (!hasIdentificationTag && !hasNoIdentificationTag) return null
