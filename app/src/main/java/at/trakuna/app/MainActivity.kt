@@ -53,6 +53,8 @@ private val Panel = Color(0xFF202C34)
 private val TextMain = Color(0xFFE8EDF0)
 private val TextMuted = Color(0xFFA8B4BA)
 private val providers = listOf("Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
+// Retain historical Post entries already saved by older beta builds, but never offer Post for new records or portal actions.
+private val legacyStoredProviders = setOf("Österreichische Post")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
@@ -352,7 +354,7 @@ class MainActivity : ComponentActivity() {
         AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.mapNotNull { line ->
                 val parts = line.split('\t', limit = 3)
-                if (parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120 && parts[2] in providers) {
+                if (parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120 && (parts[2] in providers || parts[2] in legacyStoredProviders)) {
                     ParcelEntry(parts[0], parts[1], parts[2])
                 } else null
             }.toList()
