@@ -138,6 +138,43 @@ class CarrierDetectorTest {
     }
 
     @Test
+    fun officialDpdCode128BarcodeExtractsTheFourteenCharacterTrackingNumber() {
+        // DPD Parcel Label Specification 2.4.1: tag + postcode + parcel number + service + country.
+        val result = CarrierDetector.assess("%005432155550001234567101826", BarcodeKind.CODE_128)
+
+        assertEquals("55550001234567", result.trackingNumber)
+        assertEquals(Carrier.DPD, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun dpdRelabelWithoutIdentificationTagIsParsedFromExactTwentySevenCharacterLayout() {
+        val result = CarrierDetector.assess("005432155550001234567101826", BarcodeKind.CODE_128)
+
+        assertEquals("55550001234567", result.trackingNumber)
+        assertEquals(Carrier.DPD, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun dpdCode128AIMPrefixAndWhitespaceAreNormalizedBeforeParsing() {
+        val result = CarrierDetector.assess("]C0%0054321 55550001234567 101 826", BarcodeKind.CODE_128)
+
+        assertEquals("55550001234567", result.trackingNumber)
+        assertEquals(Carrier.DPD, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
+    fun malformedDpdCode128FieldLayoutIsNotAssignedToDpd() {
+        val invalidService = CarrierDetector.assess("%005432155550001234567A01826", BarcodeKind.CODE_128)
+        val invalidCountry = CarrierDetector.assess("%0054321555500012345671018A6", BarcodeKind.CODE_128)
+
+        assertNull(invalidService.suggestedCarrier)
+        assertNull(invalidCountry.suggestedCarrier)
+    }
+
+    @Test
     fun knownUpsFormatIsOnlyAConfirmationRequiredHint() {
         val result = CarrierDetector.assess("1Z999AA10123456784", BarcodeKind.CODE_128)
         assertEquals(Carrier.UPS, result.suggestedCarrier)
