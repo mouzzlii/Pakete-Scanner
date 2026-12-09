@@ -99,6 +99,7 @@ private enum class AppScreen(val label: String) {
     TASKS("Aufgaben"),
     SCAN("Erfassen"),
     PARCELS("Pakete"),
+    PARTNERS("Partner"),
     SETTINGS("Einstellungen")
 }
 
@@ -370,6 +371,7 @@ fun TrakunaApp(store: ParcelStore) {
                         onSave = ::saveParcel,
                         onLookup = ::lookupCustomerQr
                     )
+                    AppScreen.PARTNERS -> PartnerAccessPanel()
                     AppScreen.PARCELS -> ParcelsPanel(
                         parcels = parcels,
                         onComplete = { parcel ->
@@ -484,67 +486,36 @@ private fun TasksPanel(
     records: List<ParcelRecord>,
     onChoose: (WorkType) -> Unit
 ) {
-    val context = LocalContext.current
-    var portalMessage by rememberSaveable {
-        mutableStateOf("Portale werden nur manuell im Browser geöffnet.")
-    }
     var selectedArea by rememberSaveable { mutableStateOf<String?>(null) }
-
-    fun openPortal(label: String, url: String) {
-        portalMessage = runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            "$label wurde im externen Browser geöffnet."
-        }.getOrElse {
-            "Browser konnte nicht geöffnet werden. Bitte prüfe, ob ein Browser installiert ist."
-        }
-    }
-
     val openCount = records.count { it.status == ParcelStatus.OPEN }
     val areaTasks = when (selectedArea) {
-        "Kunden" -> listOf(
-            WorkType.CUSTOMER_ACCEPTANCE,
-            WorkType.CUSTOMER_RETURN,
-            WorkType.CUSTOMER_PICKUP,
-            WorkType.CUSTOMER_QR
-        )
-        "Zusteller" -> listOf(
-            WorkType.COURIER_ACCEPTANCE,
-            WorkType.COURIER_HANDOVER
-        )
+        "Kunden" -> listOf(WorkType.CUSTOMER_ACCEPTANCE, WorkType.CUSTOMER_RETURN, WorkType.CUSTOMER_PICKUP, WorkType.CUSTOMER_QR)
+        "Zusteller" -> listOf(WorkType.COURIER_ACCEPTANCE, WorkType.COURIER_HANDOVER)
         "Versand" -> listOf(WorkType.NEW_SHIPMENT)
         else -> emptyList()
     }
-
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (selectedArea == null) {
             Text("Arbeitsbereiche", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text("$openCount offene Aufgaben · Bereich auswählen", color = Steel, style = MaterialTheme.typography.bodySmall)
-
             listOf(
                 "Kunden" to "Annahme, Retouren, Abholung und Kunden-QR",
                 "Zusteller" to "Eingehende und ausgehende Zustellerpakete",
-                "Versand" to "Neuen Versand am Schalter erfassen",
-                "Paketdienst-Portale" to "Offizielle Webseiten manuell öffnen"
+                "Versand" to "Neuen Versand am Schalter erfassen"
             ).forEach { (area, description) ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(area, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(description, color = Steel, style = MaterialTheme.typography.bodySmall)
                         }
-                        OutlinedButton(onClick = { selectedArea = area }) {
-                            Text("Öffnen")
-                        }
+                        OutlinedButton(onClick = { selectedArea = area }) { Text("Öffnen") }
                     }
                 }
             }
@@ -553,42 +524,60 @@ private fun TasksPanel(
                 TextButton(onClick = { selectedArea = null }) { Text("‹ Bereiche") }
                 Text(selectedArea.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             }
-
-            if (selectedArea == "Paketdienst-Portale") {
-                Text(
-                    "Die Webseiten werden extern geöffnet. TRAKUNA überträgt keine Paketdaten und führt keine Buchungen oder Portalaktionen aus.",
-                    color = Steel,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                listOf(
-                    "DPD Business" to "https://business.dpd.at/auth/login",
-                    "GLS YourGLS" to "https://gls-group.com/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT",
-                    "Hermes Geschäftskunden" to "https://www.myhermes.at/geschaeftskunden/uebersicht/",
-                    "UPS Business" to "https://www.ups.com/mychoicebusiness?loc=de_AT"
-                ).forEach { (label, url) ->
-                    OutlinedButton(
-                        onClick = { openPortal(label, url) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(label) }
-                }
-                Text(portalMessage, color = Steel, style = MaterialTheme.typography.labelSmall)
-            } else {
-                areaTasks.forEach { work ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(work.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text(work.description, style = MaterialTheme.typography.bodySmall, color = Steel)
-                            }
-                            Button(onClick = { onChoose(work) }) { Text("Start") }
+            areaTasks.forEach { work ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(work.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(work.description, style = MaterialTheme.typography.bodySmall, color = Steel)
                         }
+                        Button(onClick = { onChoose(work) }) { Text("Start") }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartnerAccessPanel() {
+    val context = LocalContext.current
+    var portalMessage by rememberSaveable { mutableStateOf("Partnerseiten werden separat geöffnet. Anmeldung jeweils mit dem eigenen Partnerkonto.") }
+    val portals = listOf(
+        "DPD Business" to "https://business.dpd.at/auth/login",
+        "GLS YourGLS" to "https://gls-group.com/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT",
+        "Hermes Geschäftskunden" to "https://www.myhermes.at/geschaeftskunden/uebersicht/",
+        "UPS Business" to "https://www.ups.com/mychoicebusiness?loc=de_AT"
+    )
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Partnerzugänge", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Hier erreichst du die Partnerportale direkt. TRAKUNA meldet dich nicht automatisch an: Für DPD, GLS, Hermes und UPS gelten jeweils eigene Zugangsdaten. Eine gemeinsame Anmeldung ist nur möglich, wenn der jeweilige Anbieter eine offizielle SSO- oder Schnittstellenfreigabe bereitstellt.",
+            color = Steel,
+            style = MaterialTheme.typography.bodySmall
+        )
+        portals.forEach { (label, url) ->
+            OutlinedButton(
+                onClick = {
+                    portalMessage = runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        "$label wurde im Browser geöffnet."
+                    }.getOrElse { "Browser konnte nicht geöffnet werden." }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(label) }
+        }
+        Text(portalMessage, color = Steel, style = MaterialTheme.typography.labelSmall)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Sicherheitshinweis", fontWeight = FontWeight.Bold, color = Forest)
+                Text("Partnerpasswörter nicht in TRAKUNA eingeben oder speichern. Die jeweilige Anmeldung erfolgt direkt auf der Website des Anbieters.")
             }
         }
     }
