@@ -23,7 +23,7 @@ Die CI-Prüfung von Build 3.0.0 war vollständig erfolgreich: Domain-/Backup-Uni
 
 ## Produkt- und Geschäftsmodell
 
-TRAKUNA folgt einem Free-first-Modell: Die lokale Grundfunktion bleibt dauerhaft kostenlos und werbefrei. Optionale Betreiber- und Business-Leistungen werden erst nach Implementierung, Sicherheitsprüfung und Pilotvalidierung angeboten. Details: [Produkt- und Geschäftsmodell v1.0](docs/TRAKUNA-FREE-FIRST-PRODUCT-AND-BUSINESS-MODEL-v1.md).
+TRAKUNA folgt einem Free-first-Modell: Die lokale Grundfunktion bleibt dauerhaft kostenlos und werbefrei. Optionale Betreiber- und Business-Leistungen werden erst nach Implementierung, Sicherheitsprüfung und Pilotvalidierung angeboten. Details: [Produkt- und Geschäftsmodell v1.0](docs/TRAKUNA-FREE-FIRST-PRODUCT-AND-BUSINESS-MODEL-v1.md). Für den ersten Shop-Test siehe [kostenloses Pilotangebot und Testleitfaden](docs/TRAKUNA-PAKETSHOP-PILOT-OFFER-v0.1.md).
 
 ## Projektentscheidungen
 
