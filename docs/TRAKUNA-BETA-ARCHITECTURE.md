@@ -8,7 +8,14 @@ Stand: 30.11.2026
 - Beta erhält `at.trakuna.beta`, den Anzeigenamen **TRAKUNA Beta** und eine eigene Android-App-Datenablage.
 - Beta verwendet ein eigenes Blitzblau-W-Icon.
 - Beta wird als eigener Build erzeugt; sie ersetzt und migriert keine Alpha-Daten.
-- Die Beta-Version startet bei `3.3.0-beta.1` / VersionCode 39.
+- Die Beta-Version `3.3.0-beta.2` verwendet VersionCode 40. Sie enthält einen eigenen Menüpunkt `Mehr → Partnerportale` für den direkten manuellen Aufruf der unterstützten Geschäftskunden-Webseiten.
+
+## Partnerzugänge
+
+- Unterstützt werden Hermes, DPD, GLS, UPS, DHL und FedEx.
+- Österreichische Post ist gemäß Produktvorgabe ausgeschlossen.
+- Die Portale öffnen sich direkt im externen Browser. Anmeldung und Sitzung bleiben beim jeweiligen Anbieter.
+- TRAKUNA speichert keine Partnerpasswörter und simuliert keine gemeinsame Anmeldung. SSO ist nur mit offizieller Anbieterfreigabe zulässig.
 
 ## Herstellerseitig erzeugte Druckaufträge
 
