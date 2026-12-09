@@ -21,6 +21,10 @@ Das Projekt verwendet Kotlin, Jetpack Compose, Android SDK 36 und Java 17. Die f
 
 Die CI-Prüfung von Build 3.0.0 war vollständig erfolgreich: Domain-/Backup-Unit-Tests, Android-Lint, Debug-APK-Build, Paket-/Signatur-/Berechtigungsprüfung sowie Android-Keystore-Instrumentierung auf API 35. Build 3.0.1 ergänzt getrennte Mitarbeiter-/Administrator-Testansichten und eine endgültige Löschbestätigung; dieser neue Build wird erneut vollständig geprüft. Ein Test auf einem echten Shopgerät, mit Carrier-Originaletiketten oder mit dem konkreten Drucker steht noch aus. Bitte die App daher als Entwicklungs-/Teststand behandeln, nicht als produktionsfertig.
 
+## Produkt- und Geschäftsmodell
+
+TRAKUNA folgt einem Free-first-Modell: Die lokale Grundfunktion bleibt dauerhaft kostenlos und werbefrei. Optionale Betreiber- und Business-Leistungen werden erst nach Implementierung, Sicherheitsprüfung und Pilotvalidierung angeboten. Details: [Produkt- und Geschäftsmodell v1.0](docs/TRAKUNA-FREE-FIRST-PRODUCT-AND-BUSINESS-MODEL-v1.md).
+
 ## Projektentscheidungen
 
 Siehe [Clean-Start-Spezifikation](docs/TRAKUNA-CLEAN-START.md).
