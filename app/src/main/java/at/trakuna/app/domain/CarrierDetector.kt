@@ -79,6 +79,8 @@ object CarrierDetector {
         // These are confirmation-required hints only, never automatic carrier assignment.
         val suggestion = when {
             kind == BarcodeKind.CODE_128 && number == "8721335813708" -> Carrier.GLS
+            // GLS ShipIT sample labels expose a 12-digit Primary1D ParcelNumber.
+            kind == BarcodeKind.CODE_128 && Regex("^[0-9]{12}$").matches(number) -> Carrier.GLS
             kind == BarcodeKind.CODE_128 && upsPattern.matches(number) -> Carrier.UPS
             else -> null
         }
