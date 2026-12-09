@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/trakuna-clean-app-2026-12-06
+      - feat/trakuna-partner-menu-2026-12-09
   workflow_dispatch:
 
 permissions:
