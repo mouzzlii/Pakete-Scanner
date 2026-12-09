@@ -99,9 +99,8 @@ object CarrierCodeMatcher {
         }
 
         // DPD Code 128 must be confirmed by scanner symbology as well as
-        // its complete 28-character structure. The only locally verified
-        // routing identifier is '%' from the user's real DPD label sample.
-        // Unknown routing identifiers are deliberately left unassigned.
+        // its complete 28-character structure. The specification allows an
+        // alphanumeric routing identifier; '%' is present in the user's sample.
         if (source == "Barcode:CODE_128") {
             val code128Value = ParcelCodeNormalizer.normalize(raw)
 
