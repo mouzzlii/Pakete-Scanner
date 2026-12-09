@@ -550,7 +550,7 @@ private fun PartnerAccessPanel() {
         "DPD Business" to "https://business.dpd.at/",
         "GLS YourGLS" to "https://gls-group.com/AT/de/",
         "Hermes Geschäftskunden" to "https://www.myhermes.at/geschaeftskunden/uebersicht/",
-        "UPS Business" to "https://www.ups.com/at/de/business-solutions/business-shipping-tools"
+        "UPS My Choice for Business" to "https://www.ups.com/at/de/business-solutions/business-shipping-tools"
     )
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
