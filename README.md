@@ -37,7 +37,7 @@ Unter **Mehr → Partnerportale** sind die offiziellen österreichischen Geschä
 | DHL | https://www.dhl.com/at-de/home/login.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
 
-Die österreichische Post ist gemäß Produktvorgabe nicht Bestandteil der unterstützten Paketpartner.
+Die österreichische Post ist gemäß Produktvorgabe nicht Bestandteil der unterstützten Paketpartner. Historische Post-Einträge aus älteren Beta-Versionen bleiben zur Datenkontinuität sichtbar, können aber nicht neu angelegt oder an ein Portal übergeben werden.
 
 Die Paketpartner-Zuordnung wird pro Paket ausdrücklich ausgewählt und kann in der Sammelliste korrigiert werden. Nummernformate sind nicht zuverlässig genug, um die Partnerzugehörigkeit ohne Bestätigung festzulegen. DHL und FedEx sind als zusätzliche Geschäftskunden-Einstiege enthalten; ihre Zuordnung erfolgt ebenfalls manuell.
 
