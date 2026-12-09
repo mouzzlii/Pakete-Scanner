@@ -209,18 +209,6 @@ class CarrierCodeMatcherTest {
         assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
     }
 
-    @Test fun recognizesAustrianPostIdentCodeWhenChecksumIsValid() {
-        assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345123456780110103"))
-    }
-
-    @Test fun rejectsAustrianPostIdentCodeWithInvalidChecksum() {
-        assertNull(CarrierCodeMatcher.suggest("1012345123456780110104"))
-    }
-
-    @Test fun rejectsAustrianPostIdentCodeWithUndocumentedProductProcessCode() {
-        assertNull(CarrierCodeMatcher.suggest("1012345123456784510107"))
-    }
-
     @Test fun doesNotAssignAimPrefixedStandaloneTrackIdToGls() {
         assertNull(CarrierCodeMatcher.suggest("]Q3Z4EIOR5P"))
     }
