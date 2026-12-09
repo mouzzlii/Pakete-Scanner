@@ -53,6 +53,16 @@ object CarrierDetector {
             )
         }
 
+        val dpdTrackingNumber = if (kind == BarcodeKind.CODE_128) extractDpdTrackingNumber(payload) else null
+        if (dpdTrackingNumber != null) {
+            return ScanAssessment(
+                dpdTrackingNumber,
+                Carrier.DPD,
+                true,
+                "DPD Code-128-Labelstruktur erkannt. Paketdienst und Sendungsnummer bitte ausdrücklich bestätigen."
+            )
+        }
+
         val number = when (kind) {
             BarcodeKind.QR -> extractQrTrackingNumber(payload)
             else -> extractBarcodeNumber(payload)
@@ -129,6 +139,37 @@ object CarrierDetector {
         if (!fields[5].matches(Regex("^[0-9]{8}$"))) return null
         if (!fields[6].matches(Regex("^[0-9]{11}$"))) return null
         return trackId
+    }
+
+    /**
+     * DPD Code 128 payload per DPD Parcel Label Specification 2.4.1:
+     * identification tag + 7-char destination postcode + 14-char tracking number
+     * + 3-digit service code + 3-digit destination country/network code.
+     *
+     * DPD relabels may omit the identification tag (27-char form). Only exact
+     * field layouts are accepted; a loose 14-digit substring is never guessed.
+     */
+    private fun extractDpdTrackingNumber(payload: String): String? {
+        val cleaned = payload.trim()
+            .replace(Regex("^(?:\\\\]C[01])"), "")
+            .replace(Regex("\\\\s+"), "")
+        val hasIdentificationTag = cleaned.length == 28
+        val hasNoIdentificationTag = cleaned.length == 27
+        if (!hasIdentificationTag && !hasNoIdentificationTag) return null
+
+        val offset = if (hasIdentificationTag) 1 else 0
+        if (hasIdentificationTag && !Regex("^[A-Z0-9%]$").matches(cleaned.substring(0, 1))) return null
+
+        val postcode = cleaned.substring(offset, offset + 7)
+        val tracking = cleaned.substring(offset + 7, offset + 21)
+        val service = cleaned.substring(offset + 21, offset + 24)
+        val country = cleaned.substring(offset + 24, offset + 27)
+
+        if (!Regex("^[A-Z0-9]{7}$").matches(postcode)) return null
+        if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(tracking)) return null
+        if (!Regex("^[0-9]{3}$").matches(service)) return null
+        if (!Regex("^[0-9]{3}$").matches(country)) return null
+        return tracking
     }
 
     private fun extractBarcodeNumber(payload: String): String? {
