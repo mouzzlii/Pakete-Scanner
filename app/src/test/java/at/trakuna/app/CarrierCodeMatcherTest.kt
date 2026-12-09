@@ -218,6 +218,10 @@ class CarrierCodeMatcherTest {
         assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
     }
 
+    @Test fun doesNotSuggestExcludedAustrianPostIdentCodes() {
+        assertNull(CarrierCodeMatcher.suggest("1012345123456780110103"))
+    }
+
     @Test fun doesNotAssignAimPrefixedStandaloneTrackIdToGls() {
         assertNull(CarrierCodeMatcher.suggest("]Q3Z4EIOR5P"))
     }
