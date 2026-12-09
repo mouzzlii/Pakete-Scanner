@@ -32,7 +32,7 @@ Unter **Mehr → Partnerportale** sind die offiziellen österreichischen Geschä
 |---|---|
 | Hermes | https://www.myhermes.at/geschaeftskunden/uebersicht/ |
 | DPD | https://business.dpd.at/ |
-| GLS | https://gls-group.com/AT/de/ |
+| GLS | https://gls-group.eu/AT/de/home |
 | UPS | https://www.ups.com/at/de/business-solutions/business-shipping-tools |
 | DHL | https://www.dhl.com/at-de/home/login.html |
 | FedEx | https://www.fedex.com/de-at/shipping-tools/online-shipping.html |
