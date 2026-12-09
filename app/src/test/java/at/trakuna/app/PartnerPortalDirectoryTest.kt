@@ -5,11 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PartnerPortalDirectoryTest {
-    @Test fun everyProviderOpensItsAustrianBusinessDestination() {
-        assertEquals("https://plc.post.at/", PartnerPortalDirectory.urlFor("Österreichische Post"))
+    @Test fun everySupportedProviderOpensItsAustrianBusinessDestination() {
         assertTrue(PartnerPortalDirectory.urlFor("Hermes").contains("/geschaeftskunden/"))
         assertEquals("https://business.dpd.at/", PartnerPortalDirectory.urlFor("DPD"))
-        assertTrue(PartnerPortalDirectory.urlFor("GLS").contains("gls-group.eu/authenticate"))
+        assertTrue(PartnerPortalDirectory.urlFor("GLS").contains("gls-group.com/AT/de"))
         assertTrue(PartnerPortalDirectory.urlFor("UPS").contains("/business-solutions/"))
         assertEquals("https://www.dhl.com/at-de/home/login.html", PartnerPortalDirectory.urlFor("DHL"))
         assertTrue(PartnerPortalDirectory.urlFor("FedEx").contains("/shipping-tools/online-shipping.html"))
@@ -19,7 +18,12 @@ class PartnerPortalDirectoryTest {
         assertEquals("at.itpro.doorman", PartnerPortalDirectory.partnerAppPackageFor("DPD"))
         assertEquals(null, PartnerPortalDirectory.partnerAppPackageFor("GLS"))
         assertEquals(null, PartnerPortalDirectory.partnerAppPackageFor("Hermes"))
-        assertEquals(null, PartnerPortalDirectory.partnerAppPackageFor("Österreichische Post"))
+        assertEquals(null, PartnerPortalDirectory.partnerAppPackageFor("DHL"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun austrianPostIsExcludedFromPartnerDirectory() {
+        PartnerPortalDirectory.urlFor("Österreichische Post")
     }
 
     @Test(expected = IllegalArgumentException::class)
