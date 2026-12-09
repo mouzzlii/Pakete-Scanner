@@ -92,6 +92,16 @@ class CarrierDetectorTest {
     }
 
     @Test
+    fun officialGlsShipItPrimary1dParcelNumberIsOnlyAConfirmationRequiredHint() {
+        // GLS ShipIT REST sample: Primary1D = 206200100109.
+        val result = CarrierDetector.assess("206200100109", BarcodeKind.CODE_128)
+
+        assertEquals("206200100109", result.trackingNumber)
+        assertEquals(Carrier.GLS, result.suggestedCarrier)
+        assertTrue(result.requiresConfirmation)
+    }
+
+    @Test
     fun thirteenDigitNumberIsNotGenericallyClassifiedAsGls() {
         val result = CarrierDetector.assess("1234567890123", BarcodeKind.CODE_128)
         assertNull(result.suggestedCarrier)
