@@ -53,6 +53,29 @@ object CarrierDetector {
             )
         }
 
+        // Carrier-specific linear formats must be interpreted together with
+        // the scanner-reported symbology. Never infer DPD from length alone.
+        if (kind == BarcodeKind.CODE_128) {
+            val code128 = stripAimPrefix(payload)
+            val dpdNumber = extractDpdTrackingNumber(code128)
+            if (dpdNumber != null) {
+                return ScanAssessment(
+                    dpdNumber,
+                    Carrier.DPD,
+                    true,
+                    "DPD-Code-128-Struktur erkannt. Sendungsnummer und Paketdienst bitte ausdrücklich bestätigen."
+                )
+            }
+            if (Regex("^[0-9]{11}$").matches(code128)) {
+                return ScanAssessment(
+                    code128,
+                    Carrier.GLS,
+                    true,
+                    "GLS-Primary1D-Code-128-Kandidat erkannt. Sendungsnummer und Paketdienst bitte ausdrücklich bestätigen."
+                )
+            }
+        }
+
         val number = when (kind) {
             BarcodeKind.QR -> extractQrTrackingNumber(payload)
             else -> extractBarcodeNumber(payload)
@@ -114,7 +137,8 @@ object CarrierDetector {
             trimmed
         }
         val normalized = normalizedPayload.uppercase(Locale.ROOT)
-        val fields = normalized.split(Regex("\\s+"))
+        // GS (ASCII 29) is a real field separator in some ShipIT encodings.
+        val fields = normalized.replace('\u001D', ' ').split(Regex("\\s+"))
         if (fields.size != 7 || fields[0] != "AAT") return null
         if (!Regex("^[0-9]{3}AT$").matches(fields[1])) return null
         if (fields[2].length !in 20..32 || !Regex("^[A-Z0-9]+$").matches(fields[2])) return null
@@ -131,9 +155,26 @@ object CarrierDetector {
         return trackId
     }
 
+    private fun stripAimPrefix(payload: String): String =
+        payload.trim().replace(Regex("^(?:\\]C[0-9]|\\]d[0-9]|\\]Q[0-9]|\\]L[0-2]|\\]z[0-9A-C])"), "").trim()
+
+    /**
+     * DPD Code 128: routing identifier + 7-char route + 14-char parcel number
+     * + 3-char service + 3-char destination. Only locally observed routing
+     * identifiers '%' and 'A' are accepted until the full route table exists.
+     */
+    private fun extractDpdTrackingNumber(code: String): String? {
+        if (code.length != 28 || code.firstOrNull() !in setOf('%', 'A')) return null
+        if (!code.substring(1, 8).matches(Regex("^[A-Z0-9]{7}$"))) return null
+        val tracking = code.substring(8, 22)
+        if (!tracking.matches(Regex("^[A-Z0-9]{4}[0-9]{10}$"))) return null
+        if (!code.substring(22, 25).matches(Regex("^[0-9]{3}$"))) return null
+        if (!code.substring(25, 28).matches(Regex("^[0-9]{3}$"))) return null
+        return tracking
+    }
+
     private fun extractBarcodeNumber(payload: String): String? {
-        // Strip only known scanner symbology identifiers at the very beginning.
-        val cleaned = payload.trim().replace(Regex("^(?:\\]C[0-9]|\\]d[0-9]|\\]Q[0-9])"), "").trim()
+        val cleaned = stripAimPrefix(payload)
         return cleaned.takeIf(::isValidTrackingNumber)?.let(::normalizeTrackingNumber)
     }
 
