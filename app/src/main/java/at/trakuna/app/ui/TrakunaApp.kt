@@ -486,8 +486,9 @@ private fun TasksPanel(
 ) {
     val context = LocalContext.current
     var portalMessage by rememberSaveable {
-        mutableStateOf("Anmeldung und Carrier-Aktionen erfolgen ausschließlich manuell im Browser.")
+        mutableStateOf("Portale werden nur manuell im Browser geöffnet.")
     }
+    var selectedArea by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun openPortal(label: String, url: String) {
         portalMessage = runCatching {
@@ -498,76 +499,94 @@ private fun TasksPanel(
         }
     }
 
+    val openCount = records.count { it.status == ParcelStatus.OPEN }
+    val areaTasks = when (selectedArea) {
+        "Kunden" -> listOf(
+            WorkType.CUSTOMER_ACCEPTANCE,
+            WorkType.CUSTOMER_RETURN,
+            WorkType.CUSTOMER_PICKUP,
+            WorkType.CUSTOMER_QR
+        )
+        "Zusteller" -> listOf(
+            WorkType.COURIER_ACCEPTANCE,
+            WorkType.COURIER_HANDOVER
+        )
+        "Versand" -> listOf(WorkType.NEW_SHIPMENT)
+        else -> emptyList()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Was möchtest du erledigen?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Text("${records.count { it.status == ParcelStatus.OPEN }} offene lokale Aufgaben", color = Steel)
+        if (selectedArea == null) {
+            Text("Arbeitsbereiche", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("$openCount offene Aufgaben · Bereich auswählen", color = Steel, style = MaterialTheme.typography.bodySmall)
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Paketdienst-Portale", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            listOf(
+                "Kunden" to "Annahme, Retouren, Abholung und Kunden-QR",
+                "Zusteller" to "Eingehende und ausgehende Zustellerpakete",
+                "Versand" to "Neuen Versand am Schalter erfassen",
+                "Paketdienst-Portale" to "Offizielle Webseiten manuell öffnen"
+            ).forEach { (area, description) ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(area, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(description, color = Steel, style = MaterialTheme.typography.bodySmall)
+                        }
+                        OutlinedButton(onClick = { selectedArea = area }) {
+                            Text("Öffnen")
+                        }
+                    }
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { selectedArea = null }) { Text("‹ Bereiche") }
+                Text(selectedArea.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            }
+
+            if (selectedArea == "Paketdienst-Portale") {
                 Text(
-                    "Öffnet ausschließlich die offiziellen Webseiten. Anmeldung und jede Carrier-Aktion erfolgen manuell; TRAKUNA überträgt keine Paketdaten.",
+                    "Die Webseiten werden extern geöffnet. TRAKUNA überträgt keine Paketdaten und führt keine Buchungen oder Portalaktionen aus.",
                     color = Steel,
                     style = MaterialTheme.typography.bodySmall
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "DPD Business" to "https://business.dpd.at/auth/login",
+                    "GLS YourGLS" to "https://gls-group.com/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT",
+                    "Hermes Geschäftskunden" to "https://www.myhermes.at/geschaeftskunden/uebersicht/",
+                    "UPS Business" to "https://www.ups.com/mychoicebusiness?loc=de_AT"
+                ).forEach { (label, url) ->
                     OutlinedButton(
-                        onClick = {
-                            openPortal("DPD Business", "https://business.dpd.at/auth/login")
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("DPD Business") }
-                    OutlinedButton(
-                        onClick = {
-                            openPortal(
-                                "GLS YourGLS",
-                                "https://gls-group.com/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT"
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("GLS YourGLS") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            openPortal(
-                                "Hermes Geschäftskunden",
-                                "https://www.myhermes.at/geschaeftskunden/uebersicht/"
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Hermes") }
-                    OutlinedButton(
-                        onClick = {
-                            openPortal(
-                                "UPS My Choice für Unternehmen",
-                                "https://www.ups.com/mychoicebusiness?loc=de_AT"
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("UPS Business") }
+                        onClick = { openPortal(label, url) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(label) }
                 }
                 Text(portalMessage, color = Steel, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-
-        WorkType.values().forEach { work ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(work.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(3.dp))
-                    Text(work.description, style = MaterialTheme.typography.bodySmall, color = Steel)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { onChoose(work) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Aufgabe starten")
+            } else {
+                areaTasks.forEach { work ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(work.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(work.description, style = MaterialTheme.typography.bodySmall, color = Steel)
+                            }
+                            Button(onClick = { onChoose(work) }) { Text("Start") }
+                        }
                     }
                 }
             }
