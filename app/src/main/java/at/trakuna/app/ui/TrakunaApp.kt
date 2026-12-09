@@ -547,10 +547,10 @@ private fun PartnerAccessPanel() {
     val context = LocalContext.current
     var portalMessage by rememberSaveable { mutableStateOf("Partnerseiten werden separat geöffnet. Anmeldung jeweils mit dem eigenen Partnerkonto.") }
     val portals = listOf(
-        "DPD Business" to "https://business.dpd.at/auth/login",
-        "GLS YourGLS" to "https://gls-group.com/authenticate?allowed_locales=en-AT%2Cde-AT&locale=de-AT",
+        "DPD Business" to "https://business.dpd.at/",
+        "GLS YourGLS" to "https://gls-group.com/AT/de/",
         "Hermes Geschäftskunden" to "https://www.myhermes.at/geschaeftskunden/uebersicht/",
-        "UPS Business" to "https://www.ups.com/mychoicebusiness?loc=de_AT"
+        "UPS Business" to "https://www.ups.com/at/de/business-solutions/business-shipping-tools"
     )
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
