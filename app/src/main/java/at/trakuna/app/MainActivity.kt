@@ -274,7 +274,7 @@ class MainActivity : ComponentActivity() {
             "SENDUNGSNUMMER_GEÄNDERT" to "Sendungsnummer/Paketpartner bearbeitet",
             "PAKET_ENTFERNT" to "Paket aus Liste entfernt",
             "PARTNERÜBERGABE" to "Geschäftskundenportal geöffnet / Nummer kopiert",
-            "LISTE_GELEERT" to "Paket aus abgeschlossener Liste geleert",
+            "LISTE_GELEERT" to "Sendung aus Liste entfernt",
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
             "DRUCKAUFTRAG_GESTARTET" to "Druckauftrag gestartet",
             "DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN" to "Datei an Android-Druckdienst übergeben",
@@ -292,7 +292,7 @@ class MainActivity : ComponentActivity() {
                 if (parts[5].isNotBlank()) append("\nInfo: ").append(parts[5])
             }
         }
-        return "TRAKUNA – Paketverlauf\nExportiert: ${dateFormat.format(java.util.Date())}\n\n" +
+        return "TRAKUNA – Arbeitsverlauf\nExportiert: ${dateFormat.format(java.util.Date())}\n\n" +
             if (rows.isEmpty()) "Keine lesbaren Ereignisse vorhanden." else rows.joinToString("\n\n")
     }
 
@@ -865,11 +865,11 @@ class MainActivity : ComponentActivity() {
                     OutlinedButton(onClick = {
                         val share = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA – Paketliste")
+                            putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA – Arbeitsverlauf")
                             putExtra(Intent.EXTRA_TEXT, exportHistory())
                         }
                         startActivity(Intent.createChooser(share, "Paketliste exportieren"))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("ARBEITSVERLAUF EXPORTIEREN") }
                     }
                     if (activePage == "PARTNERPORTALE") {
                         TextButton(onClick = { activePage = "MEHR" }) {
