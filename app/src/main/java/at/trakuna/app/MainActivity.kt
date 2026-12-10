@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
         }
         if (record.pageParcelIds.size != record.pageCount ||
             record.pageParcelIds.distinct().size != record.pageCount ||
-            parcels.map { it.id }.toSet() != record.pageParcelIds.toSet()) {
+            parcels.map { it.id } != record.pageParcelIds) {
             printMessage = "Druck gesperrt: Die Zuordnung jeder PDF-Seite zu genau einer vorhandenen Sendung fehlt."
             auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "Seitenzuordnung unvollständig oder inkonsistent")
             return
@@ -1826,20 +1826,10 @@ class MainActivity : ComponentActivity() {
                                         val record = mappingRecord
                                         if (record != null) {
                                             val ids = (0 until record.pageCount).mapNotNull { mappingAssignments[it] }
-                                            runCatching {
-                                                val updated = PartnerLabelArchiveRules.assignPages(partnerLabelRecords, record.id, ids)
-                                                betaVault.savePartnerLabels(updated)
-                                                updated
-                                            }.onSuccess { updated ->
-                                                partnerLabelRecords = updated
-                                                auditEvent("ETIKETT_SEITEN_ZUGEORDNET", detail = "${record.pageCount} Seite(n) manuell zugeordnet · ${record.id}")
-                                                printMessage = "Seitenzuordnung gespeichert. Das Hersteller-PDF bleibt unverändert."
-                                                mappingLabelId = null
-                                                mappingAssignments = emptyMap()
-                                                mappingMenuPage = -1
-                                            }.onFailure {
-                                                printMessage = "Zuordnung konnte nicht sicher gespeichert werden. Original und bisherige Zuordnung bleiben erhalten."
-                                            }
+                                            saveLabelPageAssignment(record, ids)
+                                            mappingLabelId = null
+                                            mappingAssignments = emptyMap()
+                                            mappingMenuPage = -1
                                         }
                                     }
                                 ) { Text("ZUORDNUNG SICHER SPEICHERN") }
