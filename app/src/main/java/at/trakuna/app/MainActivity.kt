@@ -458,7 +458,11 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
-        fun copyNextForPartner(partner: String) {
+        fun copyNextForPartner(
+            partner: String,
+            reopenPortal: Boolean = false,
+            partnerParcels: List<ParcelEntry> = emptyList()
+        ) {
             val next = PartnerHandoverRules.nextReady(handoverQueue, batch, partner)
             if (next == null) {
                 status = "Für $partner ist keine weitere Nummer zum Kopieren bereit. Offene Bestätigungen bleiben gespeichert."
@@ -476,7 +480,15 @@ class MainActivity : ComponentActivity() {
                 saveHandoverQueue(updated)
                 handoverQueue = updated
                 audit(parcel, "PARTNER_NUMMER_IN_ZWISCHENABLAGE", "Nummer kopiert; Partnerbestätigung ausstehend")
-                status = "$partner: Nummer kopiert. In der Partner-App einfügen. Auftrag bleibt bis zur Systembestätigung offen."
+                status = "$partner: Nummer kopiert. Auftrag bleibt bis zur Systembestätigung offen."
+                if (reopenPortal) {
+                    val opened = openProviderPortal(partner, partnerParcels)
+                    status = if (opened) {
+                        "$partner geöffnet. Die nächste Nummer liegt in der Zwischenablage und kann eingefügt werden. Auftrag bleibt bis zur Systembestätigung offen."
+                    } else {
+                        "Nummer wurde kopiert, aber das $partner-Portal konnte nicht geöffnet werden. Sendung bleibt offen."
+                    }
+                }
             } catch (_: Exception) {
                 status = "Nummer wurde möglicherweise kopiert, aber der Übergabestatus konnte nicht sicher gespeichert werden. Sendung bleibt offen."
             }
@@ -1209,9 +1221,9 @@ class MainActivity : ComponentActivity() {
                                     OutlinedButton(onClick = { openProviderPortal(partner, partnerParcels) }, modifier = Modifier.fillMaxWidth()) {
                                         Text("$partner-PORTAL ÖFFNEN")
                                     }
-                                    Button(onClick = { copyNextForPartner(partner) }, enabled = readyCount > 0, modifier = Modifier.fillMaxWidth(),
+                                    Button(onClick = { copyNextForPartner(partner, reopenPortal = true, partnerParcels = partnerParcels) }, enabled = readyCount > 0, modifier = Modifier.fillMaxWidth(),
                                         colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = TextMain)) {
-                                        Text("NÄCHSTE NUMMER KOPIEREN")
+                                        Text("NÄCHSTE NUMMER KOPIEREN & PORTAL ÖFFNEN")
                                     }
                                     entries.filter { it.first.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }.forEach { (_, parcel) ->
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
