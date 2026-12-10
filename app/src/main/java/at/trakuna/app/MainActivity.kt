@@ -3,8 +3,6 @@ package at.trakuna.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.content.ClipboardManager
-import android.content.ClipData
 import android.graphics.pdf.PdfRenderer
 import android.print.PrintAttributes
 import android.print.PrintManager
