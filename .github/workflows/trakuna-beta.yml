@@ -70,6 +70,9 @@ jobs:
           grep -Fq 'migration_complete' app/src/main/java/at/trakuna/app/BetaEncryptedVault.kt
           grep -Fq 'LOKALER SPEICHER GESPERRT' app/src/main/java/at/trakuna/app/MainActivity.kt
           grep -Fq 'BetaEncryptedVaultInstrumentedTest' app/src/androidTest/java/at/trakuna/app/BetaEncryptedVaultInstrumentedTest.kt
+          grep -Fq 'PartnerLabelArchiveRules' app/src/main/java/at/trakuna/app/PartnerLabelArchive.kt
+          grep -Fq 'SCHEMA_VERSION = 3' app/src/main/java/at/trakuna/app/BetaEncryptedVault.kt
+          grep -Fq 'PartnerLabelArchiveRulesTest' app/src/test/java/at/trakuna/app/PartnerLabelArchiveRulesTest.kt
       - name: Validate APK identity
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
