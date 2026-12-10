@@ -10,6 +10,7 @@ on:
       - fix/gls-shipit-austria-matrix-rebuild-2026-11-30
       - feature/trakuna-beta-separate-app-carrier-label-print-2026-11-30
       - feat/trakuna-beta-encrypted-vault-migration-2026-12-10
+      - feat/trakuna-beta-fast-intake-2026-12-10
   workflow_dispatch:
 
 permissions:
