@@ -85,6 +85,14 @@ class CarrierCodeMatcherTest {
         assertEquals(CarrierPayloadMatch("GLS", "TEST5678"), result)
     }
 
+    @Test fun extractsGlsTrackIdWhenAIM2dSymbologyIdentifierIsPresent() {
+        val fixture = "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001"
+        val expected = CarrierPayloadMatch("GLS", "TEST5678")
+        listOf("]d2", "]Q3", "]L0", "]z0").forEach { prefix ->
+            assertEquals(expected, CarrierCodeMatcher.resolvePayload(prefix + fixture))
+        }
+    }
+
     @Test fun rejectsIncompleteOrMalformedAustrianPrimary2dPayloads() {
         assertNull(CarrierCodeMatcher.resolvePayload(
             "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970"
@@ -146,6 +154,26 @@ class CarrierCodeMatcherTest {
             CarrierPayloadMatch("DPD", "A1632532948375"),
             CarrierCodeMatcher.resolvePayload(alphanumericTracking, "Barcode:CODE_128")
         )
+    }
+
+    @Test fun extractsDpdTrackingNumberFromTwentySevenCharacterRelabelCode128() {
+        // DPD Parcel Label Specification 2.4.1: Relabel omits the leading ID.
+        val barcode = "007110601632532948375179276"
+        assertEquals(27, barcode.length)
+        assertNull(CarrierCodeMatcher.suggest(barcode))
+        assertNull(CarrierCodeMatcher.resolvePayload(barcode))
+        assertEquals(
+            CarrierPayloadMatch("DPD", "01632532948375"),
+            CarrierCodeMatcher.resolvePayload(barcode, "Barcode:CODE_128")
+        )
+        assertEquals("01632532948375", CarrierCodeMatcher.parcelNumberFor(barcode, "DPD"))
+        assertNull(CarrierCodeMatcher.resolvePayload(barcode, "Barcode:CODE_39"))
+    }
+
+    @Test fun rejectsMalformedTwentySevenCharacterDpdRelabelPayload() {
+        assertNull(CarrierCodeMatcher.resolvePayload(
+            "00711060163253294837517927A", "Barcode:CODE_128"
+        ))
     }
 
     @Test fun acceptsDpdAlphanumericRoutingTagOnlyWithCompleteCode128Structure() {

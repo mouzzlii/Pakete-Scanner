@@ -14,7 +14,7 @@ object CarrierCodeMatcher {
         // Scanner libraries may prepend AIM symbology identifiers (e.g. ]Q3 for QR).
         // Strip the identifier before normalization so the same shipment format
         // is recognized whether the scanner returns the raw value or AIM prefix.
-        val withoutSymbology = raw.trim().removePrefix("]Q3")
+        val withoutSymbology = stripAim2dSymbologyIdentifier(raw)
         val code = ParcelCodeNormalizer.normalize(withoutSymbology)
         if (code.isBlank()) return emptySet()
 
@@ -90,7 +90,7 @@ object CarrierCodeMatcher {
         // A ShipIT country-prefixed 2D payload is a structured label, not a
         // bag of carrier-like tokens. Accept the verified Austrian matrix only;
         // reject malformed/foreign variants without generic fallback matching.
-        val normalizedPayload = raw.trim().removePrefix("]Q3").uppercase(java.util.Locale.ROOT)
+        val normalizedPayload = stripAim2dSymbologyIdentifier(raw).uppercase(java.util.Locale.ROOT)
         if (Regex("^A[A-Z]{2}\\s").containsMatchIn(normalizedPayload)) {
             if (!Regex("^AAT\\s").containsMatchIn(normalizedPayload)) return null
             val glsPrimary2dTrackId = glsTrackIdFromAustrianPrimary2d(raw)
@@ -174,7 +174,7 @@ object CarrierCodeMatcher {
      * and Primary1D values are intentionally not interpreted as TrackIDs.
      */
     private fun glsTrackIdFromAustrianPrimary2d(raw: String): String? {
-        val payload = raw.trim().removePrefix("]Q3").trim().uppercase(java.util.Locale.ROOT)
+        val payload = stripAim2dSymbologyIdentifier(raw).trim().uppercase(java.util.Locale.ROOT)
         val fields = payload.split(Regex("\\s+"))
         if (fields.size != 7) return null
         if (fields[0] != "AAT") return null
@@ -190,8 +190,9 @@ object CarrierCodeMatcher {
     }
 
     /**
-     * Extract the actual DPD tracking number from its complete 28-character
-     * Code 128 payload before the code is saved or copied to the portal.
+     * Extract the actual DPD tracking number from a standard 28-character
+     * Code 128 payload or a 27-character Relabel payload. DPD 2.4.1 defines
+     * Relabel as the same fields without the leading identification tag.
      */
     fun parcelNumberFor(raw: String, provider: String): String {
         val code = ParcelCodeNormalizer.normalize(raw)
@@ -199,18 +200,53 @@ object CarrierCodeMatcher {
     }
 
     private fun dpdTrackingNumberFromBarcode(code: String): String? {
-        if (code.length != 28) return null
-        // The DPD specification defines the first character as an
-        // alphanumeric identification tag supplied by its routing database.
-        // Validate its documented field type and the complete remaining
-        // structure; do not hard-code '%' as a universal DPD identifier.
-        if (!(code.first().isLetterOrDigit() || code.first() == '%')) return null
-        if (!code.substring(1, 8).all { it.isLetterOrDigit() }) return null
-        val trackingNumber = code.substring(8, 22)
+        val postalCode: String
+        val trackingNumber: String
+        val serviceAndCountry: String
+
+        when (code.length) {
+            28 -> {
+                // Standard label: identification tag + 7-char postal code +
+                // 14-char tracking number + 3-char service + 3-char country.
+                if (!(code.first().isLetterOrDigit() || code.first() == '%')) return null
+                postalCode = code.substring(1, 8)
+                trackingNumber = code.substring(8, 22)
+                serviceAndCountry = code.substring(22, 28)
+            }
+            27 -> {
+                // Relabel: the identification tag is intentionally omitted.
+                postalCode = code.substring(0, 7)
+                trackingNumber = code.substring(7, 21)
+                serviceAndCountry = code.substring(21, 27)
+            }
+            else -> return null
+        }
+
+        if (!postalCode.all { it.isLetterOrDigit() }) return null
         // DPD defines the tracking field as 4 alphanumeric + 10 numeric characters.
         if (!Regex("^[A-Z0-9]{4}[0-9]{10}$").matches(trackingNumber)) return null
-        if (!Regex("^[0-9]{6}$").matches(code.substring(22, 28))) return null
+        if (!Regex("^[0-9]{6}$").matches(serviceAndCountry)) return null
         return trackingNumber
     }
 
+}
+
+/**
+ * Remove only recognized three-character AIM identifiers for 2D symbologies.
+ * The scanner may return these prefixes with the decoded payload. Modifiers
+ * are validated per symbology so arbitrary leading text is never stripped.
+ */
+private fun stripAim2dSymbologyIdentifier(raw: String): String {
+    val value = raw.trim()
+    if (value.length < 3 || value[0] != ']') return value
+
+    val symbology = value[1].uppercaseChar()
+    val modifier = value[2].uppercaseChar()
+    val valid = when (symbology) {
+        'D', 'Q' -> modifier in '0'..'6'
+        'L' -> modifier in '0'..'2'
+        'Z' -> modifier in '0'..'9' || modifier in 'A'..'C'
+        else -> false
+    }
+    return if (valid) value.drop(3) else value
 }
