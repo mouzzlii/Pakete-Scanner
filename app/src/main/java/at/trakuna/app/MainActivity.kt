@@ -443,6 +443,7 @@ class MainActivity : ComponentActivity() {
         var scanNextAfterSave by remember { mutableStateOf(false) }
         var liveScannerVisible by remember { mutableStateOf(false) }
         var liveScannerPaused by remember { mutableStateOf(false) }
+        var liveScannerResumeToken by remember { mutableIntStateOf(0) }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
         var printTargetLabelId by remember { mutableStateOf<String?>(null) }
@@ -642,6 +643,7 @@ class MainActivity : ComponentActivity() {
                 confirmed = false
                 reviewVisible = false
                 liveScannerPaused = false
+                liveScannerResumeToken++
                 status = if (autoAccepted) {
                     "$finalCarrier eindeutig erkannt und gespeichert. ${if (continuousScanEnabled) "Nächstes Paket wird gestartet." else "Du kannst weiter scannen oder die Auswahl übergeben."}"
                 } else {
@@ -1835,6 +1837,7 @@ class MainActivity : ComponentActivity() {
                         LiveBarcodeScannerDialog(
                             enabled = !liveScannerPaused && !reviewVisible,
                             paused = liveScannerPaused || reviewVisible,
+                            resumeToken = liveScannerResumeToken,
                             onResume = { liveScannerPaused = false },
                             onDetected = { raw, source ->
                                 liveScannerPaused = true
