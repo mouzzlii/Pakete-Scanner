@@ -17,3 +17,8 @@ Kopieren, Einfügen, Portalöffnung, Klick auf „Absenden“ oder ein Druckdial
 ## Noch nicht implementiert
 
 Die sechs Partner liefern derzeit keine in dieser Beta integrierte, verifizierte Rückmeldung. Die Warteschlange hält Sendungen daher offen. Für den Abschluss sind je Anbieter eine offiziell freigegebene API, ein signierter Webhook oder ein anderer nachweisbarer Rückkanal und dessen technische/vertragliche Freigabe erforderlich. Es wird keine Portal-Scraping- oder Login-Automation verwendet.
+
+
+## Vault-Format und Downgrade
+
+Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 2. Beta 3.3.0-beta.4 kann vorhandene Schema-1-Bestände lesen und schreibt bei der ersten Änderung Schema 2. Nach dem Speichern der Warteschlange darf nicht auf Beta 3.3.0-beta.3 oder älter zurückgestuft werden; diese Versionen kennen Schema 2 nicht.
