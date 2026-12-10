@@ -5,7 +5,6 @@ on:
     branches:
       - feature/trakuna-beta-separate-app-carrier-label-print-2026-11-30
       - feat/trakuna-beta-partner-menu-2026-12-09
-      - feat/trakuna-partner-confirmation-queue-2026-12-10
   pull_request:
     branches:
       - fix/gls-shipit-austria-matrix-rebuild-2026-11-30
@@ -39,6 +38,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Encrypted vault and handover instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle connectedDebugAndroidTest
       - name: Unit tests, lint and Beta APK
         run: |
           gradle testDebugUnitTest
