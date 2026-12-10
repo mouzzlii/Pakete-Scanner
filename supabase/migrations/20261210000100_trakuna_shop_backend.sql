@@ -13,6 +13,8 @@ create table public.shops (
   updated_at timestamptz not null default now()
 );
 
+create index shops_created_by_idx on public.shops(created_by);
+
 create table public.shop_memberships (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops(id) on delete cascade,
@@ -22,6 +24,8 @@ create table public.shop_memberships (
   created_at timestamptz not null default now(),
   unique (shop_id,user_id)
 );
+
+create index shop_memberships_user_idx on public.shop_memberships(user_id);
 
 create table public.devices (
   id uuid primary key default gen_random_uuid(),
@@ -33,6 +37,9 @@ create table public.devices (
   last_seen_at timestamptz not null default now(),
   revoked_at timestamptz
 );
+
+create index devices_shop_idx on public.devices(shop_id);
+create index devices_user_idx on public.devices(user_id);
 
 create table public.parcels (
   id uuid primary key default gen_random_uuid(),
