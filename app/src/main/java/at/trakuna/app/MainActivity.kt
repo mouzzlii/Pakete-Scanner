@@ -392,10 +392,8 @@ class MainActivity : ComponentActivity() {
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
         // Clipboard handoff is deliberately user-triggered and advances one parcel at a time.
-        var copiedParcelIds by remember { mutableStateOf(setOf<String>()) }
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
-        var selectedHandoffReady by remember { mutableStateOf(false) }
         var editVisible by remember { mutableStateOf(false) }
         var editId by remember { mutableStateOf("") }
         var editCode by remember { mutableStateOf("") }
@@ -455,7 +453,6 @@ class MainActivity : ComponentActivity() {
                 .onSuccess {
                     handoverQueue = updated
                     selectedConfirmVisible = false
-                    selectedHandoffReady = false
                     activePage = "HANDOVER"
                     status = "Partnerwarteschlange sicher gespeichert. Keine Sendung ist abgeschlossen; jede wartet auf eine echte Partner-Systembestätigung."
                     auditEvent("PARTNER_WARTESCHLANGE_GESTARTET", detail = "${selectedParcels.size} Sendung(en)")
@@ -637,7 +634,6 @@ class MainActivity : ComponentActivity() {
                 audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Paketpartner geändert: $editCarrier")
                 batch = updated
                 confirmed = false
-                selectedHandoffReady = false
                 editVisible = false
                 status = "Sendungsnummer und Paketpartner wurden aktualisiert."
             } catch (_: Exception) {
@@ -819,7 +815,7 @@ class MainActivity : ComponentActivity() {
                             Surface(onClick = { activePage = page }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
                                 color = if (activePage == page) Gold.copy(alpha = 0.16f) else Panel,
                                 border = androidx.compose.foundation.BorderStroke(if (activePage == page) 2.dp else 1.dp, tint)) {
-                                Text(when(page) { "SENDUNGEN" -> "LISTE"; "PORTAL" -> "PORTAL"; "DRUCKEN" -> "DRUCK"; "MEHR" -> "EINST."; else -> page },
+                                Text(when(page) { "SENDUNGEN" -> "LISTE"; "DRUCKEN" -> "DRUCK"; "MEHR" -> "EINST."; else -> page },
                                     Modifier.padding(vertical = 12.dp), color = tint, fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
@@ -1260,7 +1256,6 @@ class MainActivity : ComponentActivity() {
                     val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
                     OutlinedButton(onClick = {
                         selectedIds = if (allSelected) emptySet() else batch.map { it.id }.toSet()
-                        selectedHandoffReady = false
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (allSelected) "AUSWAHL AUFHEBEN" else "ALLE AUSWÄHLEN")
                     }
@@ -1298,7 +1293,6 @@ class MainActivity : ComponentActivity() {
                                                 checked = item.id in selectedIds,
                                                 onCheckedChange = { checked ->
                                                     selectedIds = if (checked) selectedIds + item.id else selectedIds - item.id
-                                                    selectedHandoffReady = false
                                                 }
                                             )
                                             Column(Modifier.weight(1f)) {
@@ -1336,7 +1330,6 @@ class MainActivity : ComponentActivity() {
                                                                     warehouseEntries = warehouseEntries - item.id
                                                                     confirmed = false
                                                                     selectedIds = selectedIds - item.id
-                                                                    selectedHandoffReady = false
                                                                     status = "Paket sicher aus dem verschlüsselten Bestand entfernt."
                                                                 }
                                                                 .onFailure {
@@ -1391,75 +1384,6 @@ class MainActivity : ComponentActivity() {
                         }
                         Text("WICHTIG: Kopieren, Einfügen, Portalöffnung und Absenden sind keine Bestätigung. TRAKUNA bietet hier absichtlich keine manuelle Erledigt-Schaltfläche. Erst ein verifizierter Rücklauf des Partners darf den Auftrag abschließen.", color = Copper, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (activePage == "PORTAL") {
-                        TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
-                        Text("ANBIETERPORTAL", color = Gold, fontWeight = FontWeight.Bold)
-                        Text("Das Geschäftskundenportal wird extern geöffnet. Versandaufträge werden dort manuell erstellt; TRAKUNA führt keine Buchung im Namen des Herstellers aus.", color = TextMain)
-                        if (selectedParcels.isEmpty()) {
-                            Text("Keine Pakete ausgewählt.")
-                            OutlinedButton(onClick = { activePage = "SENDUNGEN" }, modifier = Modifier.fillMaxWidth()) {
-                                Text("ZURÜCK ZUR LISTE")
-                            }
-                        } else {
-                            Text("${selectedParcels.size} Paket(e) · ${selectedParcels.map { it.carrier }.distinct().size} Anbieter", color = Gold)
-                            ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
-                                OutlinedButton(onClick = {
-                                    // Opening a portal is not proof of parcel processing.
-                                    // Keep the selection until the employee explicitly changes it.
-                                    openProviderPortal(partner, parcels)
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
-                                }
-                                val copiedCount = parcels.count { it.id in copiedParcelIds }
-                                val nextParcel = parcels.firstOrNull { it.id !in copiedParcelIds }
-                                Text(
-                                    "NUMMERNKOPIE · $copiedCount / ${parcels.size}",
-                                    color = SteelGray,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                Text(
-                                    "Es wird immer nur eine Sendungsnummer kopiert – ausschließlich nach deinem Tastendruck. Danach im Partnerportal einfügen und dort manuell bearbeiten.",
-                                    color = TextMuted,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Button(
-                                    onClick = {
-                                        val parcelToCopy = nextParcel
-                                        if (parcelToCopy == null) {
-                                            status = "Alle Sendungsnummern für $partner wurden bereits in dieser Sitzung kopiert. Das bestätigt keine Verarbeitung im Portal."
-                                        } else {
-                                            runCatching {
-                                                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                                                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcelToCopy.code))
-                                                copiedParcelIds = copiedParcelIds + parcelToCopy.id
-                                                audit("SENDUNGSNUMMER_IN_ZWISCHENABLAGE", parcelToCopy, "Manuell angefordert; $partner")
-                                                status = "$partner · Nummer ${copiedCount + 1}/${parcels.size} kopiert. Jetzt im Partnerportal einfügen und manuell bearbeiten; danach die nächste Nummer kopieren."
-                                            }.onFailure {
-                                                status = "Die Sendungsnummer konnte nicht in die Zwischenablage kopiert werden."
-                                            }
-                                        }
-                                    },
-                                    enabled = nextParcel != null && vaultError == null,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(if (nextParcel == null) "ALLE NUMMERN KOPIERT" else "NÄCHSTE NUMMER KOPIEREN")
-                                }
-                                if (copiedCount > 0) {
-                                    TextButton(onClick = {
-                                        copiedParcelIds = copiedParcelIds - parcels.map { it.id }.toSet()
-                                        status = "Kopierfolge für $partner zurückgesetzt. Es wurde nichts im Partnerportal geändert."
-                                    }) { Text("KOPIERFOLGE NEU STARTEN") }
-                                }
-                            }
-                            TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
-                        }
-                    }
-                    if (activePage == "DRUCKEN") {
-                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
-                        OutlinedButton(onClick = { runCatching { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) }.onFailure { status = "Android-Druckeinstellungen konnten nicht geöffnet werden." } }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE ÖFFNEN", color = ElectricBlue) }
-                        if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
-                    }
-                    if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
                     if (selectedConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { selectedConfirmVisible = false },
