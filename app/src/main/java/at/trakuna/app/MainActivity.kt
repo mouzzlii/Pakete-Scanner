@@ -666,7 +666,11 @@ class MainActivity : ComponentActivity() {
                 status = "2D-Code erkannt, aber kein eindeutig verifizierter Sendungs-Identifier. Ein Shop2Shop-Abgabecode ist nicht automatisch eine Trackingnummer. Bitte direkt im offiziellen Partnerprogramm verarbeiten."
                 return
             }
-            val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
+            // GS1 SSCC is a logistics-unit identifier, not a carrier-specific
+            // tracking number. Show it for manual review but never auto-assign it.
+            val normalized = payloadMatch?.code
+                ?: CarrierCodeMatcher.gs1SsccFromPayload(raw)
+                ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
                 scanNextAfterSave = false
                 status = if (source == "QR-Code" || source == "DataMatrix" || source == "PDF417") {
