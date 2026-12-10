@@ -25,7 +25,7 @@ Der Ablauf ist derzeit **teilautomatisiert**: Auswahl, Gruppierung, Portalnaviga
 
 TRAKUNA bietet keine Live-Sendungsverfolgung. Ab Version 3.2.1.3 ist ein **optionales lokales Paketlager** vorgesehen: Lagerplatz und Abholstatus werden direkt am angenommenen Paket verwaltet. Das Modul ist standardmäßig deaktiviert und benötigt keinen externen Dienst. Eine Anbindung an ein externes Warenwirtschafts- oder Lagerverwaltungssystem ist nicht enthalten.
 
-## Zeitsparender Scanablauf (Beta 3.3.0-beta.6)
+## Zeitsparender Scanablauf (Beta 3.3.0-beta.7)
 
 - Der fortlaufende Scan-Modus ist optional und standardmäßig ausgeschaltet. Nach einer erfolgreich gespeicherten Sendung öffnet sich der Google Code Scanner automatisch erneut.
 - Automatisch gespeichert werden derzeit nur streng geprüfte Pfade: DPD Code 128 (Standard-/Relabel-Struktur), GLS Code 128 (11/12-stellige ParcelNumber), GLS Austrian Primary2D sowie Hermes-QR mit explizitem Hermes-/Shop2Shop-Kontext. Generische UPS-/DHL-/FedEx-Vorschläge, nicht kontextualisierte Hermes-IDs und nicht unterstützte Symbologien bleiben im Prüfdialog. Mehrdeutige Formate, manuelle Eingaben, Duplikate und fehlerhafte/opaque 2D-Codes werden nicht blind übernommen; sie pausieren den Ablauf zur Prüfung.
@@ -63,7 +63,7 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 **Wichtige Datenabhängigkeit:** Ein bereits vorhandener Trackingcode ist keine vollständige Versandbuchung. Neue Aufträge brauchen abhängig vom Anbieter u. a. Empfänger- und Absenderdaten, Gewicht, Produkt und Versandoptionen. Der nächste sichere Schritt ist deshalb eine Provider-Adapter-Architektur mit Status „nicht verbunden / verbunden / Test / produktiv“, ohne Zugangsdaten im Quellcode. Erst nach Freischaltung und Testzugang wird je Anbieter echte Buchung aktiviert.
 
 ## Datenschutz und Grenzen
-- Beta 3.3.0-beta.3 führt Paketliste, optionales Paketlager und Audit-Verlauf in einem gemeinsamen AES-GCM-verschlüsselten lokalen Vault zusammen. Der 256-Bit-Schlüssel liegt im Android Keystore; jede Speicherung verwendet eine neue GCM-Nonce.
+- Beta 3.3.0-beta.7 führt Paketliste, optionales Paketlager, Audit-Verlauf, Partnerwarteschlange und Etikettenmetadaten in einem gemeinsamen AES-GCM-verschlüsselten lokalen Vault zusammen. Der 256-Bit-Schlüssel liegt im Android Keystore; jede Speicherung verwendet eine neue GCM-Nonce.
 - Die Migration der bisherigen Klartextdateien ist idempotent. Alte Quelldateien werden erst nach erfolgreichem Verschlüsseln, erneutem Öffnen und Validieren entfernt. Bei beschädigtem Vault, fehlendem Schlüssel oder fehlerhaften Quelldaten wird der Bestand gesperrt statt als leer angezeigt oder überschrieben.
 - Die Android-App ist noch nicht mit dem Supabase-Backend verbunden. Es gibt daher noch keine Benutzeranmeldung, Rollenprüfung oder Paketdaten-Synchronisierung zwischen Geräten.
 - Das separate Supabase-Projekt **TRAKUNA** und seine Datenbank-Grundlage sind vorbereitet; die Android-Integration folgt erst nach erfolgreicher Prüfung des lokalen Vaults.
@@ -90,12 +90,12 @@ Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der 
 - The observed Hermes 22-digit business-label family beginning `104160` is based on the user's real test sample and requires validation against additional labels.
 
 
-## Partner-Handover (Beta 3.3.0-beta.6)
+## Partner-Handover (Beta 3.3.0-beta.7)
 
 Die Partner-Handover-Warteschlange speichert ausgewählte Sendungen verschlüsselt, kopiert Trackingnummern einzeln auf ausdrückliche Mitarbeiteraktion in die Android-Zwischenablage und hält jeden Eintrag bis zu einer verifizierten Partner-Systembestätigung offen. Die Warteschlange ist append-only: bestehende Einträge können lokal weder entfernt noch umsortiert oder zurückgesetzt werden; der einzige lokale Fortschritt ist READY_TO_COPY → WAITING_FOR_PARTNER_CONFIRMATION. Die Beta enthält noch keine Partner-Bestätigungsadapter; Kopieren, Einfügen oder Portalbedienung schließen keinen Auftrag ab. Details: docs/PARTNER-HANDOVER.md.
 
 
-## Schnellere Stapelauswahl und Portalfolge (Beta 3.3.0-beta.6)
+## Schnellere Stapelauswahl und Portalfolge (Beta 3.3.0-beta.7)
 
 - „Sichtbare Pakete auswählen“ berücksichtigt aktive Suchfilter und lässt bereits übergebene Sendungen aus.
 - Jede Paketdienst-Gruppe besitzt eine eigene Ein-Klick-Auswahl. Andere bereits gewählte Gruppen bleiben ausgewählt.
