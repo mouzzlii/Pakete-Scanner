@@ -471,18 +471,20 @@ class MainActivity : ComponentActivity() {
         var editCarrier by remember { mutableStateOf("") }
         var editMenu by remember { mutableStateOf(false) }
         val selectedParcels = batch.filter { it.id in selectedIds }
-        fun saveLabelPageAssignment(record: PartnerLabelRecord, pageParcelIds: List<String>) {
-            runCatching {
+        fun saveLabelPageAssignment(record: PartnerLabelRecord, pageParcelIds: List<String>): Boolean {
+            val result = runCatching {
                 val updated = PartnerLabelArchiveRules.assignPages(partnerLabelRecords, record.id, pageParcelIds)
                 betaVault.savePartnerLabels(updated)
                 updated
-            }.onSuccess { updated ->
+            }
+            result.onSuccess { updated ->
                 partnerLabelRecords = updated
                 auditEvent("ETIKETT_SEITEN_ZUGEORDNET", detail = "${record.pageCount} Seite(n) manuell zugeordnet · ${record.id}")
                 printMessage = "Seitenzuordnung gespeichert. Das Hersteller-PDF bleibt unverändert."
             }.onFailure {
                 printMessage = "Zuordnung konnte nicht sicher gespeichert werden. Original und bisherige Zuordnung bleiben erhalten."
             }
+            return result.isSuccess
         }
         val mappingRecord = partnerLabelRecords.firstOrNull { it.id == mappingLabelId }
         val printTargetRecord = partnerLabelRecords.firstOrNull { it.id == printTargetLabelId }
@@ -1826,10 +1828,11 @@ class MainActivity : ComponentActivity() {
                                         val record = mappingRecord
                                         if (record != null) {
                                             val ids = (0 until record.pageCount).mapNotNull { mappingAssignments[it] }
-                                            saveLabelPageAssignment(record, ids)
-                                            mappingLabelId = null
-                                            mappingAssignments = emptyMap()
-                                            mappingMenuPage = -1
+                                            if (saveLabelPageAssignment(record, ids)) {
+                                                mappingLabelId = null
+                                                mappingAssignments = emptyMap()
+                                                mappingMenuPage = -1
+                                            }
                                         }
                                     }
                                 ) { Text("ZUORDNUNG SICHER SPEICHERN") }
