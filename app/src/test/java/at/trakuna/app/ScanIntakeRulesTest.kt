@@ -1,6 +1,7 @@
 package at.trakuna.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,6 +62,21 @@ class ScanIntakeRulesTest {
         assertEquals(
             ScanIntakeDecision.REVIEW,
             ScanIntakeRules.decide(true, true, false, false)
+        )
+    }
+
+    @Test
+    fun unsupportedScannerSymbologyCannotAutoAddEvenWithUniqueIdentifierShape() {
+        val raw = "1Z9999999999999999"
+        val source = "Barcode:CODE_93"
+        val match = CarrierCodeMatcher.resolvePayload(raw, source)
+        assertEquals(CarrierPayloadMatch("UPS", raw), match)
+        val verified = match != null &&
+            CarrierCodeMatcher.isSupportedParcelLabel(raw, source, match.carrier)
+        assertFalse(verified)
+        assertEquals(
+            ScanIntakeDecision.REVIEW,
+            ScanIntakeRules.decide(verified, false, false, false)
         )
     }
 

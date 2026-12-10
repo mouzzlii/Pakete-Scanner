@@ -694,7 +694,7 @@ class MainActivity : ComponentActivity() {
                             else -> "Barcode:OTHER"
                         }
                         if (scanned.isNotBlank()) {
-                            reviewParcel(scanned, explicitlySelectedCarrier = carrier, source = scanSource)
+                            reviewParcel(scanned, source = scanSource)
                         } else {
                             scanNextAfterSave = false
                             status = "Kein Barcode gelesen. Die Scanfolge wurde pausiert."
