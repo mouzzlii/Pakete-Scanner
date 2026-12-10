@@ -441,6 +441,8 @@ class MainActivity : ComponentActivity() {
         var reviewSource by remember { mutableStateOf("Scan") }
         var continuousScanEnabled by remember { mutableStateOf(false) }
         var scanNextAfterSave by remember { mutableStateOf(false) }
+        var liveScannerVisible by remember { mutableStateOf(false) }
+        var liveScannerPaused by remember { mutableStateOf(false) }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
         var printTargetLabelId by remember { mutableStateOf<String?>(null) }
@@ -639,6 +641,7 @@ class MainActivity : ComponentActivity() {
                 carrier = ""
                 confirmed = false
                 reviewVisible = false
+                liveScannerPaused = false
                 status = if (autoAccepted) {
                     "$finalCarrier eindeutig erkannt und gespeichert. ${if (continuousScanEnabled) "Nächstes Paket wird gestartet." else "Du kannst weiter scannen oder die Auswahl übergeben."}"
                 } else {
@@ -752,67 +755,8 @@ class MainActivity : ComponentActivity() {
                 status = "Lokaler Speicher ist gesperrt. Scannen ist bis zur Speicherprüfung deaktiviert."
                 return
             }
-            try {
-                val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                    .setBarcodeFormats(
-                        Barcode.FORMAT_CODE_128,
-                        Barcode.FORMAT_CODE_39,
-                        Barcode.FORMAT_CODE_93,
-                        Barcode.FORMAT_CODABAR,
-                        Barcode.FORMAT_EAN_13,
-                        Barcode.FORMAT_EAN_8,
-                        Barcode.FORMAT_ITF,
-                        Barcode.FORMAT_UPC_A,
-                        Barcode.FORMAT_UPC_E,
-                        Barcode.FORMAT_QR_CODE,
-                        Barcode.FORMAT_DATA_MATRIX,
-                        Barcode.FORMAT_PDF417,
-                        Barcode.FORMAT_AZTEC
-                    )
-                    .enableAutoZoom()
-                    .build()
-                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
-                    .addOnSuccessListener { result ->
-                        val scanned = result.rawValue.orEmpty()
-                        val scanSource = when (result.format) {
-                            Barcode.FORMAT_QR_CODE -> "QR-Code"
-                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-                            Barcode.FORMAT_PDF417 -> "PDF417"
-                            Barcode.FORMAT_AZTEC -> "Aztec"
-                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
-                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
-                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
-                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-                            Barcode.FORMAT_ITF -> "Barcode:ITF"
-                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
-                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-                            else -> "Barcode:OTHER"
-                        }
-                        if (scanned.isNotBlank()) {
-                            reviewParcel(scanned, source = scanSource)
-                        } else {
-                            scanNextAfterSave = false
-                            status = "Kein Barcode gelesen. Die Scanfolge wurde pausiert."
-                        }
-                    }
-                    .addOnCanceledListener {
-                        scanNextAfterSave = false
-                        status = if (continuousScanEnabled) {
-                            "Fortlaufender Scan pausiert."
-                        } else {
-                            "Scan abgebrochen."
-                        }
-                    }
-                    .addOnFailureListener {
-                        scanNextAfterSave = false
-                        status = "Scanner nicht verfügbar. Nummer manuell eingeben."
-                    }
-            } catch (_: Exception) {
-                scanNextAfterSave = false
-                status = "Scanner nicht verfügbar. Nummer manuell eingeben."
-            }
+            liveScannerPaused = false
+            liveScannerVisible = true
         }
 
         LaunchedEffect(scanNextAfterSave, reviewVisible) {
@@ -1883,6 +1827,23 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("BEARBEITEN") }
                                     TextButton(onClick = { printConfirmVisible = false }) { Text("ABBRECHEN") }
                                 }
+                            }
+                        )
+                    }
+
+                    if (liveScannerVisible) {
+                        LiveBarcodeScannerDialog(
+                            enabled = !liveScannerPaused && !reviewVisible,
+                            paused = liveScannerPaused || reviewVisible,
+                            onResume = { liveScannerPaused = false },
+                            onDetected = { raw, source ->
+                                liveScannerPaused = true
+                                reviewParcel(raw, source = source)
+                            },
+                            onDismiss = {
+                                liveScannerVisible = false
+                                liveScannerPaused = false
+                                scanNextAfterSave = false
                             }
                         )
                     }
