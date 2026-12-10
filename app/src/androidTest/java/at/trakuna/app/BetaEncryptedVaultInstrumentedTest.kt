@@ -217,6 +217,7 @@ class BetaEncryptedVaultInstrumentedTest {
         val parcel = ParcelEntry("handover-1", "HANDOVER123456", "GLS")
         vault.saveBatch(listOf(parcel))
         val ready = PartnerHandoverRules.enqueue(emptyList(), listOf(parcel))
+        vault.saveHandoverQueue(ready)
         val waiting = PartnerHandoverRules.markCopied(ready, parcel.id, 1700000000000L)
         vault.saveHandoverQueue(waiting)
 
