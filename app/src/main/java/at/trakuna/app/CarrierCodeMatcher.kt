@@ -169,7 +169,10 @@ object CarrierCodeMatcher {
             source == "Barcode:CODE_128" && match.carrier == "DPD" ->
                 dpdTrackingNumberFromBarcode(normalized) == match.code
             source == "Barcode:CODE_128" && match.carrier == "GLS" ->
-                Regex("^[0-9]{11,12}$").matches(normalized) && normalized == match.code
+                // Eleven-digit Austrian GLS Primary1D is the observed label format.
+                // Twelve digits overlap known UPS/FedEx formats, so keep them in
+                // human review unless a stronger carrier-specific context is available.
+                Regex("^[0-9]{11}$").matches(normalized) && normalized == match.code
             twoDimensional && match.carrier == "GLS" ->
                 glsTrackIdFromAustrianPrimary2d(raw) == match.code
             twoDimensional && match.carrier == "Hermes" ->
