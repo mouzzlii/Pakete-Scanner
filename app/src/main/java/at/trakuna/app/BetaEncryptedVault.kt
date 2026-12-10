@@ -37,7 +37,12 @@ internal class BetaEncryptedVault(context: Context) {
     @Synchronized
     fun initialize(): Boolean {
         return try {
-            val state = if (vaultFile.exists()) {
+            val hasVault = try {
+                atomicFile.openRead().use { true }
+            } catch (_: java.io.FileNotFoundException) {
+                false
+            }
+            val state = if (hasVault) {
                 readState().also(::validateState)
             } else {
                 readLegacyState().also(::validateState).also { legacy ->
@@ -220,7 +225,7 @@ internal class BetaEncryptedVault(context: Context) {
             }
         })
         put("audit", JSONArray().apply {
-            state.auditLines.forEach(::put)
+            state.auditLines.forEach { put(it) }
         })
     }
 
