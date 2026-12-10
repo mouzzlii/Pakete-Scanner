@@ -211,6 +211,36 @@ class BetaEncryptedVaultInstrumentedTest {
     }
 
     @Test
+    fun partnerHandoverQueueSurvivesRestartAndCannotBeRemovedOrReopened() {
+        val vault = BetaEncryptedVault(context)
+        assertTrue(vault.initialize())
+        val parcel = ParcelEntry("handover-1", "HANDOVER123456", "GLS")
+        vault.saveBatch(listOf(parcel))
+        val ready = PartnerHandoverRules.enqueue(emptyList(), listOf(parcel))
+        vault.saveHandoverQueue(ready)
+        val waiting = PartnerHandoverRules.markCopied(ready, parcel.id, 1700000000000L)
+        vault.saveHandoverQueue(waiting)
+
+        val reopened = BetaEncryptedVault(context)
+        assertTrue(reopened.initialize())
+        assertEquals(waiting, reopened.loadHandoverQueue())
+        assertThrows(IllegalArgumentException::class.java) {
+            reopened.saveHandoverQueue(emptyList())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            reopened.saveHandoverQueue(ready)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            reopened.saveBatch(emptyList())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            reopened.saveBatch(listOf(parcel.copy(code = "CHANGED123456")))
+        }
+        assertEquals(listOf(parcel), reopened.loadBatch())
+        assertEquals(waiting, reopened.loadHandoverQueue())
+    }
+
+    @Test
     fun auditWritesAlwaysRemoveTrackingNumberColumn() {
         val vault = BetaEncryptedVault(context)
         assertTrue(vault.initialize())

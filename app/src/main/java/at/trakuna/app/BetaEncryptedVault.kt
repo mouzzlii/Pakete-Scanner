@@ -31,7 +31,8 @@ internal class BetaEncryptedVault(context: Context) {
         val parcels: List<ParcelEntry> = emptyList(),
         val warehouse: Map<String, WarehouseEntry> = emptyMap(),
         val auditLines: List<String> = emptyList(),
-        val warehouseEnabled: Boolean = false
+        val warehouseEnabled: Boolean = false,
+        val handoverQueue: List<PartnerHandoverRecord> = emptyList()
     )
 
     @Synchronized
@@ -88,11 +89,36 @@ internal class BetaEncryptedVault(context: Context) {
         val state = readUnlockedState()
         require(entries.size <= MAX_PARCELS) { "Speicherlimit für Pakete erreicht." }
         val ids = entries.map { it.id }.toSet()
+        state.handoverQueue.forEach { queued ->
+            val before = state.parcels.firstOrNull { it.id == queued.parcelId }
+            val after = entries.firstOrNull { it.id == queued.parcelId }
+            require(before != null && after != null && before.code == after.code && before.carrier == after.carrier) {
+                "Sendungen mit ausstehender Partnerbestätigung dürfen nicht entfernt oder geändert werden."
+            }
+        }
         val updated = state.copy(
             parcels = entries.toList(),
             warehouse = state.warehouse.filterKeys { it in ids }
         )
         writeState(updated)
+    }
+
+    @Synchronized
+    fun loadHandoverQueue(): List<PartnerHandoverRecord> = readUnlockedState().handoverQueue.toList()
+
+    @Synchronized
+    fun saveHandoverQueue(entries: List<PartnerHandoverRecord>) {
+        val state = readUnlockedState()
+        require(entries.size <= MAX_PARCELS) { "Speicherlimit für Partnerübergaben erreicht." }
+        require(entries.map { it.parcelId }.distinct().size == entries.size) { "Doppelte Sendung in der Partnerwarteschlange." }
+        val parcelById = state.parcels.associateBy { it.id }
+        require(entries.all { entry ->
+            entry.parcelId in parcelById && entry.stage in PartnerHandoverRules.allowedStages &&
+                (entry.stage == PartnerHandoverRules.READY_TO_COPY && entry.updatedAt == 0L ||
+                    entry.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION && entry.updatedAt > 0L)
+        }) { "Partnerwarteschlange enthält ungültige oder nicht mehr vorhandene Sendungen." }
+        PartnerHandoverRules.validateUpdate(state.handoverQueue, entries)
+        writeState(state.copy(handoverQueue = entries.toList()))
     }
 
     @Synchronized
@@ -145,7 +171,7 @@ internal class BetaEncryptedVault(context: Context) {
         }
         val encoded = atomicFile.openRead().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
         val root = JSONObject(cipher.decrypt(encoded))
-        require(root.optInt("schemaVersion", -1) == SCHEMA_VERSION) {
+        require(root.optInt("schemaVersion", -1) in 1..SCHEMA_VERSION) {
             "Vault-Version wird nicht unterstützt."
         }
 
@@ -178,6 +204,19 @@ internal class BetaEncryptedVault(context: Context) {
             require(warehouse.put(entry.parcelId, entry) == null) { "Doppelte Lager-ID im Datenspeicher." }
         }
 
+        val handoverJson = root.optJSONArray("handoverQueue") ?: JSONArray()
+        require(handoverJson.length() <= MAX_PARCELS) { "Zu viele Partnerübergaben im Datenspeicher." }
+        val handoverQueue = buildList {
+            for (index in 0 until handoverJson.length()) {
+                val item = handoverJson.getJSONObject(index)
+                add(PartnerHandoverRecord(
+                    parcelId = item.getString("parcelId"),
+                    stage = item.getString("stage"),
+                    updatedAt = item.getLong("updatedAt")
+                ))
+            }
+        }
+
         val auditJson = root.getJSONArray("audit")
         require(auditJson.length() <= MAX_AUDIT_ROWS) { "Zu viele Verlaufseinträge." }
         val audit = buildList {
@@ -187,7 +226,8 @@ internal class BetaEncryptedVault(context: Context) {
             parcels = parcels,
             warehouse = warehouse,
             auditLines = audit,
-            warehouseEnabled = root.optBoolean("warehouseEnabled", false)
+            warehouseEnabled = root.optBoolean("warehouseEnabled", false),
+            handoverQueue = handoverQueue
         )
     }
 
@@ -232,6 +272,15 @@ internal class BetaEncryptedVault(context: Context) {
         })
         put("audit", JSONArray().apply {
             state.auditLines.forEach { put(it) }
+        })
+        put("handoverQueue", JSONArray().apply {
+            state.handoverQueue.forEach { entry ->
+                put(JSONObject().apply {
+                    put("parcelId", entry.parcelId)
+                    put("stage", entry.stage)
+                    put("updatedAt", entry.updatedAt)
+                })
+            }
         })
     }
 
@@ -356,6 +405,14 @@ internal class BetaEncryptedVault(context: Context) {
         require(AuditHistorySanitizer.sanitize(state.auditLines) == state.auditLines) {
             "Verlauf enthält ungültige oder nicht bereinigte Einträge."
         }
+        val parcelIds = state.parcels.map { it.id }.toSet()
+        require(state.handoverQueue.size <= MAX_PARCELS &&
+            state.handoverQueue.map { it.parcelId }.distinct().size == state.handoverQueue.size &&
+            state.handoverQueue.all { entry ->
+                entry.parcelId in parcelIds && entry.stage in PartnerHandoverRules.allowedStages &&
+                    (entry.stage == PartnerHandoverRules.READY_TO_COPY && entry.updatedAt == 0L ||
+                        entry.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION && entry.updatedAt > 0L)
+            }) { "Partnerwarteschlange enthält ungültige oder verwaiste Einträge." }
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -388,7 +445,7 @@ internal class BetaEncryptedVault(context: Context) {
 
     private companion object {
         const val VAULT_FILE = "trakuna-beta-vault-v1.enc"
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
         const val MAX_PARCELS = 500
         const val MAX_AUDIT_ROWS = 5_000
         const val MAX_ENCRYPTED_CHARS = 2_800_000

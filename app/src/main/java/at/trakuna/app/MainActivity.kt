@@ -1,8 +1,8 @@
 package at.trakuna.app
 
-import android.content.Intent
-import android.content.ClipboardManager
 import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import android.graphics.pdf.PdfRenderer
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -276,6 +276,9 @@ class MainActivity : ComponentActivity() {
             "SENDUNGSNUMMER_GEÄNDERT" to "Sendungsnummer/Paketpartner bearbeitet",
             "PAKET_ENTFERNT" to "Paket aus Liste entfernt",
             "PARTNERÜBERGABE" to "Geschäftskundenportal geöffnet / Nummer kopiert",
+            "PARTNER_WARTESCHLANGE_GESTARTET" to "Partnerwarteschlange vorbereitet",
+            "PARTNER_NUMMER_IN_ZWISCHENABLAGE" to "Sendungsnummer in Zwischenablage kopiert",
+            "PARTNER_NUMMER_ERNEUT_KOPIERT" to "Sendungsnummer erneut kopiert",
             "SENDUNGSNUMMER_IN_ZWISCHENABLAGE" to "Sendungsnummer auf Tastendruck kopiert",
             "LISTE_GELEERT" to "Sendung aus Liste entfernt",
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
@@ -335,9 +338,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun loadHandoverQueue(): List<PartnerHandoverRecord> = try {
+        betaVault.loadHandoverQueue()
+    } catch (_: Exception) {
+        vaultError = betaVault.storageError() ?: "Partnerwarteschlange ist nicht lesbar."
+        emptyList()
+    }
+
+    @Synchronized
+    private fun saveHandoverQueue(entries: List<PartnerHandoverRecord>) {
+        try {
+            betaVault.saveHandoverQueue(entries)
+        } catch (error: Exception) {
+            betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
+            throw error
+        }
+    }
+
     @Composable
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
+        var handoverQueue by remember { mutableStateOf(loadHandoverQueue()) }
         var code by remember { mutableStateOf("") }
         var carrier by remember { mutableStateOf("") }
         var labelCarrier by remember { mutableStateOf("") }
@@ -349,6 +370,8 @@ class MainActivity : ComponentActivity() {
         var reviewCode by remember { mutableStateOf("") }
         var reviewCarrier by remember { mutableStateOf("") }
         var reviewSource by remember { mutableStateOf("Scan") }
+        var continuousScanEnabled by remember { mutableStateOf(false) }
+        var scanNextAfterSave by remember { mutableStateOf(false) }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
         var printSelectionConfirmVisible by remember { mutableStateOf(false) }
@@ -367,10 +390,8 @@ class MainActivity : ComponentActivity() {
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
         // Clipboard handoff is deliberately user-triggered and advances one parcel at a time.
-        var copiedParcelIds by remember { mutableStateOf(setOf<String>()) }
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
-        var selectedHandoffReady by remember { mutableStateOf(false) }
         var editVisible by remember { mutableStateOf(false) }
         var editId by remember { mutableStateOf("") }
         var editCode by remember { mutableStateOf("") }
@@ -382,6 +403,11 @@ class MainActivity : ComponentActivity() {
             .groupBy { it.carrier }
             .toSortedMap(compareBy { partner -> providers.indexOf(partner).let { if (it < 0) Int.MAX_VALUE else it } })
             .mapValues { (_, parcels) -> parcels.sortedBy { it.code } }
+        val handoverParcelById = batch.associateBy { it.id }
+        val handoverGroups = handoverQueue.mapNotNull { record ->
+            handoverParcelById[record.parcelId]?.let { record to it }
+        }.groupBy { it.second.carrier }
+            .toSortedMap(compareBy { partner -> providers.indexOf(partner).let { if (it < 0) Int.MAX_VALUE else it } })
 
         LaunchedEffect(returnedLabel) {
             if (returnedLabel) {
@@ -411,21 +437,139 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        fun startHandoverQueue() {
+            if (selectedParcels.isEmpty()) {
+                status = "Bitte zuerst Sendungen auswählen."
+                return
+            }
+            val updated = runCatching { PartnerHandoverRules.enqueue(handoverQueue, selectedParcels) }
+                .getOrElse {
+                    status = "Partnerwarteschlange konnte nicht vorbereitet werden."
+                    return
+                }
+            runCatching { saveHandoverQueue(updated) }
+                .onSuccess {
+                    handoverQueue = updated
+                    selectedConfirmVisible = false
+                    activePage = "HANDOVER"
+                    status = "Partnerwarteschlange sicher gespeichert. Keine Sendung ist abgeschlossen; jede wartet auf eine echte Partner-Systembestätigung."
+                    auditEvent("PARTNER_WARTESCHLANGE_GESTARTET", detail = "${selectedParcels.size} Sendung(en)")
+                }
+                .onFailure {
+                    status = "Partnerwarteschlange konnte nicht sicher gespeichert werden. Die Sendungen bleiben unverändert."
+                }
+        }
+
+        fun copyNextForPartner(
+            partner: String,
+            reopenPortal: Boolean = false,
+            partnerParcels: List<ParcelEntry> = emptyList()
+        ) {
+            val next = PartnerHandoverRules.nextReady(handoverQueue, batch, partner)
+            if (next == null) {
+                status = "Für $partner ist keine weitere Nummer zum Kopieren bereit. Offene Bestätigungen bleiben gespeichert."
+                return
+            }
+            val parcel = batch.firstOrNull { it.id == next.parcelId }
+            if (parcel == null) {
+                status = "Sendung fehlt im geschützten Bestand. Übergabe wurde gestoppt."
+                return
+            }
+            try {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcel.code))
+                val updated = PartnerHandoverRules.markCopied(handoverQueue, parcel.id, System.currentTimeMillis())
+                saveHandoverQueue(updated)
+                handoverQueue = updated
+                audit("PARTNER_NUMMER_IN_ZWISCHENABLAGE", parcel, "Nummer kopiert; Partnerbestätigung ausstehend")
+                status = "$partner: Nummer kopiert. Auftrag bleibt bis zur Systembestätigung offen."
+                if (reopenPortal) {
+                    val opened = openProviderPortal(partner, partnerParcels)
+                    status = if (opened) {
+                        "$partner geöffnet. Die nächste Nummer liegt in der Zwischenablage und kann eingefügt werden. Auftrag bleibt bis zur Systembestätigung offen."
+                    } else {
+                        "Nummer wurde kopiert, aber das $partner-Portal konnte nicht geöffnet werden. Sendung bleibt offen."
+                    }
+                }
+            } catch (_: Exception) {
+                status = "Nummer wurde möglicherweise kopiert, aber der Übergabestatus konnte nicht sicher gespeichert werden. Sendung bleibt offen."
+            }
+        }
+
+        fun copyAgain(parcel: ParcelEntry) {
+            try {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcel.code))
+                audit("PARTNER_NUMMER_ERNEUT_KOPIERT", parcel, "Erneute Kopie; weiterhin keine Partnerbestätigung")
+                status = "Nummer erneut kopiert. Die Sendung bleibt bis zur Systembestätigung offen."
+            } catch (_: Exception) {
+                status = "Sendungsnummer konnte nicht erneut in die Zwischenablage kopiert werden."
+            }
+        }
+
+        fun addParcel(finalCode: String, finalCarrier: String, source: String, autoAccepted: Boolean) {
+            val normalized = ParcelCodeNormalizer.normalize(finalCode)
+            if (normalized.isBlank() || normalized.length > 120) {
+                status = "Bitte eine gültige Sendungsnummer eingeben."
+                scanNextAfterSave = false
+                return
+            }
+            if (finalCarrier !in providers) {
+                status = "Bitte zuerst den Paketpartner auswählen."
+                scanNextAfterSave = false
+                return
+            }
+            if (ParcelBatchRules.alreadyCollected(batch, normalized)) {
+                status = if (autoAccepted) {
+                    "Duplikat erkannt. Die Scanfolge wurde pausiert; es wurde nichts hinzugefügt."
+                } else {
+                    "Dieses Paket ist bereits in der Sammelliste."
+                }
+                reviewVisible = false
+                scanNextAfterSave = false
+                return
+            }
+            val newParcel = ParcelEntry(UUID.randomUUID().toString(), normalized, finalCarrier)
+            val updated = batch + newParcel
+            try {
+                saveBatch(updated)
+                audit("PAKET_HINZUGEFÜGT", newParcel, "$source ${if (autoAccepted) "automatisch erkannt" else "bestätigt"}")
+                batch = updated
+                selectedIds = selectedIds + newParcel.id
+                code = ""
+                carrier = ""
+                confirmed = false
+                reviewVisible = false
+                status = if (autoAccepted) {
+                    "$finalCarrier eindeutig erkannt und gespeichert. ${if (continuousScanEnabled) "Nächstes Paket wird gestartet." else "Du kannst weiter scannen oder die Auswahl übergeben."}"
+                } else {
+                    "Paket hinzugefügt · $finalCarrier. ${if (continuousScanEnabled) "Nächstes Paket wird gestartet." else "Du kannst weiter scannen oder die Auswahl übergeben."}"
+                }
+                scanNextAfterSave = continuousScanEnabled
+            } catch (_: Exception) {
+                scanNextAfterSave = false
+                status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
+            }
+        }
+
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             // QR/DataMatrix labels can contain structured routing data and GS1
             // separators. Allow bounded payloads instead of rejecting valid long
             // Shop2Shop/2D codes at the old 160-character limit.
             if (raw.length > 4096 || raw.any { it.isISOControl() && it !in setOf('\u001D', '\n', '\r', '\t') }) {
+                scanNextAfterSave = false
                 status = "Barcode-/QR-Payload ist ungültig oder größer als 4 KB."
                 return
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
             if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
+                scanNextAfterSave = false
                 status = "2D-Code erkannt, aber kein eindeutig verifizierter Sendungs-Identifier. Ein Shop2Shop-Abgabecode ist nicht automatisch eine Trackingnummer. Bitte direkt im offiziellen Partnerprogramm verarbeiten."
                 return
             }
             val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
+                scanNextAfterSave = false
                 status = if (source == "QR-Code" || source == "DataMatrix" || source == "PDF417") {
                     "2D-Code gelesen, aber keine eindeutige Sendungsnummer erkannt. Es wird nichts falsch weitergeleitet."
                 } else {
@@ -433,13 +577,41 @@ class MainActivity : ComponentActivity() {
                 }
                 return
             }
-            reviewCode = normalized
-            reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
-                ?: payloadMatch?.carrier
-                ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
-            reviewSource = source
-            reviewVisible = true
-            status = ""
+            val explicitlyChosen = explicitlySelectedCarrier in providers
+            // Auto-save only when both the identifier and the scanner symbology
+            // satisfy the carrier-specific parcel-label rules.
+            val verifiedCarrierMatch = payloadMatch != null &&
+                CarrierCodeMatcher.isAutoAcceptableMatch(raw, source, payloadMatch)
+            val decision = ScanIntakeRules.decide(
+                hasVerifiedCarrierMatch = verifiedCarrierMatch,
+                hasExplicitCarrierSelection = explicitlyChosen,
+                isManualEntry = source == "Manuelleingabe",
+                isDuplicate = ParcelBatchRules.alreadyCollected(batch, normalized)
+            )
+            when (decision) {
+                ScanIntakeDecision.DUPLICATE -> {
+                    scanNextAfterSave = false
+                    status = "Dieses Paket ist bereits in der Sammelliste. Die Scanfolge wurde pausiert."
+                }
+                ScanIntakeDecision.AUTO_ADD -> {
+                    val match = payloadMatch ?: run {
+                        scanNextAfterSave = false
+                        status = "Erkennung nicht eindeutig. Bitte Sendung prüfen."
+                        return
+                    }
+                    addParcel(match.code, match.carrier, source, autoAccepted = true)
+                }
+                ScanIntakeDecision.REVIEW -> {
+                    reviewCode = normalized
+                    reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
+                        ?: payloadMatch?.carrier
+                        ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
+                    reviewSource = source
+                    reviewVisible = true
+                    scanNextAfterSave = false
+                    status = ""
+                }
+            }
         }
 
         fun saveEditedParcel() {
@@ -460,7 +632,6 @@ class MainActivity : ComponentActivity() {
                 audit("SENDUNGSNUMMER_GEÄNDERT", previous, "Paketpartner geändert: $editCarrier")
                 batch = updated
                 confirmed = false
-                selectedHandoffReady = false
                 editVisible = false
                 status = "Sendungsnummer und Paketpartner wurden aktualisiert."
             } catch (_: Exception) {
@@ -470,34 +641,81 @@ class MainActivity : ComponentActivity() {
 
         fun confirmReviewedParcel() {
             val finalCode = ParcelCodeNormalizer.normalize(reviewCode)
-            val finalCarrier = reviewCarrier
-            if (finalCode.isBlank() || finalCode.length > 120) {
-                status = "Bitte eine gültige Sendungsnummer eingeben."
+            addParcel(finalCode, reviewCarrier, reviewSource, autoAccepted = false)
+        }
+
+        fun launchScanner() {
+            if (vaultError != null) {
+                status = "Lokaler Speicher ist gesperrt. Scannen ist bis zur Speicherprüfung deaktiviert."
                 return
             }
-            if (finalCarrier !in providers) {
-                status = "Bitte zuerst den Paketpartner auswählen."
-                return
-            }
-            if (ParcelBatchRules.alreadyCollected(batch, finalCode)) {
-                status = "Dieses Paket ist bereits in der Sammelliste."
-                reviewVisible = false
-                return
-            }
-            val newParcel = ParcelEntry(UUID.randomUUID().toString(), finalCode, finalCarrier)
-            val updated = batch + newParcel
             try {
-                saveBatch(updated)
-                audit("PAKET_HINZUGEFÜGT", newParcel, "$reviewSource bestätigt")
-                batch = updated
-                selectedIds = selectedIds + newParcel.id
-                code = ""
-                carrier = ""
-                confirmed = false
-                reviewVisible = false
-                status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
+                val scannerOptions = GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(
+                        Barcode.FORMAT_CODE_128,
+                        Barcode.FORMAT_CODE_39,
+                        Barcode.FORMAT_CODE_93,
+                        Barcode.FORMAT_CODABAR,
+                        Barcode.FORMAT_EAN_13,
+                        Barcode.FORMAT_EAN_8,
+                        Barcode.FORMAT_ITF,
+                        Barcode.FORMAT_UPC_A,
+                        Barcode.FORMAT_UPC_E,
+                        Barcode.FORMAT_QR_CODE,
+                        Barcode.FORMAT_DATA_MATRIX,
+                        Barcode.FORMAT_PDF417,
+                        Barcode.FORMAT_AZTEC
+                    )
+                    .enableAutoZoom()
+                    .build()
+                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
+                    .addOnSuccessListener { result ->
+                        val scanned = result.rawValue.orEmpty()
+                        val scanSource = when (result.format) {
+                            Barcode.FORMAT_QR_CODE -> "QR-Code"
+                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+                            Barcode.FORMAT_PDF417 -> "PDF417"
+                            Barcode.FORMAT_AZTEC -> "Aztec"
+                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
+                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+                            Barcode.FORMAT_ITF -> "Barcode:ITF"
+                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
+                            else -> "Barcode:OTHER"
+                        }
+                        if (scanned.isNotBlank()) {
+                            reviewParcel(scanned, source = scanSource)
+                        } else {
+                            scanNextAfterSave = false
+                            status = "Kein Barcode gelesen. Die Scanfolge wurde pausiert."
+                        }
+                    }
+                    .addOnCanceledListener {
+                        scanNextAfterSave = false
+                        status = if (continuousScanEnabled) {
+                            "Fortlaufender Scan pausiert."
+                        } else {
+                            "Scan abgebrochen."
+                        }
+                    }
+                    .addOnFailureListener {
+                        scanNextAfterSave = false
+                        status = "Scanner nicht verfügbar. Nummer manuell eingeben."
+                    }
             } catch (_: Exception) {
-                status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
+                scanNextAfterSave = false
+                status = "Scanner nicht verfügbar. Nummer manuell eingeben."
+            }
+        }
+
+        LaunchedEffect(scanNextAfterSave, reviewVisible) {
+            if (scanNextAfterSave && !reviewVisible) {
+                scanNextAfterSave = false
+                launchScanner()
             }
         }
 
@@ -595,7 +813,7 @@ class MainActivity : ComponentActivity() {
                             Surface(onClick = { activePage = page }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
                                 color = if (activePage == page) Gold.copy(alpha = 0.16f) else Panel,
                                 border = androidx.compose.foundation.BorderStroke(if (activePage == page) 2.dp else 1.dp, tint)) {
-                                Text(when(page) { "SENDUNGEN" -> "LISTE"; "PORTAL" -> "PORTAL"; "DRUCKEN" -> "DRUCK"; "MEHR" -> "EINST."; else -> page },
+                                Text(when(page) { "SENDUNGEN" -> "LISTE"; "DRUCKEN" -> "DRUCK"; "MEHR" -> "EINST."; else -> page },
                                     Modifier.padding(vertical = 12.dp), color = tint, fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
@@ -664,53 +882,39 @@ class MainActivity : ComponentActivity() {
                     if (activePage == "ANNAHME") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
                         Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = {
-                            try {
-                                val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                                    .setBarcodeFormats(
-                                        Barcode.FORMAT_CODE_128,
-                                        Barcode.FORMAT_CODE_39,
-                                        Barcode.FORMAT_CODE_93,
-                                        Barcode.FORMAT_CODABAR,
-                                        Barcode.FORMAT_EAN_13,
-                                        Barcode.FORMAT_EAN_8,
-                                        Barcode.FORMAT_ITF,
-                                        Barcode.FORMAT_UPC_A,
-                                        Barcode.FORMAT_UPC_E,
-                                        Barcode.FORMAT_QR_CODE,
-                                        Barcode.FORMAT_DATA_MATRIX,
-                                        Barcode.FORMAT_PDF417,
-                                        Barcode.FORMAT_AZTEC
-                                    )
-                                    .enableAutoZoom()
-                                    .build()
-                                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
-                                    .addOnSuccessListener { result ->
-                                        val scanned = result.rawValue.orEmpty()
-                                        val scanSource = when (result.format) {
-                                            Barcode.FORMAT_QR_CODE -> "QR-Code"
-                                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-                                            Barcode.FORMAT_PDF417 -> "PDF417"
-                                            Barcode.FORMAT_AZTEC -> "Aztec"
-                                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
-                                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-                                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-                                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
-                                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
-                                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-                                            Barcode.FORMAT_ITF -> "Barcode:ITF"
-                                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
-                                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-                                            else -> "Barcode:OTHER"
-                                        }
-                                        if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
-                                    }
-                                    .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                            } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                        }, enabled = vaultError == null, modifier = Modifier.fillMaxWidth(),
+                        Text("Eindeutig formatverifizierte Barcodes werden direkt gespeichert. Mehrdeutige Codes und manuelle Eingaben prüfst du kurz. Der fortlaufende Modus startet danach automatisch den nächsten Scan.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("FORTLAUFEND SCANNEN", color = Gold, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Nach jedem gespeicherten Paket automatisch weiter. Bei Unklarheit pausiert der Ablauf.",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Switch(
+                                checked = continuousScanEnabled,
+                                onCheckedChange = { enabled ->
+                                    continuousScanEnabled = enabled
+                                    if (!enabled) scanNextAfterSave = false
+                                },
+                                enabled = vaultError == null
+                            )
+                        }
+                        Button(
+                            onClick = { launchScanner() },
+                            enabled = vaultError == null,
+                            modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("KAMERA ÖFFNEN · QR / PAKETAUFKLEBER", fontWeight = FontWeight.Bold) }
+                        ) {
+                            Text(
+                                if (continuousScanEnabled) "SCAN STARTEN · FORTLAUFEND" else "KAMERA ÖFFNEN · QR / PAKETAUFKLEBER",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
@@ -1030,6 +1234,11 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (activePage == "SENDUNGEN") {
+                    if (handoverQueue.isNotEmpty()) {
+                        OutlinedButton(onClick = { activePage = "HANDOVER" }, modifier = Modifier.fillMaxWidth()) {
+                            Text("OFFENE PARTNERÜBERGABEN · ${handoverQueue.size}")
+                        }
+                    }
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -1045,7 +1254,6 @@ class MainActivity : ComponentActivity() {
                     val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
                     OutlinedButton(onClick = {
                         selectedIds = if (allSelected) emptySet() else batch.map { it.id }.toSet()
-                        selectedHandoffReady = false
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (allSelected) "AUSWAHL AUFHEBEN" else "ALLE AUSWÄHLEN")
                     }
@@ -1083,7 +1291,6 @@ class MainActivity : ComponentActivity() {
                                                 checked = item.id in selectedIds,
                                                 onCheckedChange = { checked ->
                                                     selectedIds = if (checked) selectedIds + item.id else selectedIds - item.id
-                                                    selectedHandoffReady = false
                                                 }
                                             )
                                             Column(Modifier.weight(1f)) {
@@ -1097,6 +1304,7 @@ class MainActivity : ComponentActivity() {
                                                     onDismissRequest = { itemMenuExpanded = false }
                                                 ) {
                                                     DropdownMenuItem(
+                                                        enabled = !PartnerHandoverRules.isQueued(handoverQueue, item.id),
                                                         text = { Text("Bearbeiten") },
                                                         onClick = {
                                                             itemMenuExpanded = false
@@ -1107,6 +1315,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     )
                                                     DropdownMenuItem(
+                                                        enabled = !PartnerHandoverRules.isQueued(handoverQueue, item.id),
                                                         text = { Text("Entfernen") },
                                                         onClick = {
                                                             itemMenuExpanded = false
@@ -1119,7 +1328,6 @@ class MainActivity : ComponentActivity() {
                                                                     warehouseEntries = warehouseEntries - item.id
                                                                     confirmed = false
                                                                     selectedIds = selectedIds - item.id
-                                                                    selectedHandoffReady = false
                                                                     status = "Paket sicher aus dem verschlüsselten Bestand entfernt."
                                                                 }
                                                                 .onFailure {
@@ -1142,75 +1350,38 @@ class MainActivity : ComponentActivity() {
                             Text("IM BUSINESSPORTAL FORTFAHREN · ${selectedParcels.size}", fontWeight = FontWeight.Bold)
                         }
                     }
-                    if (activePage == "PORTAL") {
+                    if (activePage == "HANDOVER") {
                         TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
-                        Text("ANBIETERPORTAL", color = Gold, fontWeight = FontWeight.Bold)
-                        Text("Das Geschäftskundenportal wird extern geöffnet. Versandaufträge werden dort manuell erstellt; TRAKUNA führt keine Buchung im Namen des Herstellers aus.", color = TextMain)
-                        if (selectedParcels.isEmpty()) {
-                            Text("Keine Pakete ausgewählt.")
-                            OutlinedButton(onClick = { activePage = "SENDUNGEN" }, modifier = Modifier.fillMaxWidth()) {
-                                Text("ZURÜCK ZUR LISTE")
-                            }
-                        } else {
-                            Text("${selectedParcels.size} Paket(e) · ${selectedParcels.map { it.carrier }.distinct().size} Anbieter", color = Gold)
-                            ParcelBatchRules.groupByPartner(selectedParcels).forEach { (partner, parcels) ->
-                                OutlinedButton(onClick = {
-                                    // Opening a portal is not proof of parcel processing.
-                                    // Keep the selection until the employee explicitly changes it.
-                                    openProviderPortal(partner, parcels)
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
-                                }
-                                val copiedCount = parcels.count { it.id in copiedParcelIds }
-                                val nextParcel = parcels.firstOrNull { it.id !in copiedParcelIds }
-                                Text(
-                                    "NUMMERNKOPIE · $copiedCount / ${parcels.size}",
-                                    color = SteelGray,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                Text(
-                                    "Es wird immer nur eine Sendungsnummer kopiert – ausschließlich nach deinem Tastendruck. Danach im Partnerportal einfügen und dort manuell bearbeiten.",
-                                    color = TextMuted,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Button(
-                                    onClick = {
-                                        val parcelToCopy = nextParcel
-                                        if (parcelToCopy == null) {
-                                            status = "Alle Sendungsnummern für $partner wurden bereits in dieser Sitzung kopiert. Das bestätigt keine Verarbeitung im Portal."
-                                        } else {
-                                            runCatching {
-                                                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                                                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcelToCopy.code))
-                                                copiedParcelIds = copiedParcelIds + parcelToCopy.id
-                                                audit("SENDUNGSNUMMER_IN_ZWISCHENABLAGE", parcelToCopy, "Manuell angefordert; $partner")
-                                                status = "$partner · Nummer ${copiedCount + 1}/${parcels.size} kopiert. Jetzt im Partnerportal einfügen und manuell bearbeiten; danach die nächste Nummer kopieren."
-                                            }.onFailure {
-                                                status = "Die Sendungsnummer konnte nicht in die Zwischenablage kopiert werden."
-                                            }
+                        Text("PARTNER-ÜBERGABE", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("TRAKUNA bleibt im Hintergrund. Öffne das passende Partnerportal und kopiere die Nummern nacheinander. Nach dem Einfügen in der Partner-App bleibt jede Sendung offen, bis eine echte Systembestätigung eintrifft.", color = TextMain)
+                        Text("${handoverQueue.size} Sendung(en) in der Warteschlange · ${handoverQueue.count { it.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }} Bestätigung(en) ausstehend", color = Copper)
+                        if (handoverGroups.isEmpty()) Text("Keine aktiven Sendungen in der Warteschlange.")
+                        handoverGroups.forEach { (partner, entries) ->
+                            val partnerParcels = entries.map { it.second }
+                            val readyCount = entries.count { it.first.stage == PartnerHandoverRules.READY_TO_COPY }
+                            val waitingCount = entries.count { it.first.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }
+                            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(partner.uppercase(Locale.ROOT), color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("$readyCount bereit zum Kopieren · $waitingCount warten auf Partnerbestätigung", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(onClick = { openProviderPortal(partner, partnerParcels) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("$partner-PORTAL ÖFFNEN")
+                                    }
+                                    Button(onClick = { copyNextForPartner(partner, reopenPortal = true, partnerParcels = partnerParcels) }, enabled = readyCount > 0, modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = TextMain)) {
+                                        Text("NÄCHSTE NUMMER KOPIEREN & PORTAL ÖFFNEN")
+                                    }
+                                    entries.filter { it.first.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }.forEach { (_, parcel) ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("${parcel.code} · Bestätigung ausstehend", modifier = Modifier.weight(1f), color = Copper, style = MaterialTheme.typography.bodySmall)
+                                            TextButton(onClick = { copyAgain(parcel) }) { Text("ERNEUT KOPIEREN") }
                                         }
-                                    },
-                                    enabled = nextParcel != null && vaultError == null,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(if (nextParcel == null) "ALLE NUMMERN KOPIERT" else "NÄCHSTE NUMMER KOPIEREN")
-                                }
-                                if (copiedCount > 0) {
-                                    TextButton(onClick = {
-                                        copiedParcelIds = copiedParcelIds - parcels.map { it.id }.toSet()
-                                        status = "Kopierfolge für $partner zurückgesetzt. Es wurde nichts im Partnerportal geändert."
-                                    }) { Text("KOPIERFOLGE NEU STARTEN") }
+                                    }
                                 }
                             }
-                            TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
                         }
+                        Text("WICHTIG: Kopieren, Einfügen, Portalöffnung und Absenden sind keine Bestätigung. TRAKUNA bietet hier absichtlich keine manuelle Erledigt-Schaltfläche. Erst ein verifizierter Rücklauf des Partners darf den Auftrag abschließen.", color = Copper, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (activePage == "DRUCKEN") {
-                        TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
-                        OutlinedButton(onClick = { runCatching { startActivity(Intent(Settings.ACTION_PRINT_SETTINGS)) }.onFailure { status = "Android-Druckeinstellungen konnten nicht geöffnet werden." } }, modifier = Modifier.fillMaxWidth()) { Text("DRUCKDIENSTE ÖFFNEN", color = ElectricBlue) }
-                        if (printMessage.isNotBlank()) Text(printMessage, color = Copper)
-                    }
-                    if (activePage == "MEHR") { Text("TRAKUNA · LOKALE DATEN", color = Gold, fontWeight = FontWeight.Bold); Text("Paketdaten und Verlauf bleiben lokal auf diesem Gerät.", color = Copper) }
                     if (selectedConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { selectedConfirmVisible = false },
@@ -1221,25 +1392,11 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text("Anschließend öffnest du je Anbieter das Geschäftskundenportal. Die Verarbeitung erfolgt dort manuell; TRAKUNA erhält keine automatische Bestätigung.")
+                                    Text("TRAKUNA speichert eine verschlüsselte Übergabewarteschlange. Die Nummern werden einzeln in die Zwischenablage kopiert; die Partner-App muss sie manuell übernehmen. Ohne verifizierte Systemrückmeldung bleibt jede Sendung offen.")
                                 }
                             },
                             confirmButton = {
-                                TextButton(onClick = {
-                                    selectedConfirmVisible = false
-                                    copiedParcelIds = emptySet()
-                                    val grouped = ParcelBatchRules.groupByPartner(selectedParcels)
-                                    if (grouped.size == 1) {
-                                        val (partner, parcels) = grouped.entries.first()
-                                        openProviderPortal(partner, parcels)
-                                        // TEST ONLY: the selected parcel group is used only as simulation input.
-                                        selectedHandoffReady = true
-                                        activePage = "PORTAL"
-                                    } else {
-                                        selectedHandoffReady = true
-                                        activePage = "PORTAL"
-                                    }
-                                }) { Text("PORTALE ANZEIGEN") }
+                                TextButton(onClick = { startHandoverQueue() }) { Text("ÜBERGABE VORBEREITEN") }
                             },
                             dismissButton = {
                                 Row {
@@ -1292,7 +1449,7 @@ class MainActivity : ComponentActivity() {
                         val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
                         val providerOptions = orderedCandidates + providers.filterNot { it in orderedCandidates }
                         AlertDialog(
-                            onDismissRequest = { reviewVisible = false },
+                            onDismissRequest = { reviewVisible = false; scanNextAfterSave = false },
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1357,10 +1514,21 @@ class MainActivity : ComponentActivity() {
                                 ) { Text("BESTÄTIGEN") }
                             },
                             dismissButton = {
-                                TextButton(onClick = {
-                                    reviewVisible = false
-                                    status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
-                                }) { Text("ABBRECHEN") }
+                                Row {
+                                    if (continuousScanEnabled) {
+                                        TextButton(onClick = {
+                                            continuousScanEnabled = false
+                                            scanNextAfterSave = false
+                                            reviewVisible = false
+                                            status = "Fortlaufender Scan beendet. Die Sendung wurde nicht hinzugefügt."
+                                        }) { Text("STOPP") }
+                                    }
+                                    TextButton(onClick = {
+                                        reviewVisible = false
+                                        scanNextAfterSave = false
+                                        status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
+                                    }) { Text("ABBRECHEN") }
+                                }
                             }
                         )
                     }

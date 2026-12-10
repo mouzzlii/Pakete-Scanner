@@ -9,6 +9,7 @@ on:
     branches:
       - fix/gls-shipit-austria-matrix-rebuild-2026-11-30
       - feature/trakuna-beta-separate-app-carrier-label-print-2026-11-30
+      - feat/trakuna-beta-encrypted-vault-migration-2026-12-10
   workflow_dispatch:
 
 permissions:
@@ -37,6 +38,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Encrypted vault and handover instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: gradle connectedDebugAndroidTest
       - name: Unit tests, lint and Beta APK
         run: |
           gradle testDebugUnitTest
@@ -55,12 +73,12 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='at.trakuna.beta' versionCode='41' versionName='3.3.0-beta.3'"
+          echo "$BADGING" | grep -F "package: name='at.trakuna.beta' versionCode='43' versionName='3.3.0-beta.5'"
           echo "$BADGING" | grep -F "application-label:'TRAKUNA Beta'"
       - name: Upload Beta APK
         uses: actions/upload-artifact@v4
         with:
-          name: TRAKUNA-Beta-3.3.0-beta.3
+          name: TRAKUNA-Beta-3.3.0-beta.5
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
