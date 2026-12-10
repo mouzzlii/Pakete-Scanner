@@ -285,12 +285,16 @@ class MainActivity : ComponentActivity() {
                 signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
         }.getOrDefault(false)
         val pageCount = readPdfPageCount(file)
-        if (!validPdf || pageCount == null) {
-            printMessage = "Etikett ist kein lesbares PDF. Druckauftrag wurde nicht gestartet."
+        if (!validPdf || pageCount == null || pageCount != record.pageCount) {
+            printMessage = "Etikett ist kein lesbares PDF oder die archivierte Seitenzahl stimmt nicht. Druckauftrag wurde nicht gestartet."
             auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "PDF-Prüfung fehlgeschlagen")
             return
         }
-        val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull() ?: "Herstelleretikett"
+        val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull()
+        if (selectedCarrier == null) {
+            printMessage = "Druck gesperrt: Ein Hersteller-PDF darf nur Sendungen eines Paketdienstes enthalten."
+            return
+        }
         try {
             val printManager = getSystemService(PRINT_SERVICE) as PrintManager
             printManager.print(
@@ -1058,6 +1062,9 @@ class MainActivity : ComponentActivity() {
                     }
                     if (activePage == "DRUCKEN") {
                         Text("ORIGINAL-ETIKETTENARCHIV", color = Gold, fontWeight = FontWeight.Bold)
+                        if (printMessage.isNotBlank()) {
+                            Text(printMessage, color = ElectricBlue, style = MaterialTheme.typography.bodySmall)
+                        }
                         Text(
                             "Jedes Hersteller-PDF bleibt unverändert und separat gespeichert. Vor dem Druck muss jede Seite ausdrücklich genau einer Sendung zugeordnet werden. Die Seitenanzahl allein erzeugt niemals eine Zuordnung.",
                             color = TextMuted,
