@@ -52,6 +52,16 @@ class PartnerLabelArchiveRulesTest {
     }
 
     @Test
+    fun explicitMappingCanBeCorrectedWithoutChangingTheOriginalFile() {
+        val original = label()
+        val first = PartnerLabelArchiveRules.assignPages(listOf(original), original.id, listOf("parcel-a"))
+        val corrected = PartnerLabelArchiveRules.assignPages(first, original.id, listOf("parcel-b"))
+        PartnerLabelArchiveRules.validateUpdate(first, corrected)
+        assertEquals("partner-label-label-1.pdf", corrected.single().fileName)
+        assertEquals(listOf("parcel-b"), corrected.single().pageParcelIds)
+    }
+
+    @Test
     fun archiveIsAppendOnlyAndAssignedMappingsAreImmutable() {
         val first = label()
         val second = label("label-2")
