@@ -1,13 +1,13 @@
 # TRAKUNA Partner-Handover und Systembestätigung
 
-## Verhalten der Beta 3.3.0-beta.4
+## Verhalten der Beta 3.3.0-beta.5
 
 - Ausgewählte Sendungen werden als Warteschlange im verschlüsselten lokalen Vault gespeichert.
 - Die Warteschlange bleibt beim Wechsel in eine Partner-App und nach einem Prozessneustart erhalten.
 - Pro Paketdienst kann das offizielle Portal geöffnet werden.
 - Ein Mitarbeiter kopiert jeweils bewusst die nächste Sendungsnummer. TRAKUNA schreibt nicht unbemerkt in die Zwischenablage und kann fremde App-Eingabefelder nicht direkt befüllen.
-- Nach dem Kopieren erhält der Eintrag den Status WAITING_FOR_PARTNER_CONFIRMATION.
-- Solange ein Eintrag in der Warteschlange liegt, kann die Sendung nicht bearbeitet oder entfernt werden.
+- Nach dem Kopieren erhält der Eintrag den Status WAITING_FOR_PARTNER_CONFIRMATION. Lokal ist nur der monotone Übergang READY_TO_COPY → WAITING_FOR_PARTNER_CONFIRMATION erlaubt; wartende Einträge können nicht zurückgesetzt oder umdatiert werden. Neue Einträge starten immer in READY_TO_COPY.
+- Solange ein Eintrag in der Warteschlange liegt, kann die Sendung nicht bearbeitet oder entfernt werden. Die Warteschlange selbst ist append-only: Einträge dürfen lokal weder gelöscht noch umsortiert werden.
 - Es gibt bewusst keine manuelle Schaltfläche „Erledigt“.
 
 ## Verbindliche Bestätigungsregel
@@ -21,4 +21,4 @@ Die sechs Partner liefern derzeit keine in dieser Beta integrierte, verifizierte
 
 ## Vault-Format und Downgrade
 
-Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 2. Beta 3.3.0-beta.4 kann vorhandene Schema-1-Bestände lesen und schreibt bei der ersten Änderung Schema 2. Nach dem Speichern der Warteschlange darf nicht auf Beta 3.3.0-beta.3 oder älter zurückgestuft werden; diese Versionen kennen Schema 2 nicht.
+Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 2. Beta 3.3.0-beta.5 kann vorhandene Schema-1-Bestände lesen und schreibt bei der ersten Änderung Schema 2. Nach dem Speichern der Warteschlange darf nicht auf Beta 3.3.0-beta.3 oder älter zurückgestuft werden; diese Versionen kennen Schema 2 nicht.

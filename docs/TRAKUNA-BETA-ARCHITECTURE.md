@@ -81,3 +81,13 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 - Der Modus kann jederzeit ausgeschaltet werden; bei einem offenen Prüfdialog steht eine eigene Stoppaktion zur Verfügung.
 - Der Google Code Scanner liefert weiterhin einen Code je Aufruf. Der automatische Neustart spart Bedienhandlungen, ist aber keine dauerhafte Live-Mehrfachkamera. Es werden keine neue Kamera-Berechtigung, Hintergrund-Scans oder automatischen Zwischenablageaktionen eingeführt.
 - Der automatische Speicherschritt wird durch Unit-Tests der Entscheidungsregeln abgesichert. Emulator-/CI-Ergebnisse und der reale Pixel-10-Pro-Test sind getrennte Abnahmen.
+
+
+## Partner-Warteschlange – monotone Zustandsübergänge (Beta 3.3.0-beta.5)
+
+- Der verschlüsselte Vault erzwingt append-only Updates und erhält die Reihenfolge bestehender Übergaben.
+- Neue Einträge beginnen ausschließlich in `READY_TO_COPY` mit Zeitstempel 0.
+- Ein bestehender Eintrag darf lokal einmalig von `READY_TO_COPY` nach `WAITING_FOR_PARTNER_CONFIRMATION` wechseln. Ein wartender Eintrag darf weder entfernt, umsortiert, zurückgesetzt noch lokal umdatiert werden.
+- Der Vault verweigert das Löschen oder Zurücksetzen der Warteschlange auch nach einem App-Neustart. Die Sendung bleibt zusätzlich gegen Bearbeiten und Entfernen gesperrt.
+- Ein späterer Abschluss benötigt einen verifizierten Partner-Rückkanal und eine eigene, geprüfte Zustands-/Archivierungsregel; ein lokaler Klick kann die Sperre nicht aufheben.
+- Unit- und Android-Instrumentierungstests prüfen Append-only, Reihenfolge, erlaubten Übergang, Neustartpersistenz sowie verweigerte Entfernung und Rücksetzung.
