@@ -62,7 +62,7 @@ class PartnerLabelArchiveRulesTest {
     }
 
     @Test
-    fun archiveIsAppendOnlyAndAssignedMappingsAreImmutable() {
+    fun archiveIsAppendOnlyAndDoesNotAllowUnmappingToEmpty() {
         val first = label()
         val second = label("label-2")
         PartnerLabelArchiveRules.validateUpdate(listOf(first), listOf(first, second))
