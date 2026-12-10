@@ -44,6 +44,7 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 - Die Migration liest trakuna-parcels-v2.txt (Datei- und Cache-Verzeichnis), trakuna-warehouse-v1.tsv, trakuna-history-v1.log und die bisherige Lager-Aktivierung. Quelldateien werden erst nach erfolgreichem Vault-Read-back und gesetztem Migrationsmarker entfernt.
 - Ein Migrationsmarker verhindert, dass nach späterem Verlust des Vaults veraltete Klartextdateien als aktueller Bestand zurückgespielt werden.
 - Beschädigte/ungültige Quelldaten, ein beschädigter Vault oder ein fehlender Schlüssel sperren den Bestand. Die App zeigt den Bestand ausdrücklich nicht als leer an.
+- Nach erfolgreicher Migration darf nicht auf Beta 3.3.0-beta.2 oder älter zurückgestuft werden; diese Versionen kennen das Vault-Format nicht. Die Daten bleiben im Vault erhalten, sind in alten Builds aber nicht lesbar.
 - Audit-Verlauf speichert keine Sendungsnummern; ältere Audit-Zeilen werden vor der Migration bereinigt.
 - Hersteller-PDFs bleiben separat im privaten App-Speicher und werden nicht in den Vault oder eine Cloud synchronisiert.
 
