@@ -21,9 +21,9 @@ Die sechs Partner liefern derzeit keine in dieser Beta integrierte, verifizierte
 
 ## Vault-Format und Downgrade
 
-Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 3. Beta 3.3.0-beta.6 kann vorhandene Schema-1-Bestände lesen und schreibt bei der ersten Änderung Schema 3. Nach dem Speichern der Warteschlange darf nicht auf Beta 3.3.0-beta.3 oder älter zurückgestuft werden; diese Versionen kennen Schema 2 nicht.
+Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 3. Beta 3.3.0-beta.7 kann vorhandene Schema-1- und Schema-2-Bestände lesen und schreibt bei der ersten Änderung Schema 3. Nach dem Schreiben von Schema 3 darf nicht auf Beta 3.3.0-beta.6 oder älter zurückgestuft werden; diese Versionen kennen das neue Etikettenarchivformat nicht.
 
-## Schnellere Bedienung (Beta 3.3.0-beta.6)
+## Schnellere Bedienung (Beta 3.3.0-beta.7)
 
 - Die Sammelliste unterstützt eine filterbewusste Auswahl sichtbarer Sendungen und eine Ein-Klick-Auswahl je Paketdienst.
 - Bereits in der Partnerwarteschlange befindliche Sendungen können nicht erneut ausgewählt werden.
