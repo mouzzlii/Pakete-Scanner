@@ -51,6 +51,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal fun LiveBarcodeScannerDialog(
     enabled: Boolean,
     paused: Boolean,
+    resumeToken: Int,
     onResume: () -> Unit,
     onDetected: (String, String) -> Unit,
     onMultipleDetected: () -> Unit,
@@ -125,7 +126,7 @@ internal fun LiveBarcodeScannerDialog(
                     val pausedGate = remember { AtomicBoolean(!enabled) }
                     val lastValue = remember { arrayOf("") }
                     val lastAt = remember { longArrayOf(0L) }
-                    LaunchedEffect(enabled) { pausedGate.set(!enabled) }
+                    LaunchedEffect(enabled, resumeToken) { pausedGate.set(!enabled) }
 
                     AndroidView(
                         factory = { previewView },
