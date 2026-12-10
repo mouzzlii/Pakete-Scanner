@@ -38,6 +38,8 @@ class BetaEncryptedVaultInstrumentedTest {
         clearFile(auditFile)
         context.getSharedPreferences("trakuna-warehouse", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        context.getSharedPreferences("trakuna-beta-vault-meta", Context.MODE_PRIVATE)
+            .edit().clear().commit()
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (keyStore.containsAlias("at.trakuna.beta.local.vault.v1")) {
             keyStore.deleteEntry("at.trakuna.beta.local.vault.v1")
@@ -112,6 +114,33 @@ class BetaEncryptedVaultInstrumentedTest {
         }
         assertTrue(parcelsFile.isFile)
         assertFalse(vaultFile.readText(Charsets.UTF_8).contains("STALE123456"))
+    }
+
+    @Test
+    fun missingVaultAfterCommittedMigrationNeverFallsBackToStalePlaintext() {
+        val initial = BetaEncryptedVault(context)
+        assertTrue(initial.initialize())
+        initial.saveBatch(listOf(ParcelEntry("current", "CURRENT12345", "GLS")))
+        assertTrue(vaultFile.delete())
+
+        parcelsFile.writeText("stale\tSTALE123456\tDPD\n", Charsets.UTF_8)
+        val missing = BetaEncryptedVault(context)
+        assertFalse(missing.initialize())
+        assertNotNull(missing.storageError())
+        assertTrue(parcelsFile.isFile)
+        assertThrows(IllegalStateException::class.java) { missing.loadBatch() }
+    }
+
+    @Test
+    fun migratesParcelFileFromLegacyCacheDirectory() {
+        val cachedLegacy = File(context.cacheDir, "trakuna-parcels-v2.txt")
+        cachedLegacy.writeText("cache-1\tCACHE1234567\tHermes\n", Charsets.UTF_8)
+
+        val vault = BetaEncryptedVault(context)
+        assertTrue(vault.initialize())
+        assertEquals(listOf(ParcelEntry("cache-1", "CACHE1234567", "Hermes")), vault.loadBatch())
+        assertFalse(cachedLegacy.exists())
+        assertTrue(vaultFile.isFile)
     }
 
     @Test
