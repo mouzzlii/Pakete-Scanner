@@ -1,6 +1,6 @@
 # TRAKUNA Partner-Handover und Systembestätigung
 
-## Verhalten der Beta 3.3.0-beta.6
+## Verhalten der Beta 3.3.0-beta.7
 
 - Ausgewählte Sendungen werden als Warteschlange im verschlüsselten lokalen Vault gespeichert.
 - Die Warteschlange bleibt beim Wechsel in eine Partner-App und nach einem Prozessneustart erhalten.
@@ -21,7 +21,7 @@ Die sechs Partner liefern derzeit keine in dieser Beta integrierte, verifizierte
 
 ## Vault-Format und Downgrade
 
-Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 2. Beta 3.3.0-beta.6 kann vorhandene Schema-1-Bestände lesen und schreibt bei der ersten Änderung Schema 2. Nach dem Speichern der Warteschlange darf nicht auf Beta 3.3.0-beta.3 oder älter zurückgestuft werden; diese Versionen kennen Schema 2 nicht.
+Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 3. Beta 3.3.0-beta.6 kann vorhandene Schema-1-Bestände lesen und schreibt bei der ersten Änderung Schema 3. Nach dem Speichern der Warteschlange darf nicht auf Beta 3.3.0-beta.3 oder älter zurückgestuft werden; diese Versionen kennen Schema 2 nicht.
 
 ## Schnellere Bedienung (Beta 3.3.0-beta.6)
 
@@ -29,3 +29,12 @@ Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 
 - Bereits in der Partnerwarteschlange befindliche Sendungen können nicht erneut ausgewählt werden.
 - Nach erfolgreicher Übergabe wird die Auswahl geleert.
 - Die erste Nummer öffnet das Anbieterportal; weitere Nummern werden kopiert, ohne das Portal erneut zu öffnen. Der Mitarbeiter kann in derselben Portalsitzung bleiben.
+
+
+## Original-Etikettenarchiv (Beta 3.3.0-beta.7)
+
+- Original-PDFs werden separat archiviert; ein neuer Import löscht keine früheren Etiketten.
+- Metadaten und Seitenzuordnungen liegen im verschlüsselten Vault (Schema 3).
+- Vor dem Druck muss jede Seite manuell einer Sendung zugeordnet werden; Seitenzahl und Listenreihenfolge erzeugen keine automatische Zuordnung.
+- Nur Sendungen desselben Paketdienstes können in einem PDF gruppiert werden. Unvollständige Zuordnungen sperren den Druck.
+- Das Original-PDF wird unverändert übergeben. Die Zuordnung ist kein Druck- oder Partnerbestätigungsnachweis.
