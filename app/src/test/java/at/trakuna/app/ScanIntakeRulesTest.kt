@@ -39,6 +39,21 @@ class ScanIntakeRulesTest {
 
 
     @Test
+    fun twelveDigitGlsCode128StaysInReviewBecauseItOverlapsOtherCarriers() {
+        val raw = "206200100109"
+        val source = "Barcode:CODE_128"
+        val match = CarrierCodeMatcher.resolvePayload(raw, source)
+        assertEquals(CarrierPayloadMatch("GLS", raw), match)
+        val verified = match != null &&
+            CarrierCodeMatcher.isAutoAcceptableMatch(raw, source, match)
+        assertFalse(verified)
+        assertEquals(
+            ScanIntakeDecision.REVIEW,
+            ScanIntakeRules.decide(verified, false, false, false)
+        )
+    }
+
+    @Test
     fun autoAddsVerifiedGlsPrimary2dTrackId() {
         val raw = "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001"
         val source = "DataMatrix"
