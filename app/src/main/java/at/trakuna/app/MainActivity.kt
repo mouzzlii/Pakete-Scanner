@@ -3,6 +3,8 @@ package at.trakuna.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.graphics.pdf.PdfRenderer
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -279,7 +281,8 @@ class MainActivity : ComponentActivity() {
             "PARTNER_WARTESCHLANGE_GESTARTET" to "Partnerwarteschlange vorbereitet",
             "PARTNER_NUMMER_IN_ZWISCHENABLAGE" to "Sendungsnummer in Zwischenablage kopiert",
             "PARTNER_NUMMER_ERNEUT_KOPIERT" to "Sendungsnummer erneut kopiert",
-            "LISTE_GELEERT" to "Paket aus abgeschlossener Liste geleert",
+            "SENDUNGSNUMMER_IN_ZWISCHENABLAGE" to "Sendungsnummer auf Tastendruck kopiert",
+            "LISTE_GELEERT" to "Sendung aus Liste entfernt",
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
             "DRUCKAUFTRAG_GESTARTET" to "Druckauftrag gestartet",
             "DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN" to "Datei an Android-Druckdienst übergeben",
@@ -297,7 +300,7 @@ class MainActivity : ComponentActivity() {
                 if (parts[5].isNotBlank()) append("\nInfo: ").append(parts[5])
             }
         }
-        return "TRAKUNA – Paketverlauf\nExportiert: ${dateFormat.format(java.util.Date())}\n\n" +
+        return "TRAKUNA – Arbeitsverlauf\nExportiert: ${dateFormat.format(java.util.Date())}\n\n" +
             if (rows.isEmpty()) "Keine lesbaren Ereignisse vorhanden." else rows.joinToString("\n\n")
     }
 
@@ -386,6 +389,8 @@ class MainActivity : ComponentActivity() {
         var warehouseStatus by remember { mutableStateOf("EINGELAGERT") }
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
+        // Clipboard handoff is deliberately user-triggered and advances one parcel at a time.
+        var copiedParcelIds by remember { mutableStateOf(setOf<String>()) }
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
         var selectedHandoffReady by remember { mutableStateOf(false) }
@@ -631,16 +636,54 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("TRAKUNA ${BuildConfig.VERSION_NAME}", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("TRAKUNA", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
                                 Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
+                                Text("PAKETSHOP EDITION · ÖSTERREICH", fontSize = 9.sp, fontWeight = FontWeight.Medium, color = TextMuted)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Gold.copy(alpha = 0.14f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.55f))
+                            ) {
+                                Text("BETA", modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
+                            Spacer(Modifier.weight(1f))
+                            Text("v${BuildConfig.VERSION_NAME}", fontSize = 10.sp, color = TextMuted)
+                        }
                         Text(
                             "Scannen. Sicher zuordnen. Anbieterweise übergeben.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextMain
                         )
+                    }
+                    // Compact live overview; hidden when storage is locked so a failed read
+                    // can never be mistaken for a genuinely empty parcel list.
+                    if (vaultError == null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                Triple("PAKETE", batch.size.toString(), Gold),
+                                Triple("AUSGEWÄHLT", selectedParcels.size.toString(), ElectricBlue),
+                                Triple("PARTNER", batch.map { it.carrier }.distinct().size.toString(), Copper)
+                            ).forEach { metric ->
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Panel,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, metric.third.copy(alpha = 0.35f))
+                                ) {
+                                    Column(Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(metric.first, color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(metric.second, color = metric.third, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
                     }
                     // Keep the persistent navigation to three primary destinations.
                     // Portal and print are contextual workflow screens, not permanent tabs.
@@ -674,7 +717,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "START") {
-                        Text("WAS MÖCHTEST DU TUN?", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("DEIN PAKETSHOP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Wähle deinen nächsten Arbeitsschritt.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         Surface(
                             onClick = { activePage = "ANNAHME" },
                             modifier = Modifier.fillMaxWidth(),
@@ -925,11 +969,11 @@ class MainActivity : ComponentActivity() {
                     OutlinedButton(onClick = {
                         val share = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA – Paketliste")
+                            putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA – Arbeitsverlauf")
                             putExtra(Intent.EXTRA_TEXT, exportHistory())
                         }
                         startActivity(Intent.createChooser(share, "Paketliste exportieren"))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("ARBEITSVERLAUF EXPORTIEREN") }
                     }
                     if (activePage == "PARTNERPORTALE") {
                         TextButton(onClick = { activePage = "MEHR" }) {
@@ -1255,6 +1299,46 @@ class MainActivity : ComponentActivity() {
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
                                 }
+                                val copiedCount = parcels.count { it.id in copiedParcelIds }
+                                val nextParcel = parcels.firstOrNull { it.id !in copiedParcelIds }
+                                Text(
+                                    "NUMMERNKOPIE · $copiedCount / ${parcels.size}",
+                                    color = SteelGray,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    "Es wird immer nur eine Sendungsnummer kopiert – ausschließlich nach deinem Tastendruck. Danach im Partnerportal einfügen und dort manuell bearbeiten.",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Button(
+                                    onClick = {
+                                        val parcelToCopy = nextParcel
+                                        if (parcelToCopy == null) {
+                                            status = "Alle Sendungsnummern für $partner wurden bereits in dieser Sitzung kopiert. Das bestätigt keine Verarbeitung im Portal."
+                                        } else {
+                                            runCatching {
+                                                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcelToCopy.code))
+                                                copiedParcelIds = copiedParcelIds + parcelToCopy.id
+                                                audit("SENDUNGSNUMMER_IN_ZWISCHENABLAGE", parcelToCopy, "Manuell angefordert; $partner")
+                                                status = "$partner · Nummer ${copiedCount + 1}/${parcels.size} kopiert. Jetzt im Partnerportal einfügen und manuell bearbeiten; danach die nächste Nummer kopieren."
+                                            }.onFailure {
+                                                status = "Die Sendungsnummer konnte nicht in die Zwischenablage kopiert werden."
+                                            }
+                                        }
+                                    },
+                                    enabled = nextParcel != null && vaultError == null,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (nextParcel == null) "ALLE NUMMERN KOPIERT" else "NÄCHSTE NUMMER KOPIEREN")
+                                }
+                                if (copiedCount > 0) {
+                                    TextButton(onClick = {
+                                        copiedParcelIds = copiedParcelIds - parcels.map { it.id }.toSet()
+                                        status = "Kopierfolge für $partner zurückgesetzt. Es wurde nichts im Partnerportal geändert."
+                                    }) { Text("KOPIERFOLGE NEU STARTEN") }
+                                }
                             }
                             TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
                         }
@@ -1462,7 +1546,21 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                    if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+                    if (status.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = ElectricBlue.copy(alpha = 0.10f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.38f))
+                        ) {
+                            Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("●", color = ElectricBlue, fontSize = 10.sp)
+                                Spacer(Modifier.width(9.dp))
+                                Text(status, color = TextMain, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 }
             }
         }

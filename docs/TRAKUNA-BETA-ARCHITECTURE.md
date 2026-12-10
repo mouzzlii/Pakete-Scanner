@@ -8,13 +8,25 @@ Stand: 10.12.2026
 - Beta erhält `at.trakuna.beta`, den Anzeigenamen **TRAKUNA Beta** und eine eigene Android-App-Datenablage.
 - Beta verwendet ein eigenes Blitzblau-W-Icon.
 - Beta wird als eigener Build erzeugt; sie ersetzt und migriert keine Alpha-Daten.
-- Die Beta-Version `3.3.0-beta.3` verwendet VersionCode 41. Sie enthält einen eigenen Menüpunkt `Mehr → Partnerportale` für den direkten manuellen Aufruf der unterstützten Geschäftskunden-Webseiten.
+- Die Beta-Version `3.3.0-beta.4` verwendet VersionCode 42. Sie enthält einen eigenen Menüpunkt `Mehr → Partnerportale` für den direkten manuellen Aufruf der unterstützten Geschäftskunden-Webseiten.
 
 ## Partnerzugänge
 
 - Unterstützt werden Hermes, DPD, GLS, UPS, DHL und FedEx.
 - Österreichische Post ist gemäß Produktvorgabe ausgeschlossen.
 - Die Portale öffnen sich direkt im externen Browser. Anmeldung und Sitzung bleiben beim jeweiligen Anbieter.
+- Auf der Portal-Übergabeseite kann ein Mitarbeiter je Anbieter die ausgewählten Sendungsnummern einzeln und in Listenreihenfolge kopieren. Jeder Kopiervorgang erfordert einen ausdrücklichen Tastendruck; Portalöffnung allein verändert die Zwischenablage nicht. Nach dem Einfügen/Verarbeiten im Partnerportal fordert der Mitarbeiter die nächste Nummer an.
+- Die Kopierfolge ist eine lokale Bedienhilfe und keine Bestätigung, dass der Anbieter eine Sendung angenommen oder gebucht hat. Es gibt keine automatische Formularbefüllung, Buchung oder Hintergrundübermittlung.
+
+## Persistente Partner-Warteschlange (Beta 3.3.0-beta.4)
+
+- Ausgewählte Sendungen werden im verschlüsselten lokalen Vault gespeichert und nach Paketdienst gruppiert.
+- Der Mitarbeiter kopiert jeweils genau eine nächste Sendungsnummer nach ausdrücklichem Tastendruck und öffnet das offizielle Portal. TRAKUNA schreibt nicht unbeaufsichtigt in die Zwischenablage und fügt nichts automatisch in fremde Apps ein.
+- Nach dem Kopieren bleibt der Eintrag als `WAITING_FOR_PARTNER_CONFIRMATION` offen. Kopieren, Portalöffnung, Einfügen, Absenden oder Drucken sind keine Bestätigung.
+- Wartende Sendungen sind gegen Bearbeiten und Entfernen gesperrt. Wiederholungskopie ist möglich; die Audit-Historie speichert keine Sendungsnummer.
+- Die Beta besitzt noch keinen verifizierten Bestätigungsadapter für Hermes, DPD, GLS, UPS, DHL oder FedEx. Ohne offiziellen, nachweisbaren Rückkanal wird kein Vorgang abgeschlossen.
+- Instrumentierungstests für Warteschlangen-Persistenz und Bearbeitungssperre sind ergänzt. Lauf und Ergebnis müssen am exakten CI-Commit verifiziert werden; ein Emulator ersetzt keinen Pixel-/Partnerportal-/Druckertest.
+
 - TRAKUNA speichert keine Partnerpasswörter und simuliert keine gemeinsame Anmeldung. SSO ist nur mit offizieller Anbieterfreigabe zulässig.
 
 ## Herstellerseitig erzeugte Druckaufträge
@@ -35,7 +47,7 @@ Die App erstellt keine eigene Versandbuchung und erfindet keine Etiketten. Porta
 
 Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich druckt, hängt vom ausgewählten Android-Druckdienst, Drucker, Medium und dessen Treiber ab. Ein erfolgreicher App-Build ist kein Nachweis eines physischen Ausdrucks. Reale Hermes-, DPD- und GLS-Originaletiketten müssen auf dem Zielgerät und Drucker getestet werden.
 
-## Lokaler verschlüsselter Bestand (Beta 3.3.0-beta.3)
+## Lokaler verschlüsselter Bestand (Beta 3.3.0-beta.4)
 
 - Paketliste, Paketlager und Audit-Verlauf werden in einer gemeinsamen Datei (trakuna-beta-vault-v1.enc) gespeichert.
 - Verschlüsselung: AES-256-GCM mit frischer, zufälliger 96-Bit-Nonce pro Schreibvorgang und versioniertem AAD.
@@ -49,7 +61,7 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 - Der Vault-Schlüssel ist gerätegebunden; es gibt noch keinen verschlüsselten Export/Restore und kein Cloud-Backup. Bei Deinstallation oder Gerätewechsel ist der Bestand nicht automatisch übertragbar.
 - Hersteller-PDFs bleiben separat im privaten App-Speicher und werden nicht in den Vault oder eine Cloud synchronisiert.
 
-**Validierungsstatus:** Die Android-Instrumentierungstests für Migration, Keystore, beschädigte Daten, Wiederherstellung, Nonce-Rotation und Cache-Altdateien sind ergänzt. Sie wurden noch nicht auf Emulator oder Gerät ausgeführt. Beta 3.3.0-beta.3 ist daher weiterhin ein Testkandidat; bis zum erfolgreichen Build und Test nur synthetische Daten verwenden.
+**Validierungsstatus:** Die Android-Instrumentierungstests für Migration, Keystore, beschädigte Daten, Wiederherstellung, Nonce-Rotation und Cache-Altdateien sind ergänzt. Sie wurden noch nicht auf Emulator oder Gerät ausgeführt. Beta 3.3.0-beta.4 ist daher weiterhin ein Testkandidat; bis zum erfolgreichen Build und Test nur synthetische Daten verwenden.
 
 ## Backend-Grundlage (10.12.2026)
 
