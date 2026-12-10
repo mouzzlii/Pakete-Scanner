@@ -1,6 +1,8 @@
 package at.trakuna.app
 
 import android.content.Intent
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.graphics.pdf.PdfRenderer
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -274,6 +276,7 @@ class MainActivity : ComponentActivity() {
             "SENDUNGSNUMMER_GEÄNDERT" to "Sendungsnummer/Paketpartner bearbeitet",
             "PAKET_ENTFERNT" to "Paket aus Liste entfernt",
             "PARTNERÜBERGABE" to "Geschäftskundenportal geöffnet / Nummer kopiert",
+            "SENDUNGSNUMMER_IN_ZWISCHENABLAGE" to "Sendungsnummer auf Tastendruck kopiert",
             "LISTE_GELEERT" to "Sendung aus Liste entfernt",
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
             "DRUCKAUFTRAG_GESTARTET" to "Druckauftrag gestartet",
@@ -363,6 +366,8 @@ class MainActivity : ComponentActivity() {
         var warehouseStatus by remember { mutableStateOf("EINGELAGERT") }
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
+        // Clipboard handoff is deliberately user-triggered and advances one parcel at a time.
+        var copiedParcelIds by remember { mutableStateOf(setOf<String>()) }
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
         var selectedHandoffReady by remember { mutableStateOf(false) }
@@ -1156,6 +1161,46 @@ class MainActivity : ComponentActivity() {
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
                                 }
+                                val copiedCount = parcels.count { it.id in copiedParcelIds }
+                                val nextParcel = parcels.firstOrNull { it.id !in copiedParcelIds }
+                                Text(
+                                    "NUMMERNKOPIE · $copiedCount / ${parcels.size}",
+                                    color = SteelGray,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    "Es wird immer nur eine Sendungsnummer kopiert – ausschließlich nach deinem Tastendruck. Danach im Partnerportal einfügen und dort manuell bearbeiten.",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Button(
+                                    onClick = {
+                                        val parcelToCopy = nextParcel
+                                        if (parcelToCopy == null) {
+                                            status = "Alle Sendungsnummern für $partner wurden bereits in dieser Sitzung kopiert. Das bestätigt keine Verarbeitung im Portal."
+                                        } else {
+                                            runCatching {
+                                                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcelToCopy.code))
+                                                copiedParcelIds = copiedParcelIds + parcelToCopy.id
+                                                audit("SENDUNGSNUMMER_IN_ZWISCHENABLAGE", parcelToCopy, "Manuell angefordert; $partner")
+                                                status = "$partner · Nummer ${copiedCount + 1}/${parcels.size} kopiert. Jetzt im Partnerportal einfügen und manuell bearbeiten; danach die nächste Nummer kopieren."
+                                            }.onFailure {
+                                                status = "Die Sendungsnummer konnte nicht in die Zwischenablage kopiert werden."
+                                            }
+                                        }
+                                    },
+                                    enabled = nextParcel != null && vaultError == null,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (nextParcel == null) "ALLE NUMMERN KOPIERT" else "NÄCHSTE NUMMER KOPIEREN")
+                                }
+                                if (copiedCount > 0) {
+                                    TextButton(onClick = {
+                                        copiedParcelIds = copiedParcelIds - parcels.map { it.id }.toSet()
+                                        status = "Kopierfolge für $partner zurückgesetzt. Es wurde nichts im Partnerportal geändert."
+                                    }) { Text("KOPIERFOLGE NEU STARTEN") }
+                                }
                             }
                             TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
                         }
@@ -1182,6 +1227,7 @@ class MainActivity : ComponentActivity() {
                             confirmButton = {
                                 TextButton(onClick = {
                                     selectedConfirmVisible = false
+                                    copiedParcelIds = emptySet()
                                     val grouped = ParcelBatchRules.groupByPartner(selectedParcels)
                                     if (grouped.size == 1) {
                                         val (partner, parcels) = grouped.entries.first()
