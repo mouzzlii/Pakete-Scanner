@@ -1840,6 +1840,7 @@ class MainActivity : ComponentActivity() {
                                 liveScannerPaused = true
                                 reviewParcel(raw, source = source)
                             },
+                            onMultipleDetected = { liveScannerPaused = true },
                             onDismiss = {
                                 liveScannerVisible = false
                                 liveScannerPaused = false
