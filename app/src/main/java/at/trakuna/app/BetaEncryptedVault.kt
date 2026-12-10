@@ -245,21 +245,25 @@ internal class BetaEncryptedVault(context: Context) {
 
         val warehouseSource = File(appContext.filesDir, LEGACY_WAREHOUSE_FILE)
         val warehouse = if (warehouseSource.isFile) {
-            readStrictLines(warehouseSource).associate { line ->
-                val parts = line.split('\t', limit = 4)
-                require(parts.size == 4 && parts[0].isNotBlank() && parts[2] in WarehouseRules.statuses) {
-                    "Alte Lagerdatei enthält einen ungültigen Datensatz."
+            buildMap {
+                readStrictLines(warehouseSource).forEach { line ->
+                    val parts = line.split('\t', limit = 4)
+                    require(parts.size == 4 && parts[0].isNotBlank() && parts[2] in WarehouseRules.statuses) {
+                        "Alte Lagerdatei enthält einen ungültigen Datensatz."
+                    }
+                    val timestamp = parts[3].toLongOrNull()
+                        ?: throw IllegalArgumentException("Zeitstempel in alter Lagerdatei ist ungültig.")
+                    require(timestamp > 0L) { "Zeitstempel in alter Lagerdatei ist ungültig." }
+                    val entry = WarehouseEntry(
+                        parcelId = parts[0],
+                        location = WarehouseRules.normalizeLocation(parts[1]),
+                        status = parts[2],
+                        updatedAt = timestamp
+                    )
+                    require(put(entry.parcelId, entry) == null) {
+                        "Alte Lagerdatei enthält doppelte Paket-IDs."
+                    }
                 }
-                val timestamp = parts[3].toLongOrNull()
-                    ?: throw IllegalArgumentException("Zeitstempel in alter Lagerdatei ist ungültig.")
-                require(timestamp > 0L) { "Zeitstempel in alter Lagerdatei ist ungültig." }
-                val entry = WarehouseEntry(
-                    parcelId = parts[0],
-                    location = WarehouseRules.normalizeLocation(parts[1]),
-                    status = parts[2],
-                    updatedAt = timestamp
-                )
-                entry.parcelId to entry
             }
         } else emptyMap()
 
@@ -304,7 +308,7 @@ internal class BetaEncryptedVault(context: Context) {
             }
         }
         val prefs = appContext.getSharedPreferences(LEGACY_WAREHOUSE_PREFS, Context.MODE_PRIVATE)
-        if (prefs.all.isNotEmpty() && !prefs.edit().clear().commit()) {
+        if (prefs.contains("enabled") && !prefs.edit().remove("enabled").commit()) {
             throw IllegalStateException("Alte Lager-Einstellungen konnten nicht bereinigt werden.")
         }
     }
@@ -312,6 +316,9 @@ internal class BetaEncryptedVault(context: Context) {
     private fun validateState(state: VaultState) {
         require(state.parcels.size <= MAX_PARCELS) { "Zu viele Pakete." }
         require(state.parcels.map { it.id }.distinct().size == state.parcels.size) { "Doppelte Paket-IDs." }
+        require(state.parcels.map { it.code.uppercase(java.util.Locale.ROOT) }.distinct().size == state.parcels.size) {
+            "Doppelte Sendungsnummern im Paketbestand."
+        }
         require(state.parcels.all {
             it.id.isNotBlank() && it.id.length <= 100 &&
                 it.code.length in 1..120 && it.carrier in ALLOWED_STORED_CARRIERS
@@ -323,7 +330,7 @@ internal class BetaEncryptedVault(context: Context) {
                 entry.status in WarehouseRules.statuses && entry.updatedAt > 0L
         }) { "Lagerbestand enthält ungültige Datensätze." }
         require(state.auditLines.size <= MAX_AUDIT_ROWS) { "Zu viele Verlaufseinträge." }
-        require(AuditHistorySanitizer.sanitize(state.auditLines).size == state.auditLines.size) {
+        require(AuditHistorySanitizer.sanitize(state.auditLines) == state.auditLines) {
             "Verlauf enthält ungültige oder nicht bereinigte Einträge."
         }
     }
@@ -331,6 +338,9 @@ internal class BetaEncryptedVault(context: Context) {
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        check(!vaultFile.exists()) {
+            "Der zugehörige Android-Keystore-Schlüssel fehlt. Der vorhandene Datenbestand bleibt gesperrt."
+        }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply {
             init(
                 KeyGenParameterSpec.Builder(
@@ -346,8 +356,12 @@ internal class BetaEncryptedVault(context: Context) {
         }.generateKey()
     }
 
-    private fun safeError(error: Exception): String =
-        error.message?.take(180)?.replace(Regex("[\r\n\t]"), " ") ?: "Datenprüfung fehlgeschlagen"
+    private fun safeError(error: Exception): String = when (error) {
+        is SecurityException -> "Android Keystore ist nicht verfügbar."
+        is java.io.IOException -> "Datei konnte nicht sicher gelesen oder geschrieben werden."
+        is javax.crypto.AEADBadTagException -> "Authentifizierung der verschlüsselten Daten fehlgeschlagen."
+        else -> "Datenprüfung fehlgeschlagen (${error.javaClass.simpleName})."
+    }
 
     private companion object {
         const val VAULT_FILE = "trakuna-beta-vault-v1.enc"
