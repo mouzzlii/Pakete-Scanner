@@ -53,6 +53,7 @@ internal fun LiveBarcodeScannerDialog(
     paused: Boolean,
     onResume: () -> Unit,
     onDetected: (String, String) -> Unit,
+    onMultipleDetected: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -69,6 +70,7 @@ internal fun LiveBarcodeScannerDialog(
     }
     val latestEnabled by rememberUpdatedState(enabled)
     val latestDetected by rememberUpdatedState(onDetected)
+    val latestMultipleDetected by rememberUpdatedState(onMultipleDetected)
     val latestDismiss by rememberUpdatedState(onDismiss)
 
     LaunchedEffect(Unit) {
@@ -159,15 +161,24 @@ internal fun LiveBarcodeScannerDialog(
                                                 scanner.process(input)
                                                     .addOnSuccessListener(ContextCompat.getMainExecutor(context)) { barcodes ->
                                                         if (!pausedGate.get()) {
-                                                            val hit = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }
-                                                            val raw = hit?.rawValue
-                                                            if (hit != null && raw != null) {
-                                                                val now = System.currentTimeMillis()
-                                                                if (raw != lastValue[0] || now - lastAt[0] > 1800L) {
-                                                                    lastValue[0] = raw
-                                                                    lastAt[0] = now
-                                                                    pausedGate.set(true)
-                                                                    latestDetected(raw, barcodeSource(hit.format))
+                                                            val candidates = barcodes
+                                                                .filter { !it.rawValue.isNullOrBlank() }
+                                                                .distinctBy { it.rawValue }
+                                                            if (candidates.size > 1) {
+                                                                // Never silently choose the first of several barcodes on one label.
+                                                                pausedGate.set(true)
+                                                                latestMultipleDetected()
+                                                            } else {
+                                                                val hit = candidates.singleOrNull()
+                                                                val raw = hit?.rawValue
+                                                                if (hit != null && raw != null) {
+                                                                    val now = System.currentTimeMillis()
+                                                                    if (raw != lastValue[0] || now - lastAt[0] > 1800L) {
+                                                                        lastValue[0] = raw
+                                                                        lastAt[0] = now
+                                                                        pausedGate.set(true)
+                                                                        latestDetected(raw, barcodeSource(hit.format))
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -204,8 +215,8 @@ internal fun LiveBarcodeScannerDialog(
                     }
 
                     Text(
-                        if (paused) "Scan pausiert – prüfe die Sendung oder setze fort."
-                        else "Barcode ins Bild halten. Sichere Treffer werden einzeln übernommen.",
+                        if (paused) "Scan pausiert – prüfe die Sendung oder setze fort. Bei mehreren Codes: Etikett einzeln ausrichten."
+                        else "Barcode ins Bild halten. Bei mehreren Codes wird nichts automatisch ausgewählt.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
