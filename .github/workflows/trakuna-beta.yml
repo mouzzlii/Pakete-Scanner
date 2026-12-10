@@ -11,6 +11,7 @@ on:
       - feature/trakuna-beta-separate-app-carrier-label-print-2026-11-30
       - feat/trakuna-beta-encrypted-vault-migration-2026-12-10
       - feat/trakuna-beta-fast-intake-2026-12-10
+      - feat/trakuna-beta-quick-workflow-2026-12-10
   workflow_dispatch:
 
 permissions:
@@ -45,7 +46,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
-      - name: Encrypted vault and handover instrumentation tests
+      - name: Encrypted vault, handover and label archive instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -74,12 +75,12 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='at.trakuna.beta' versionCode='44' versionName='3.3.0-beta.6'"
+          echo "$BADGING" | grep -F "package: name='at.trakuna.beta' versionCode='45' versionName='3.3.0-beta.7'"
           echo "$BADGING" | grep -F "application-label:'TRAKUNA Beta'"
       - name: Upload Beta APK
         uses: actions/upload-artifact@v4
         with:
-          name: TRAKUNA-Beta-3.3.0-beta.6
+          name: TRAKUNA-Beta-3.3.0-beta.7
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
