@@ -121,6 +121,8 @@ class MainActivity : ComponentActivity() {
     private var incomingLabelName by mutableStateOf("")
     private var printMessage by mutableStateOf("")
     private var returnedLabel by mutableStateOf(false)
+    private var partnerLabelRecords by mutableStateOf<List<PartnerLabelRecord>>(emptyList())
+    private var activeLabelRecordId by mutableStateOf<String?>(null)
     private val betaVault by lazy { BetaEncryptedVault(applicationContext) }
     private var vaultError by mutableStateOf<String?>(null)
 
@@ -135,6 +137,7 @@ class MainActivity : ComponentActivity() {
         }
         betaVault.initialize()
         vaultError = betaVault.storageError()
+        restorePartnerLabelArchive()
         receivePartnerPrintJob(intent)
         setContent { BatchScanScreen() }
     }
@@ -143,6 +146,39 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         receivePartnerPrintJob(intent)
+    }
+
+    private fun restorePartnerLabelArchive() {
+        partnerLabelRecords = runCatching { betaVault.loadPartnerLabels() }.getOrElse {
+            vaultError = betaVault.storageError() ?: "Etikettenarchiv ist nicht lesbar."
+            emptyList()
+        }
+        val preferences = getSharedPreferences("trakuna-print", MODE_PRIVATE)
+        val legacyPath = preferences.getString("incoming-label-path", null)
+        val legacyFile = legacyPath?.let(::File)
+        if (legacyFile?.isFile == true && partnerLabelRecords.none { it.fileName == legacyFile.name }) {
+            val pages = readPdfPageCount(legacyFile)
+            if (pages != null && pages in 1..100) {
+                val legacyId = "legacy-${legacyFile.nameWithoutExtension.removePrefix("partner-label-")}"
+                val legacy = PartnerLabelRecord(
+                    id = legacyId,
+                    fileName = legacyFile.name,
+                    displayName = preferences.getString("incoming-label-name", "Herstelleretikett (Original-PDF)")
+                        ?: "Herstelleretikett (Original-PDF)",
+                    pageCount = pages,
+                    importedAt = legacyFile.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis()
+                )
+                runCatching { betaVault.savePartnerLabels(partnerLabelRecords + legacy) }
+                    .onSuccess { partnerLabelRecords = partnerLabelRecords + legacy }
+                    .onFailure { vaultError = betaVault.storageError() ?: "Vorhandenes Etikett konnte nicht ins Archiv übernommen werden." }
+            }
+        }
+        val preferredId = preferences.getString("incoming-label-id", null)
+        val selected = partnerLabelRecords.firstOrNull { it.id == preferredId }
+            ?: partnerLabelRecords.lastOrNull()
+        activeLabelRecordId = selected?.id
+        incomingLabel = selected?.let { File(filesDir, it.fileName) }?.takeIf { it.isFile }
+        incomingLabelName = selected?.displayName.orEmpty()
     }
 
     private fun receivePartnerPrintJob(intent: Intent?) {
@@ -162,7 +198,8 @@ class MainActivity : ComponentActivity() {
             val isPdf = mime == "application/pdf"
             require(isPdf) { "Bitte das Original-PDF direkt im Herstellerportal herunterladen. Bildkonvertierung ist deaktiviert, damit das Etikettenformat unverändert bleibt." }
 
-            val sourceFile = File(filesDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
+            val labelId = UUID.randomUUID().toString()
+            val sourceFile = File(filesDir, "partner-label-$labelId.pdf")
             source = sourceFile
             contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(sourceFile).use { output ->
@@ -185,18 +222,31 @@ class MainActivity : ComponentActivity() {
             require(count == 5 && signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
                 "PDF-Signatur ungültig."
             }
+            val pageCount = readPdfPageCount(sourceFile)
+                ?: throw IllegalArgumentException("Hersteller-PDF enthält keine lesbaren Seiten.")
+            require(pageCount in 1..100) { "PDF-Seitenzahl überschreitet die sichere Archivgrenze." }
             val prepared = sourceFile
-
-            val previous = incomingLabel
+            val record = PartnerLabelRecord(
+                id = labelId,
+                fileName = prepared.name,
+                displayName = "Herstelleretikett (Original-PDF)",
+                pageCount = pageCount,
+                importedAt = System.currentTimeMillis()
+            )
+            PartnerLabelArchiveRules.validateRecord(record)
+            val updatedArchive = partnerLabelRecords + record
+            betaVault.savePartnerLabels(updatedArchive)
+            partnerLabelRecords = updatedArchive
+            activeLabelRecordId = record.id
             incomingLabel = prepared
-            if (previous != null && previous != prepared) previous.delete()
-            incomingLabelName = "Herstelleretikett (Original-PDF)"
+            incomingLabelName = record.displayName
             getSharedPreferences("trakuna-print", MODE_PRIVATE).edit()
                 .putString("incoming-label-path", prepared.absolutePath)
                 .putString("incoming-label-name", incomingLabelName)
+                .putString("incoming-label-id", record.id)
                 .apply()
-            auditEvent("ETIKETT_IMPORTIERT", detail = incomingLabelName)
-            printMessage = "Etikett empfangen. Druckbereit – bitte Etikettenvorschau und Format prüfen."
+            auditEvent("ETIKETT_IMPORTIERT", detail = "$incomingLabelName · $pageCount Seite(n) · Original archiviert")
+            printMessage = "Original-PDF sicher archiviert ($pageCount Seite(n)). Bitte die Seiten manuell den Sendungen zuordnen."
             returnedLabel = true
         } catch (_: Exception) {
             source?.delete()
@@ -215,10 +265,18 @@ class MainActivity : ComponentActivity() {
             }
         }.getOrNull()
     }
-    private fun printLabel(parcels: List<ParcelEntry>) {
-        val file = incomingLabel
-        if (file == null || !file.isFile || file.length() <= 0L) {
-            printMessage = "Kein gültiges Herstelleretikett vorhanden."
+    private fun printLabel(record: PartnerLabelRecord, parcels: List<ParcelEntry>) {
+        val file = File(filesDir, record.fileName)
+        if (!file.isFile || file.length() <= 0L) {
+            printMessage = "Das archivierte Original-PDF fehlt. Der Druck wurde nicht gestartet."
+            auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "Archivdatei fehlt")
+            return
+        }
+        if (record.pageParcelIds.size != record.pageCount ||
+            record.pageParcelIds.distinct().size != record.pageCount ||
+            parcels.map { it.id }.toSet() != record.pageParcelIds.toSet()) {
+            printMessage = "Druck gesperrt: Die Zuordnung jeder PDF-Seite zu genau einer vorhandenen Sendung fehlt."
+            auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "Seitenzuordnung unvollständig oder inkonsistent")
             return
         }
         val signature = ByteArray(5)
@@ -240,8 +298,8 @@ class MainActivity : ComponentActivity() {
                 PartnerLabelPrintAdapter(file),
                 PrintAttributes.Builder().build()
             )
-            printMessage = "Druckdialog geöffnet. " + CarrierLabelFormatRules.handoffNote(selectedCarrier) + " Das Hersteller-PDF wird unverändert an Android Print Framework übergeben."
-            auditEvent("DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN", detail = "$selectedCarrier · $pageCount PDF-Seite(n)")
+            printMessage = "Druckdialog geöffnet. " + CarrierLabelFormatRules.handoffNote(selectedCarrier) + " Das archivierte Hersteller-PDF wird unverändert übergeben."
+            auditEvent("DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN", detail = "$selectedCarrier · $pageCount PDF-Seite(n) · ${record.id}")
         } catch (_: Exception) {
             printMessage = "Android-Druckdienst konnte nicht geöffnet werden. Prüfe den installierten Druckdienst."
             auditEvent("DRUCKAUFTRAG_FEHLGESCHLAGEN", detail = "Android Print Framework nicht verfügbar")
