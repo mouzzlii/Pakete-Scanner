@@ -166,6 +166,27 @@ class BetaEncryptedVaultInstrumentedTest {
     }
 
     @Test
+    fun missingKeystoreKeyNeverCreatesReplacementOrOverwritesVault() {
+        val initial = BetaEncryptedVault(context)
+        assertTrue(initial.initialize())
+        initial.saveBatch(listOf(ParcelEntry("protected", "PROTECTED12345", "DPD")))
+        assertTrue(vaultFile.isFile)
+
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        keyStore.deleteEntry("at.trakuna.beta.local.vault.v1")
+        parcelsFile.writeText("stale\tSTALE123456\tGLS\n", Charsets.UTF_8)
+
+        val locked = BetaEncryptedVault(context)
+        assertFalse(locked.initialize())
+        assertNotNull(locked.storageError())
+        assertTrue(vaultFile.isFile)
+        assertTrue(parcelsFile.isFile)
+        val after = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        assertFalse(after.containsAlias("at.trakuna.beta.local.vault.v1"))
+        assertThrows(IllegalStateException::class.java) { locked.loadBatch() }
+    }
+
+    @Test
     fun eachWriteUsesFreshGcmNonceAndWarehouseIsPrunedWithParcelRemoval() {
         val vault = BetaEncryptedVault(context)
         assertTrue(vault.initialize())
