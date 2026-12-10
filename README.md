@@ -64,6 +64,7 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 - Bis Android-Instrumentierungstests, vollständiger Build und reale Geräte-/Originaletikettentests erfolgreich sind, ausschließlich synthetische Testdaten verwenden. Nach erfolgreicher Migration nicht auf Beta 3.3.0-beta.2 oder älter zurückstufen; ältere Versionen lesen den verschlüsselten Vault nicht.
 - Partnerportale bleiben getrennte externe Anmeldungen: Browser-Sitzung und Passwortverwaltung liegen beim jeweiligen Anbieter. TRAKUNA übernimmt keine Partnerpasswörter und automatisiert keine Portal-Anmeldung oder Formulare.
 - Übergabe an Partnerportale erfolgt erst nach ausdrücklicher Bestätigung. Das Öffnen eines Portals oder Kopieren einer Nummer ist keine Buchungsbestätigung.
+- Der lokale Vault ist derzeit gerätegebunden; es gibt noch keinen verschlüsselten Export/Restore und kein Cloud-Backup. Bei Deinstallation oder Gerätewechsel ist der Bestand nicht automatisch übertragbar.
 - Hersteller-PDFs bleiben im privaten App-Speicher; es findet keine Cloud-Synchronisierung dieser Dateien statt.
 - Ein erfolgreicher App-Build oder Unit-Test wäre kein Nachweis einer realen Partnerportal-, Scanner- oder Drucker-Ende-zu-Ende-Funktion.
 
