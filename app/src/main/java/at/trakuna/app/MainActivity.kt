@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.camera.core.ExperimentalGetImage
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
     private val betaVault by lazy { BetaEncryptedVault(applicationContext) }
     private var vaultError by mutableStateOf<String?>(null)
 
+    @OptIn(ExperimentalGetImage::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val savedLabel = getSharedPreferences("trakuna-print", MODE_PRIVATE)
