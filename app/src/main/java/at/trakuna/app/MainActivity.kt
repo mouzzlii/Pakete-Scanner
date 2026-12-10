@@ -57,6 +57,7 @@ private val providers = listOf("Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 // Retain historical Post entries already saved by older beta builds, but never offer Post for new records or portal actions.
 private val legacyStoredProviders = setOf("Österreichische Post")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
+private const val MAX_PARTNER_LABEL_ARCHIVE_BYTES = 250 * 1024 * 1024L
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
@@ -221,6 +222,12 @@ class MainActivity : ComponentActivity() {
             val count = FileInputStream(sourceFile).use { it.read(signature) }
             require(count == 5 && signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
                 "PDF-Signatur ungültig."
+            }
+            val archivedBytes = partnerLabelRecords.sumOf { record ->
+                File(filesDir, record.fileName).takeIf { it.isFile }?.length() ?: 0L
+            }
+            require(archivedBytes + sourceFile.length() <= MAX_PARTNER_LABEL_ARCHIVE_BYTES) {
+                "Etikettenarchiv ist voll (maximal 250 MB). Vorhandene Originale bleiben erhalten."
             }
             val pageCount = readPdfPageCount(sourceFile)
                 ?: throw IllegalArgumentException("Hersteller-PDF enthält keine lesbaren Seiten.")
