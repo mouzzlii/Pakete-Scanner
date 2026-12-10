@@ -101,10 +101,8 @@ internal class BetaEncryptedVault(context: Context) {
     @Synchronized
     fun saveWarehouse(entries: Map<String, WarehouseEntry>) {
         val state = readUnlockedState()
-        val parcelIds = state.parcels.map { it.id }.toSet()
-        require(entries.keys.all { it in parcelIds }) {
-            "Lagerdaten dürfen nur zu vorhandenen Sendungen gehören."
-        }
+        // Preserve any legacy orphan rows during edits; removing a parcel prunes
+        // its warehouse row atomically in saveBatch().
         writeState(state.copy(warehouse = entries.toMap()))
     }
 
