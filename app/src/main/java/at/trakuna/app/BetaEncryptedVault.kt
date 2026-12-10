@@ -42,15 +42,23 @@ internal class BetaEncryptedVault(context: Context) {
             } catch (_: java.io.FileNotFoundException) {
                 false
             }
+            val migrationMetadata = appContext.getSharedPreferences(VAULT_META_PREFS, Context.MODE_PRIVATE)
+            val migrationComplete = migrationMetadata.getBoolean(MIGRATION_COMPLETE_KEY, false)
             val state = if (hasVault) {
                 readState().also(::validateState)
             } else {
+                check(!migrationComplete) {
+                    "Verschlüsselter Bestand fehlt nach abgeschlossener Migration. Alte Klartextdateien werden nicht als Ersatz verwendet."
+                }
                 readLegacyState().also(::validateState).also { legacy ->
                     writeState(legacy)
                     validateState(readState())
                 }
             }
             validateState(state)
+            if (!migrationComplete && !migrationMetadata.edit().putBoolean(MIGRATION_COMPLETE_KEY, true).commit()) {
+                throw IllegalStateException("Vault-Migrationsstatus konnte nicht sicher gespeichert werden.")
+            }
             removeLegacyPlaintext()
             lockedError = null
             true
@@ -381,6 +389,8 @@ internal class BetaEncryptedVault(context: Context) {
         const val LEGACY_WAREHOUSE_FILE = "trakuna-warehouse-v1.tsv"
         const val LEGACY_AUDIT_FILE = "trakuna-history-v1.log"
         const val LEGACY_WAREHOUSE_PREFS = "trakuna-warehouse"
+        const val VAULT_META_PREFS = "trakuna-beta-vault-meta"
+        const val MIGRATION_COMPLETE_KEY = "migration_complete"
         val ALLOWED_STORED_CARRIERS = setOf(
             "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx", "Österreichische Post"
         )
