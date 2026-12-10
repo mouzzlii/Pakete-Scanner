@@ -1,5 +1,7 @@
 package at.trakuna.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.pdf.PdfRenderer
 import android.print.PrintAttributes
@@ -274,6 +276,9 @@ class MainActivity : ComponentActivity() {
             "SENDUNGSNUMMER_GEÄNDERT" to "Sendungsnummer/Paketpartner bearbeitet",
             "PAKET_ENTFERNT" to "Paket aus Liste entfernt",
             "PARTNERÜBERGABE" to "Geschäftskundenportal geöffnet / Nummer kopiert",
+            "PARTNER_WARTESCHLANGE_GESTARTET" to "Partnerwarteschlange vorbereitet",
+            "PARTNER_NUMMER_IN_ZWISCHENABLAGE" to "Sendungsnummer in Zwischenablage kopiert",
+            "PARTNER_NUMMER_ERNEUT_KOPIERT" to "Sendungsnummer erneut kopiert",
             "LISTE_GELEERT" to "Paket aus abgeschlossener Liste geleert",
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
             "DRUCKAUFTRAG_GESTARTET" to "Druckauftrag gestartet",
@@ -332,9 +337,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun loadHandoverQueue(): List<PartnerHandoverRecord> = try {
+        betaVault.loadHandoverQueue()
+    } catch (_: Exception) {
+        vaultError = betaVault.storageError() ?: "Partnerwarteschlange ist nicht lesbar."
+        emptyList()
+    }
+
+    @Synchronized
+    private fun saveHandoverQueue(entries: List<PartnerHandoverRecord>) {
+        try {
+            betaVault.saveHandoverQueue(entries)
+        } catch (error: Exception) {
+            betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
+            throw error
+        }
+    }
+
     @Composable
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
+        var handoverQueue by remember { mutableStateOf(loadHandoverQueue()) }
         var code by remember { mutableStateOf("") }
         var carrier by remember { mutableStateOf("") }
         var labelCarrier by remember { mutableStateOf("") }
@@ -377,6 +400,11 @@ class MainActivity : ComponentActivity() {
             .groupBy { it.carrier }
             .toSortedMap(compareBy { partner -> providers.indexOf(partner).let { if (it < 0) Int.MAX_VALUE else it } })
             .mapValues { (_, parcels) -> parcels.sortedBy { it.code } }
+        val handoverParcelById = batch.associateBy { it.id }
+        val handoverGroups = handoverQueue.mapNotNull { record ->
+            handoverParcelById[record.parcelId]?.let { record to it }
+        }.groupBy { it.second.carrier }
+            .toSortedMap(compareBy { partner -> providers.indexOf(partner).let { if (it < 0) Int.MAX_VALUE else it } })
 
         LaunchedEffect(returnedLabel) {
             if (returnedLabel) {
@@ -403,6 +431,65 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) {
                 status = "Das Geschäftskundenportal von $partner konnte nicht geöffnet werden."
                 false
+            }
+        }
+
+        fun startHandoverQueue() {
+            if (selectedParcels.isEmpty()) {
+                status = "Bitte zuerst Sendungen auswählen."
+                return
+            }
+            val updated = runCatching { PartnerHandoverRules.enqueue(handoverQueue, selectedParcels) }
+                .getOrElse {
+                    status = "Partnerwarteschlange konnte nicht vorbereitet werden."
+                    return
+                }
+            runCatching { saveHandoverQueue(updated) }
+                .onSuccess {
+                    handoverQueue = updated
+                    selectedConfirmVisible = false
+                    selectedHandoffReady = false
+                    activePage = "HANDOVER"
+                    status = "Partnerwarteschlange sicher gespeichert. Keine Sendung ist abgeschlossen; jede wartet auf eine echte Partner-Systembestätigung."
+                    auditEvent("PARTNER_WARTESCHLANGE_GESTARTET", detail = "${selectedParcels.size} Sendung(en)")
+                }
+                .onFailure {
+                    status = "Partnerwarteschlange konnte nicht sicher gespeichert werden. Die Sendungen bleiben unverändert."
+                }
+        }
+
+        fun copyNextForPartner(partner: String) {
+            val next = PartnerHandoverRules.nextReady(handoverQueue, batch, partner)
+            if (next == null) {
+                status = "Für $partner ist keine weitere Nummer zum Kopieren bereit. Offene Bestätigungen bleiben gespeichert."
+                return
+            }
+            val parcel = batch.firstOrNull { it.id == next.parcelId }
+            if (parcel == null) {
+                status = "Sendung fehlt im geschützten Bestand. Übergabe wurde gestoppt."
+                return
+            }
+            try {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcel.code))
+                val updated = PartnerHandoverRules.markCopied(handoverQueue, parcel.id, System.currentTimeMillis())
+                saveHandoverQueue(updated)
+                handoverQueue = updated
+                audit(parcel, "PARTNER_NUMMER_IN_ZWISCHENABLAGE", "Nummer kopiert; Partnerbestätigung ausstehend")
+                status = "$partner: Nummer kopiert. In der Partner-App einfügen. Auftrag bleibt bis zur Systembestätigung offen."
+            } catch (_: Exception) {
+                status = "Nummer wurde möglicherweise kopiert, aber der Übergabestatus konnte nicht sicher gespeichert werden. Sendung bleibt offen."
+            }
+        }
+
+        fun copyAgain(parcel: ParcelEntry) {
+            try {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcel.code))
+                audit(parcel, "PARTNER_NUMMER_ERNEUT_KOPIERT", "Erneute Kopie; weiterhin keine Partnerbestätigung")
+                status = "Nummer erneut kopiert. Die Sendung bleibt bis zur Systembestätigung offen."
+            } catch (_: Exception) {
+                status = "Sendungsnummer konnte nicht erneut in die Zwischenablage kopiert werden."
             }
         }
 
@@ -986,6 +1073,11 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (activePage == "SENDUNGEN") {
+                    if (handoverQueue.isNotEmpty()) {
+                        OutlinedButton(onClick = { activePage = "HANDOVER" }, modifier = Modifier.fillMaxWidth()) {
+                            Text("OFFENE PARTNERÜBERGABEN · ${handoverQueue.size}")
+                        }
+                    }
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -1053,6 +1145,7 @@ class MainActivity : ComponentActivity() {
                                                     onDismissRequest = { itemMenuExpanded = false }
                                                 ) {
                                                     DropdownMenuItem(
+                                                        enabled = !PartnerHandoverRules.isQueued(handoverQueue, item.id),
                                                         text = { Text("Bearbeiten") },
                                                         onClick = {
                                                             itemMenuExpanded = false
@@ -1063,6 +1156,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     )
                                                     DropdownMenuItem(
+                                                        enabled = !PartnerHandoverRules.isQueued(handoverQueue, item.id),
                                                         text = { Text("Entfernen") },
                                                         onClick = {
                                                             itemMenuExpanded = false
@@ -1097,6 +1191,38 @@ class MainActivity : ComponentActivity() {
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)) {
                             Text("IM BUSINESSPORTAL FORTFAHREN · ${selectedParcels.size}", fontWeight = FontWeight.Bold)
                         }
+                    }
+                    if (activePage == "HANDOVER") {
+                        TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
+                        Text("PARTNER-ÜBERGABE", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("TRAKUNA bleibt im Hintergrund. Öffne das passende Partnerportal und kopiere die Nummern nacheinander. Nach dem Einfügen in der Partner-App bleibt jede Sendung offen, bis eine echte Systembestätigung eintrifft.", color = TextMain)
+                        Text("${handoverQueue.size} Sendung(en) in der Warteschlange · ${handoverQueue.count { it.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }} Bestätigung(en) ausstehend", color = Copper)
+                        if (handoverGroups.isEmpty()) Text("Keine aktiven Sendungen in der Warteschlange.")
+                        handoverGroups.forEach { (partner, entries) ->
+                            val partnerParcels = entries.map { it.second }
+                            val readyCount = entries.count { it.first.stage == PartnerHandoverRules.READY_TO_COPY }
+                            val waitingCount = entries.count { it.first.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }
+                            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(partner.uppercase(Locale.ROOT), color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("$readyCount bereit zum Kopieren · $waitingCount warten auf Partnerbestätigung", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(onClick = { openProviderPortal(partner, partnerParcels) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("$partner-PORTAL ÖFFNEN")
+                                    }
+                                    Button(onClick = { copyNextForPartner(partner) }, enabled = readyCount > 0, modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = TextMain)) {
+                                        Text("NÄCHSTE NUMMER KOPIEREN")
+                                    }
+                                    entries.filter { it.first.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }.forEach { (_, parcel) ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("${parcel.code} · Bestätigung ausstehend", modifier = Modifier.weight(1f), color = Copper, style = MaterialTheme.typography.bodySmall)
+                                            TextButton(onClick = { copyAgain(parcel) }) { Text("ERNEUT KOPIEREN") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text("WICHTIG: Kopieren, Einfügen, Portalöffnung und Absenden sind keine Bestätigung. TRAKUNA bietet hier absichtlich keine manuelle Erledigt-Schaltfläche. Erst ein verifizierter Rücklauf des Partners darf den Auftrag abschließen.", color = Copper, style = MaterialTheme.typography.bodySmall)
                     }
                     if (activePage == "PORTAL") {
                         TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
@@ -1137,24 +1263,11 @@ class MainActivity : ComponentActivity() {
                                     selectedParcels.forEach { parcel ->
                                         Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text("Anschließend öffnest du je Anbieter das Geschäftskundenportal. Die Verarbeitung erfolgt dort manuell; TRAKUNA erhält keine automatische Bestätigung.")
+                                    Text("TRAKUNA speichert eine verschlüsselte Übergabewarteschlange. Die Nummern werden einzeln in die Zwischenablage kopiert; die Partner-App muss sie manuell übernehmen. Ohne verifizierte Systemrückmeldung bleibt jede Sendung offen.")
                                 }
                             },
                             confirmButton = {
-                                TextButton(onClick = {
-                                    selectedConfirmVisible = false
-                                    val grouped = ParcelBatchRules.groupByPartner(selectedParcels)
-                                    if (grouped.size == 1) {
-                                        val (partner, parcels) = grouped.entries.first()
-                                        openProviderPortal(partner, parcels)
-                                        // TEST ONLY: the selected parcel group is used only as simulation input.
-                                        selectedHandoffReady = true
-                                        activePage = "PORTAL"
-                                    } else {
-                                        selectedHandoffReady = true
-                                        activePage = "PORTAL"
-                                    }
-                                }) { Text("PORTALE ANZEIGEN") }
+                                TextButton(onClick = { startHandoverQueue() }) { Text("ÜBERGABE VORBEREITEN") }
                             },
                             dismissButton = {
                                 Row {
