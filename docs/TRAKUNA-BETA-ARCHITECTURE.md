@@ -76,7 +76,7 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 ## Zeitsparender Scanablauf (Beta 3.3.0-beta.5)
 
 - Fortlaufender Scan ist optional und standardmäßig deaktiviert. Nach erfolgreicher lokaler Speicherung startet die Google-Code-Scanner-Oberfläche erneut; ein Mitarbeiter muss nicht jedes Mal zur Kamera-Schaltfläche zurücknavigieren.
-- Eindeutig formatverifizierte Treffer aus `CarrierCodeMatcher` werden direkt in den lokalen Bestand übernommen. Es werden keine bloßen Längen-Heuristiken als sichere Zuordnung behandelt.
+- Auto-Add ist aktuell auf vollständig geprüfte Parserpfade begrenzt: DPD Code 128 (28-/27-stellige Struktur), GLS Code 128 (11/12-stellige ParcelNumber), GLS Austrian Primary2D (sieben Felder) und Hermes-QR mit explizitem Hermes-/Shop2Shop-Kontext ohne widersprüchlichen Carrier-Token. Generische `suggest()`-Treffer für UPS, DHL und FedEx, alleinstehende Hermes-22-stellige Labels, mehrdeutige Nummern und nicht unterstützte Symbologien bleiben im Prüfdialog.
 - Mehrdeutige Nummern, manuelle Eingaben und ausdrücklich vorgewählte Partner bleiben im Prüfdialog. Duplikate, nicht auflösbare 2D-Payloads, Scan-Abbruch, Scannerfehler und Speicherfehler pausieren die Folge.
 - Der Modus kann jederzeit ausgeschaltet werden; bei einem offenen Prüfdialog steht eine eigene Stoppaktion zur Verfügung.
 - Der Google Code Scanner liefert weiterhin einen Code je Aufruf. Der automatische Neustart spart Bedienhandlungen, ist aber keine dauerhafte Live-Mehrfachkamera. Es werden keine neue Kamera-Berechtigung, Hintergrund-Scans oder automatischen Zwischenablageaktionen eingeführt.

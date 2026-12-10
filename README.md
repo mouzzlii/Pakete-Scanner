@@ -28,7 +28,7 @@ TRAKUNA bietet keine Live-Sendungsverfolgung. Ab Version 3.2.1.3 ist ein **optio
 ## Zeitsparender Scanablauf (Beta 3.3.0-beta.5)
 
 - Der fortlaufende Scan-Modus ist optional und standardmäßig ausgeschaltet. Nach einer erfolgreich gespeicherten Sendung öffnet sich der Google Code Scanner automatisch erneut.
-- Eindeutige, formatverifizierte Carrier-Treffer werden ohne zusätzlichen Bestätigungsdialog gespeichert. Mehrdeutige Formate, manuelle Eingaben, Duplikate und fehlerhafte/opaque 2D-Codes werden nicht blind übernommen; sie pausieren den Ablauf zur Prüfung.
+- Automatisch gespeichert werden derzeit nur streng geprüfte Pfade: DPD Code 128 (Standard-/Relabel-Struktur), GLS Code 128 (11/12-stellige ParcelNumber), GLS Austrian Primary2D sowie Hermes-QR mit explizitem Hermes-/Shop2Shop-Kontext. Generische UPS-/DHL-/FedEx-Vorschläge, nicht kontextualisierte Hermes-IDs und nicht unterstützte Symbologien bleiben im Prüfdialog. Mehrdeutige Formate, manuelle Eingaben, Duplikate und fehlerhafte/opaque 2D-Codes werden nicht blind übernommen; sie pausieren den Ablauf zur Prüfung.
 - Der Modus lässt sich jederzeit abschalten. Der Scanner bleibt Googles standardisierte Oberfläche; es wird keine dauerhafte Kamera-Vorschau oder neue Kamera-Berechtigung eingeführt.
 
 ## Partnerportale
