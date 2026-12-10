@@ -8,7 +8,7 @@ Stand: 10.12.2026
 - Beta erhält `at.trakuna.beta`, den Anzeigenamen **TRAKUNA Beta** und eine eigene Android-App-Datenablage.
 - Beta verwendet ein eigenes Blitzblau-W-Icon.
 - Beta wird als eigener Build erzeugt; sie ersetzt und migriert keine Alpha-Daten.
-- Die Beta-Version `3.3.0-beta.4` verwendet VersionCode 42. Sie enthält einen eigenen Menüpunkt `Mehr → Partnerportale` für den direkten manuellen Aufruf der unterstützten Geschäftskunden-Webseiten.
+- Die Beta-Version `3.3.0-beta.5` verwendet VersionCode 43. Sie enthält einen eigenen Menüpunkt `Mehr → Partnerportale` für den direkten manuellen Aufruf der unterstützten Geschäftskunden-Webseiten.
 
 ## Partnerzugänge
 
@@ -18,7 +18,7 @@ Stand: 10.12.2026
 - Auf der Portal-Übergabeseite kann ein Mitarbeiter je Anbieter die ausgewählten Sendungsnummern einzeln und in Listenreihenfolge kopieren. Jeder Kopiervorgang erfordert einen ausdrücklichen Tastendruck; Portalöffnung allein verändert die Zwischenablage nicht. Nach dem Einfügen/Verarbeiten im Partnerportal fordert der Mitarbeiter die nächste Nummer an.
 - Die Kopierfolge ist eine lokale Bedienhilfe und keine Bestätigung, dass der Anbieter eine Sendung angenommen oder gebucht hat. Es gibt keine automatische Formularbefüllung, Buchung oder Hintergrundübermittlung.
 
-## Persistente Partner-Warteschlange (Beta 3.3.0-beta.4)
+## Persistente Partner-Warteschlange (Beta 3.3.0-beta.5)
 
 - Ausgewählte Sendungen werden im verschlüsselten lokalen Vault gespeichert und nach Paketdienst gruppiert.
 - Der Mitarbeiter kopiert jeweils genau eine nächste Sendungsnummer nach ausdrücklichem Tastendruck und öffnet das offizielle Portal. TRAKUNA schreibt nicht unbeaufsichtigt in die Zwischenablage und fügt nichts automatisch in fremde Apps ein.
@@ -47,7 +47,7 @@ Die App erstellt keine eigene Versandbuchung und erfindet keine Etiketten. Porta
 
 Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich druckt, hängt vom ausgewählten Android-Druckdienst, Drucker, Medium und dessen Treiber ab. Ein erfolgreicher App-Build ist kein Nachweis eines physischen Ausdrucks. Reale Hermes-, DPD- und GLS-Originaletiketten müssen auf dem Zielgerät und Drucker getestet werden.
 
-## Lokaler verschlüsselter Bestand (Beta 3.3.0-beta.4)
+## Lokaler verschlüsselter Bestand (Beta 3.3.0-beta.5)
 
 - Paketliste, Paketlager und Audit-Verlauf werden in einer gemeinsamen Datei (trakuna-beta-vault-v1.enc) gespeichert.
 - Verschlüsselung: AES-256-GCM mit frischer, zufälliger 96-Bit-Nonce pro Schreibvorgang und versioniertem AAD.
@@ -61,7 +61,7 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 - Der Vault-Schlüssel ist gerätegebunden; es gibt noch keinen verschlüsselten Export/Restore und kein Cloud-Backup. Bei Deinstallation oder Gerätewechsel ist der Bestand nicht automatisch übertragbar.
 - Hersteller-PDFs bleiben separat im privaten App-Speicher und werden nicht in den Vault oder eine Cloud synchronisiert.
 
-**Validierungsstatus:** Die Android-Instrumentierungstests für Migration, Keystore, beschädigte Daten, Wiederherstellung, Nonce-Rotation und Cache-Altdateien sind ergänzt. Sie wurden noch nicht auf Emulator oder Gerät ausgeführt. Beta 3.3.0-beta.4 ist daher weiterhin ein Testkandidat; bis zum erfolgreichen Build und Test nur synthetische Daten verwenden.
+**Validierungsstatus:** Die Android-Instrumentierungstests für Migration, Keystore, beschädigte Daten, Wiederherstellung, Nonce-Rotation und Cache-Altdateien sind ergänzt. Sie wurden noch nicht auf Emulator oder Gerät ausgeführt. Beta 3.3.0-beta.5 ist daher weiterhin ein Testkandidat; bis zum erfolgreichen Build und Test nur synthetische Daten verwenden.
 
 ## Backend-Grundlage (10.12.2026)
 
@@ -71,3 +71,13 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 - Österreichische Post ist im Datenmodell nicht als neuer Carrier zugelassen.
 - **Noch nicht umgesetzt:** Android-Supabase-Client, Anmeldeoberfläche, E-Mail-Deep-Link/Bestätigung, erste Shop-Einrichtung und Live-Synchronisierung. Die bisherige Beta bleibt bis dahin lokal.
 - Keine Service-Role-/Secret-Keys in der Android-App. Die Integration darf nur den Publishable Key mit angemeldeten Benutzersitzungen und RLS verwenden.
+
+
+## Zeitsparender Scanablauf (Beta 3.3.0-beta.5)
+
+- Fortlaufender Scan ist optional und standardmäßig deaktiviert. Nach erfolgreicher lokaler Speicherung startet die Google-Code-Scanner-Oberfläche erneut; ein Mitarbeiter muss nicht jedes Mal zur Kamera-Schaltfläche zurücknavigieren.
+- Eindeutig formatverifizierte Treffer aus `CarrierCodeMatcher` werden direkt in den lokalen Bestand übernommen. Es werden keine bloßen Längen-Heuristiken als sichere Zuordnung behandelt.
+- Mehrdeutige Nummern, manuelle Eingaben und ausdrücklich vorgewählte Partner bleiben im Prüfdialog. Duplikate, nicht auflösbare 2D-Payloads, Scan-Abbruch, Scannerfehler und Speicherfehler pausieren die Folge.
+- Der Modus kann jederzeit ausgeschaltet werden; bei einem offenen Prüfdialog steht eine eigene Stoppaktion zur Verfügung.
+- Der Google Code Scanner liefert weiterhin einen Code je Aufruf. Der automatische Neustart spart Bedienhandlungen, ist aber keine dauerhafte Live-Mehrfachkamera. Es werden keine neue Kamera-Berechtigung, Hintergrund-Scans oder automatischen Zwischenablageaktionen eingeführt.
+- Der automatische Speicherschritt wird durch Unit-Tests der Entscheidungsregeln abgesichert. Emulator-/CI-Ergebnisse und der reale Pixel-10-Pro-Test sind getrennte Abnahmen.

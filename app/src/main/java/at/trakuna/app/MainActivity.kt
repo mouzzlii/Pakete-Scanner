@@ -372,6 +372,8 @@ class MainActivity : ComponentActivity() {
         var reviewCode by remember { mutableStateOf("") }
         var reviewCarrier by remember { mutableStateOf("") }
         var reviewSource by remember { mutableStateOf("Scan") }
+        var continuousScanEnabled by remember { mutableStateOf(false) }
+        var scanNextAfterSave by remember { mutableStateOf(false) }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
         var printSelectionConfirmVisible by remember { mutableStateOf(false) }
@@ -510,21 +512,69 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        fun addParcel(finalCode: String, finalCarrier: String, source: String, autoAccepted: Boolean) {
+            val normalized = ParcelCodeNormalizer.normalize(finalCode)
+            if (normalized.isBlank() || normalized.length > 120) {
+                status = "Bitte eine gültige Sendungsnummer eingeben."
+                scanNextAfterSave = false
+                return
+            }
+            if (finalCarrier !in providers) {
+                status = "Bitte zuerst den Paketpartner auswählen."
+                scanNextAfterSave = false
+                return
+            }
+            if (ParcelBatchRules.alreadyCollected(batch, normalized)) {
+                status = if (autoAccepted) {
+                    "Duplikat erkannt. Die Scanfolge wurde pausiert; es wurde nichts hinzugefügt."
+                } else {
+                    "Dieses Paket ist bereits in der Sammelliste."
+                }
+                reviewVisible = false
+                scanNextAfterSave = false
+                return
+            }
+            val newParcel = ParcelEntry(UUID.randomUUID().toString(), normalized, finalCarrier)
+            val updated = batch + newParcel
+            try {
+                saveBatch(updated)
+                audit("PAKET_HINZUGEFÜGT", newParcel, "$source ${if (autoAccepted) "automatisch erkannt" else "bestätigt"}")
+                batch = updated
+                selectedIds = selectedIds + newParcel.id
+                code = ""
+                carrier = ""
+                confirmed = false
+                reviewVisible = false
+                status = if (autoAccepted) {
+                    "$finalCarrier eindeutig erkannt und gespeichert. ${if (continuousScanEnabled) "Nächstes Paket wird gestartet." else "Du kannst weiter scannen oder die Auswahl übergeben."}"
+                } else {
+                    "Paket hinzugefügt · $finalCarrier. ${if (continuousScanEnabled) "Nächstes Paket wird gestartet." else "Du kannst weiter scannen oder die Auswahl übergeben."}"
+                }
+                scanNextAfterSave = continuousScanEnabled
+            } catch (_: Exception) {
+                scanNextAfterSave = false
+                status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
+            }
+        }
+
         fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
             // QR/DataMatrix labels can contain structured routing data and GS1
             // separators. Allow bounded payloads instead of rejecting valid long
             // Shop2Shop/2D codes at the old 160-character limit.
             if (raw.length > 4096 || raw.any { it.isISOControl() && it !in setOf('\u001D', '\n', '\r', '\t') }) {
+                scanNextAfterSave = false
                 status = "Barcode-/QR-Payload ist ungültig oder größer als 4 KB."
                 return
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
             if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
+                scanNextAfterSave = false
                 status = "2D-Code erkannt, aber kein eindeutig verifizierter Sendungs-Identifier. Ein Shop2Shop-Abgabecode ist nicht automatisch eine Trackingnummer. Bitte direkt im offiziellen Partnerprogramm verarbeiten."
                 return
             }
             val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
+                scanNextAfterSave = false
                 status = if (source == "QR-Code" || source == "DataMatrix" || source == "PDF417") {
                     "2D-Code gelesen, aber keine eindeutige Sendungsnummer erkannt. Es wird nichts falsch weitergeleitet."
                 } else {
@@ -532,13 +582,41 @@ class MainActivity : ComponentActivity() {
                 }
                 return
             }
-            reviewCode = normalized
-            reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
-                ?: payloadMatch?.carrier
-                ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
-            reviewSource = source
-            reviewVisible = true
-            status = ""
+            val explicitlyChosen = explicitlySelectedCarrier in providers
+            // Auto-save only when both the identifier and the scanner symbology
+            // satisfy the carrier-specific parcel-label rules.
+            val verifiedCarrierMatch = payloadMatch != null &&
+                CarrierCodeMatcher.isSupportedParcelLabel(raw, source, payloadMatch.carrier)
+            val decision = ScanIntakeRules.decide(
+                hasVerifiedCarrierMatch = verifiedCarrierMatch,
+                hasExplicitCarrierSelection = explicitlyChosen,
+                isManualEntry = source == "Manuelleingabe",
+                isDuplicate = ParcelBatchRules.alreadyCollected(batch, normalized)
+            )
+            when (decision) {
+                ScanIntakeDecision.DUPLICATE -> {
+                    scanNextAfterSave = false
+                    status = "Dieses Paket ist bereits in der Sammelliste. Die Scanfolge wurde pausiert."
+                }
+                ScanIntakeDecision.AUTO_ADD -> {
+                    val match = payloadMatch ?: run {
+                        scanNextAfterSave = false
+                        status = "Erkennung nicht eindeutig. Bitte Sendung prüfen."
+                        return
+                    }
+                    addParcel(match.code, match.carrier, source, autoAccepted = true)
+                }
+                ScanIntakeDecision.REVIEW -> {
+                    reviewCode = normalized
+                    reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
+                        ?: payloadMatch?.carrier
+                        ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
+                    reviewSource = source
+                    reviewVisible = true
+                    scanNextAfterSave = false
+                    status = ""
+                }
+            }
         }
 
         fun saveEditedParcel() {
@@ -569,34 +647,81 @@ class MainActivity : ComponentActivity() {
 
         fun confirmReviewedParcel() {
             val finalCode = ParcelCodeNormalizer.normalize(reviewCode)
-            val finalCarrier = reviewCarrier
-            if (finalCode.isBlank() || finalCode.length > 120) {
-                status = "Bitte eine gültige Sendungsnummer eingeben."
+            addParcel(finalCode, reviewCarrier, reviewSource, autoAccepted = false)
+        }
+
+        fun launchScanner() {
+            if (vaultError != null) {
+                status = "Lokaler Speicher ist gesperrt. Scannen ist bis zur Speicherprüfung deaktiviert."
                 return
             }
-            if (finalCarrier !in providers) {
-                status = "Bitte zuerst den Paketpartner auswählen."
-                return
-            }
-            if (ParcelBatchRules.alreadyCollected(batch, finalCode)) {
-                status = "Dieses Paket ist bereits in der Sammelliste."
-                reviewVisible = false
-                return
-            }
-            val newParcel = ParcelEntry(UUID.randomUUID().toString(), finalCode, finalCarrier)
-            val updated = batch + newParcel
             try {
-                saveBatch(updated)
-                audit("PAKET_HINZUGEFÜGT", newParcel, "$reviewSource bestätigt")
-                batch = updated
-                selectedIds = selectedIds + newParcel.id
-                code = ""
-                carrier = ""
-                confirmed = false
-                reviewVisible = false
-                status = "Paket hinzugefügt · $finalCarrier. Du kannst weiter scannen oder die Auswahl übergeben."
+                val scannerOptions = GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(
+                        Barcode.FORMAT_CODE_128,
+                        Barcode.FORMAT_CODE_39,
+                        Barcode.FORMAT_CODE_93,
+                        Barcode.FORMAT_CODABAR,
+                        Barcode.FORMAT_EAN_13,
+                        Barcode.FORMAT_EAN_8,
+                        Barcode.FORMAT_ITF,
+                        Barcode.FORMAT_UPC_A,
+                        Barcode.FORMAT_UPC_E,
+                        Barcode.FORMAT_QR_CODE,
+                        Barcode.FORMAT_DATA_MATRIX,
+                        Barcode.FORMAT_PDF417,
+                        Barcode.FORMAT_AZTEC
+                    )
+                    .enableAutoZoom()
+                    .build()
+                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
+                    .addOnSuccessListener { result ->
+                        val scanned = result.rawValue.orEmpty()
+                        val scanSource = when (result.format) {
+                            Barcode.FORMAT_QR_CODE -> "QR-Code"
+                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+                            Barcode.FORMAT_PDF417 -> "PDF417"
+                            Barcode.FORMAT_AZTEC -> "Aztec"
+                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
+                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
+                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
+                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
+                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
+                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
+                            Barcode.FORMAT_ITF -> "Barcode:ITF"
+                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
+                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
+                            else -> "Barcode:OTHER"
+                        }
+                        if (scanned.isNotBlank()) {
+                            reviewParcel(scanned, explicitlySelectedCarrier = carrier, source = scanSource)
+                        } else {
+                            scanNextAfterSave = false
+                            status = "Kein Barcode gelesen. Die Scanfolge wurde pausiert."
+                        }
+                    }
+                    .addOnCanceledListener {
+                        scanNextAfterSave = false
+                        status = if (continuousScanEnabled) {
+                            "Fortlaufender Scan pausiert."
+                        } else {
+                            "Scan abgebrochen."
+                        }
+                    }
+                    .addOnFailureListener {
+                        scanNextAfterSave = false
+                        status = "Scanner nicht verfügbar. Nummer manuell eingeben."
+                    }
             } catch (_: Exception) {
-                status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
+                scanNextAfterSave = false
+                status = "Scanner nicht verfügbar. Nummer manuell eingeben."
+            }
+        }
+
+        LaunchedEffect(scanNextAfterSave, reviewVisible) {
+            if (scanNextAfterSave && !reviewVisible) {
+                scanNextAfterSave = false
+                launchScanner()
             }
         }
 
@@ -763,53 +888,39 @@ class MainActivity : ComponentActivity() {
                     if (activePage == "ANNAHME") {
                         TextButton(onClick = { activePage = "START" }) { Text("← ZURÜCK", color = ElectricBlue) }
                         Text("▣  KUNDENANNAHME", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("Scanne den QR-Code / DataMatrix oder den Barcode am vollständigen Paketaufkleber. TRAKUNA wertet den gelesenen Inhalt aus und fragt bei Mehrdeutigkeit nach dem Anbieter.", color = TextMain, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = {
-                            try {
-                                val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                                    .setBarcodeFormats(
-                                        Barcode.FORMAT_CODE_128,
-                                        Barcode.FORMAT_CODE_39,
-                                        Barcode.FORMAT_CODE_93,
-                                        Barcode.FORMAT_CODABAR,
-                                        Barcode.FORMAT_EAN_13,
-                                        Barcode.FORMAT_EAN_8,
-                                        Barcode.FORMAT_ITF,
-                                        Barcode.FORMAT_UPC_A,
-                                        Barcode.FORMAT_UPC_E,
-                                        Barcode.FORMAT_QR_CODE,
-                                        Barcode.FORMAT_DATA_MATRIX,
-                                        Barcode.FORMAT_PDF417,
-                                        Barcode.FORMAT_AZTEC
-                                    )
-                                    .enableAutoZoom()
-                                    .build()
-                                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
-                                    .addOnSuccessListener { result ->
-                                        val scanned = result.rawValue.orEmpty()
-                                        val scanSource = when (result.format) {
-                                            Barcode.FORMAT_QR_CODE -> "QR-Code"
-                                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-                                            Barcode.FORMAT_PDF417 -> "PDF417"
-                                            Barcode.FORMAT_AZTEC -> "Aztec"
-                                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
-                                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-                                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-                                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
-                                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
-                                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-                                            Barcode.FORMAT_ITF -> "Barcode:ITF"
-                                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
-                                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-                                            else -> "Barcode:OTHER"
-                                        }
-                                        if (scanned.isNotBlank()) reviewParcel(scanned, source = scanSource) else status = "Kein Barcode gelesen."
-                                    }
-                                    .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                            } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                        }, enabled = vaultError == null, modifier = Modifier.fillMaxWidth(),
+                        Text("Eindeutig formatverifizierte Barcodes werden direkt gespeichert. Mehrdeutige Codes und manuelle Eingaben prüfst du kurz. Der fortlaufende Modus startet danach automatisch den nächsten Scan.", color = TextMain, style = MaterialTheme.typography.bodySmall)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("FORTLAUFEND SCANNEN", color = Gold, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Nach jedem gespeicherten Paket automatisch weiter. Bei Unklarheit pausiert der Ablauf.",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Switch(
+                                checked = continuousScanEnabled,
+                                onCheckedChange = { enabled ->
+                                    continuousScanEnabled = enabled
+                                    if (!enabled) scanNextAfterSave = false
+                                },
+                                enabled = vaultError == null
+                            )
+                        }
+                        Button(
+                            onClick = { launchScanner() },
+                            enabled = vaultError == null,
+                            modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
-                        ) { Text("KAMERA ÖFFNEN · QR / PAKETAUFKLEBER", fontWeight = FontWeight.Bold) }
+                        ) {
+                            Text(
+                                if (continuousScanEnabled) "SCAN STARTEN · FORTLAUFEND" else "KAMERA ÖFFNEN · QR / PAKETAUFKLEBER",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
@@ -1416,7 +1527,7 @@ class MainActivity : ComponentActivity() {
                         val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
                         val providerOptions = orderedCandidates + providers.filterNot { it in orderedCandidates }
                         AlertDialog(
-                            onDismissRequest = { reviewVisible = false },
+                            onDismissRequest = { reviewVisible = false; scanNextAfterSave = false },
                             title = { Text("SENDUNGSNUMMER PRÜFEN") },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1481,10 +1592,21 @@ class MainActivity : ComponentActivity() {
                                 ) { Text("BESTÄTIGEN") }
                             },
                             dismissButton = {
-                                TextButton(onClick = {
-                                    reviewVisible = false
-                                    status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
-                                }) { Text("ABBRECHEN") }
+                                Row {
+                                    if (continuousScanEnabled) {
+                                        TextButton(onClick = {
+                                            continuousScanEnabled = false
+                                            scanNextAfterSave = false
+                                            reviewVisible = false
+                                            status = "Fortlaufender Scan beendet. Die Sendung wurde nicht hinzugefügt."
+                                        }) { Text("STOPP") }
+                                    }
+                                    TextButton(onClick = {
+                                        reviewVisible = false
+                                        scanNextAfterSave = false
+                                        status = "Scan/Manuelleingabe abgebrochen. Nichts wurde hinzugefügt."
+                                    }) { Text("ABBRECHEN") }
+                                }
                             }
                         )
                     }
