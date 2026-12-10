@@ -33,9 +33,13 @@ class BetaEncryptedVaultInstrumentedTest {
         clearFile(vaultFile)
         clearFile(File(vaultFile.path + ".bak"))
         clearFile(parcelsFile)
+        clearFile(File(parcelsFile.path + ".bak"))
         clearFile(File(context.cacheDir, "trakuna-parcels-v2.txt"))
+        clearFile(File(File(context.cacheDir, "trakuna-parcels-v2.txt").path + ".bak"))
         clearFile(warehouseFile)
+        clearFile(File(warehouseFile.path + ".bak"))
         clearFile(auditFile)
+        clearFile(File(auditFile.path + ".bak"))
         context.getSharedPreferences("trakuna-warehouse", Context.MODE_PRIVATE)
             .edit().clear().commit()
         context.getSharedPreferences("trakuna-beta-vault-meta", Context.MODE_PRIVATE)
@@ -82,6 +86,24 @@ class BetaEncryptedVaultInstrumentedTest {
         assertEquals(listOf(ParcelEntry("parcel-1", "TEST123456789", "DPD")), reopened.loadBatch())
         assertEquals(1, reopened.loadWarehouse().size)
         assertTrue(reopened.isWarehouseEnabled())
+    }
+
+    @Test
+    fun recoversInterruptedAtomicFileBackupBeforeMigratingLegacyParcels() {
+        parcelsFile.writeText("interrupted-write-is-not-a-valid-row\n", Charsets.UTF_8)
+        File(parcelsFile.path + ".bak").writeText(
+            "parcel-backup\tBACKUP1234567\tDPD\n",
+            Charsets.UTF_8
+        )
+
+        val vault = BetaEncryptedVault(context)
+        assertTrue(vault.initialize())
+        assertEquals(
+            listOf(ParcelEntry("parcel-backup", "BACKUP1234567", "DPD")),
+            vault.loadBatch()
+        )
+        assertFalse(parcelsFile.exists())
+        assertFalse(File(parcelsFile.path + ".bak").exists())
     }
 
     @Test
