@@ -1,0 +1,369 @@
+package at.trakuna.app
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.security.KeyStore
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/**
+ * Single encrypted store for the Beta parcel list, warehouse and audit history.
+ *
+ * Migration is deliberately fail-closed: plaintext sources are removed only after
+ * the encrypted vault has been written, reopened and fully validated. A damaged
+ * vault is never replaced with an empty state and never falls back to stale files.
+ */
+internal class BetaEncryptedVault(context: Context) {
+    private val appContext = context.applicationContext
+    private val vaultFile = File(appContext.filesDir, VAULT_FILE)
+    private val atomicFile = AtomicFile(vaultFile)
+    private val cipher = AesGcmCipher(::getOrCreateKey)
+
+    @Volatile private var lockedError: String? = null
+
+    private data class VaultState(
+        val parcels: List<ParcelEntry> = emptyList(),
+        val warehouse: Map<String, WarehouseEntry> = emptyMap(),
+        val auditLines: List<String> = emptyList(),
+        val warehouseEnabled: Boolean = false
+    )
+
+    @Synchronized
+    fun initialize(): Boolean {
+        return try {
+            val state = if (vaultFile.exists()) {
+                readState().also(::validateState)
+            } else {
+                readLegacyState().also(::validateState).also { legacy ->
+                    writeState(legacy)
+                    validateState(readState())
+                }
+            }
+            validateState(state)
+            removeLegacyPlaintext()
+            lockedError = null
+            true
+        } catch (error: Exception) {
+            lockedError = "Geschützter Paketbestand ist gesperrt. Daten wurden nicht gelöscht oder überschrieben. ${safeError(error)}"
+            false
+        }
+    }
+
+    @Synchronized
+    fun storageError(): String? {
+        lockedError?.let { return it }
+        return try {
+            validateState(readState())
+            null
+        } catch (error: Exception) {
+            lockedError = "Geschützter Paketbestand ist nicht lesbar. Daten wurden nicht verändert. ${safeError(error)}"
+            lockedError
+        }
+    }
+
+    @Synchronized
+    fun loadBatch(): List<ParcelEntry> = readUnlockedState().parcels
+
+    @Synchronized
+    fun saveBatch(entries: List<ParcelEntry>) {
+        val state = readUnlockedState()
+        require(entries.size <= MAX_PARCELS) { "Speicherlimit für Pakete erreicht." }
+        val ids = entries.map { it.id }.toSet()
+        val updated = state.copy(
+            parcels = entries.toList(),
+            warehouse = state.warehouse.filterKeys { it in ids }
+        )
+        writeState(updated)
+    }
+
+    @Synchronized
+    fun loadWarehouse(): Map<String, WarehouseEntry> = readUnlockedState().warehouse
+
+    @Synchronized
+    fun saveWarehouse(entries: Map<String, WarehouseEntry>) {
+        val state = readUnlockedState()
+        val parcelIds = state.parcels.map { it.id }.toSet()
+        require(entries.keys.all { it in parcelIds }) {
+            "Lagerdaten dürfen nur zu vorhandenen Sendungen gehören."
+        }
+        writeState(state.copy(warehouse = entries.toMap()))
+    }
+
+    @Synchronized
+    fun isWarehouseEnabled(): Boolean = readUnlockedState().warehouseEnabled
+
+    @Synchronized
+    fun saveWarehouseEnabled(enabled: Boolean) {
+        val state = readUnlockedState()
+        writeState(state.copy(warehouseEnabled = enabled))
+    }
+
+    @Synchronized
+    fun appendAudit(row: String) {
+        val state = readUnlockedState()
+        val normalized = row.trimEnd('\n', '\r')
+        val safeRow = AuditHistorySanitizer.sanitize(listOf(normalized)).singleOrNull()
+            ?: throw IllegalArgumentException("Audit-Ereignis ist ungültig.")
+        val updated = (state.auditLines + safeRow).takeLast(MAX_AUDIT_ROWS)
+        writeState(state.copy(auditLines = updated))
+    }
+
+    @Synchronized
+    fun loadAuditLines(): List<String> = readUnlockedState().auditLines
+
+    private fun readUnlockedState(): VaultState {
+        lockedError?.let { throw IllegalStateException(it) }
+        return try {
+            readState().also(::validateState)
+        } catch (error: Exception) {
+            lockedError = "Geschützter Paketbestand ist gesperrt. Daten wurden nicht verändert. ${safeError(error)}"
+            throw IllegalStateException(lockedError, error)
+        }
+    }
+
+    private fun readState(): VaultState {
+        check(vaultFile.isFile) { "Verschlüsselter Datenspeicher fehlt." }
+        require(vaultFile.length() in 1..MAX_ENCRYPTED_CHARS.toLong()) {
+            "Verschlüsselter Datenspeicher hat eine ungültige Größe."
+        }
+        val encoded = atomicFile.openRead().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+        val root = JSONObject(cipher.decrypt(encoded))
+        require(root.optInt("schemaVersion", -1) == SCHEMA_VERSION) {
+            "Vault-Version wird nicht unterstützt."
+        }
+
+        val parcelsJson = root.getJSONArray("parcels")
+        require(parcelsJson.length() <= MAX_PARCELS) { "Zu viele Pakete im Datenspeicher." }
+        val parcels = buildList {
+            for (index in 0 until parcelsJson.length()) {
+                val item = parcelsJson.getJSONObject(index)
+                add(
+                    ParcelEntry(
+                        id = item.getString("id"),
+                        code = item.getString("code"),
+                        carrier = item.getString("carrier")
+                    )
+                )
+            }
+        }
+
+        val warehouseJson = root.getJSONArray("warehouse")
+        require(warehouseJson.length() <= MAX_PARCELS) { "Zu viele Lagereinträge im Datenspeicher." }
+        val warehouse = linkedMapOf<String, WarehouseEntry>()
+        for (index in 0 until warehouseJson.length()) {
+            val item = warehouseJson.getJSONObject(index)
+            val entry = WarehouseEntry(
+                parcelId = item.getString("parcelId"),
+                location = item.getString("location"),
+                status = item.getString("status"),
+                updatedAt = item.getLong("updatedAt")
+            )
+            require(warehouse.put(entry.parcelId, entry) == null) { "Doppelte Lager-ID im Datenspeicher." }
+        }
+
+        val auditJson = root.getJSONArray("audit")
+        require(auditJson.length() <= MAX_AUDIT_ROWS) { "Zu viele Verlaufseinträge." }
+        val audit = buildList {
+            for (index in 0 until auditJson.length()) add(auditJson.getString(index))
+        }
+        return VaultState(
+            parcels = parcels,
+            warehouse = warehouse,
+            auditLines = audit,
+            warehouseEnabled = root.optBoolean("warehouseEnabled", false)
+        )
+    }
+
+    private fun writeState(state: VaultState) {
+        validateState(state)
+        val encoded = cipher.encrypt(encodeState(state).toString())
+        val output = atomicFile.startWrite()
+        try {
+            output.write(encoded.toByteArray(StandardCharsets.UTF_8))
+            output.fd.sync()
+            atomicFile.finishWrite(output)
+        } catch (error: Exception) {
+            atomicFile.failWrite(output)
+            throw error
+        }
+        val verified = readState()
+        validateState(verified)
+        require(verified == state) { "Vault-Prüfung nach dem Speichern fehlgeschlagen." }
+    }
+
+    private fun encodeState(state: VaultState): JSONObject = JSONObject().apply {
+        put("schemaVersion", SCHEMA_VERSION)
+        put("warehouseEnabled", state.warehouseEnabled)
+        put("parcels", JSONArray().apply {
+            state.parcels.forEach { parcel ->
+                put(JSONObject().apply {
+                    put("id", parcel.id)
+                    put("code", parcel.code)
+                    put("carrier", parcel.carrier)
+                })
+            }
+        })
+        put("warehouse", JSONArray().apply {
+            state.warehouse.values.sortedBy { it.parcelId }.forEach { entry ->
+                put(JSONObject().apply {
+                    put("parcelId", entry.parcelId)
+                    put("location", entry.location)
+                    put("status", entry.status)
+                    put("updatedAt", entry.updatedAt)
+                })
+            }
+        })
+        put("audit", JSONArray().apply {
+            state.auditLines.forEach(::put)
+        })
+    }
+
+    private fun readLegacyState(): VaultState {
+        val parcelCandidates = listOf(
+            File(appContext.filesDir, LEGACY_PARCELS_FILE),
+            File(appContext.cacheDir, LEGACY_PARCELS_FILE)
+        )
+        val parcelSource = parcelCandidates.firstOrNull { it.isFile }
+        val parcels = parcelSource?.let { source ->
+            readStrictLines(source).map { line ->
+                val parts = line.split('\t', limit = 3)
+                require(parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120) {
+                    "Alte Paketliste enthält einen ungültigen Datensatz."
+                }
+                require(parts[2] in ALLOWED_STORED_CARRIERS) {
+                    "Alte Paketliste enthält einen unbekannten Paketpartner."
+                }
+                ParcelEntry(parts[0], parts[1], parts[2])
+            }
+        }.orEmpty()
+
+        val warehouseSource = File(appContext.filesDir, LEGACY_WAREHOUSE_FILE)
+        val warehouse = if (warehouseSource.isFile) {
+            readStrictLines(warehouseSource).associate { line ->
+                val parts = line.split('\t', limit = 4)
+                require(parts.size == 4 && parts[0].isNotBlank() && parts[2] in WarehouseRules.statuses) {
+                    "Alte Lagerdatei enthält einen ungültigen Datensatz."
+                }
+                val timestamp = parts[3].toLongOrNull()
+                    ?: throw IllegalArgumentException("Zeitstempel in alter Lagerdatei ist ungültig.")
+                require(timestamp > 0L) { "Zeitstempel in alter Lagerdatei ist ungültig." }
+                val entry = WarehouseEntry(
+                    parcelId = parts[0],
+                    location = WarehouseRules.normalizeLocation(parts[1]),
+                    status = parts[2],
+                    updatedAt = timestamp
+                )
+                entry.parcelId to entry
+            }
+        } else emptyMap()
+
+        val auditSource = File(appContext.filesDir, LEGACY_AUDIT_FILE)
+        val auditLines = if (auditSource.isFile) {
+            val legacyLines = readStrictLines(auditSource)
+            val sanitized = AuditHistorySanitizer.sanitize(legacyLines)
+            require(sanitized.size == legacyLines.size) {
+                "Alte Verlaufdatei enthält beschädigte Zeilen. Quelldatei bleibt zur Wiederherstellung erhalten."
+            }
+            sanitized
+        } else emptyList()
+
+        val warehouseEnabled = appContext
+            .getSharedPreferences(LEGACY_WAREHOUSE_PREFS, Context.MODE_PRIVATE)
+            .getBoolean("enabled", false)
+
+        return VaultState(parcels, warehouse, auditLines, warehouseEnabled)
+    }
+
+    private fun readStrictLines(file: File): List<String> {
+        require(file.length() <= MAX_LEGACY_FILE_BYTES) { "Alte Datendatei überschreitet die sichere Speichergrenze." }
+        val text = file.readText(Charsets.UTF_8)
+        if (text.isEmpty()) return emptyList()
+        val lines = text.split('\n').let { parts ->
+            if (parts.lastOrNull().isNullOrEmpty()) parts.dropLast(1) else parts
+        }
+        require(lines.none { it.isBlank() }) { "Alte Datendatei enthält eine unerwartete Leerzeile." }
+        return lines.map { it.removeSuffix("\r") }
+    }
+
+    private fun removeLegacyPlaintext() {
+        val files = listOf(
+            File(appContext.filesDir, LEGACY_PARCELS_FILE),
+            File(appContext.cacheDir, LEGACY_PARCELS_FILE),
+            File(appContext.filesDir, LEGACY_WAREHOUSE_FILE),
+            File(appContext.filesDir, LEGACY_AUDIT_FILE)
+        )
+        files.forEach { file ->
+            if (file.exists() && !file.delete()) {
+                throw IllegalStateException("Alte Klartextdatei konnte nicht entfernt werden: ${file.name}")
+            }
+        }
+        val prefs = appContext.getSharedPreferences(LEGACY_WAREHOUSE_PREFS, Context.MODE_PRIVATE)
+        if (prefs.all.isNotEmpty() && !prefs.edit().clear().commit()) {
+            throw IllegalStateException("Alte Lager-Einstellungen konnten nicht bereinigt werden.")
+        }
+    }
+
+    private fun validateState(state: VaultState) {
+        require(state.parcels.size <= MAX_PARCELS) { "Zu viele Pakete." }
+        require(state.parcels.map { it.id }.distinct().size == state.parcels.size) { "Doppelte Paket-IDs." }
+        require(state.parcels.all {
+            it.id.isNotBlank() && it.id.length <= 100 &&
+                it.code.length in 1..120 && it.carrier in ALLOWED_STORED_CARRIERS
+        }) { "Paketbestand enthält ungültige Datensätze." }
+        require(state.warehouse.size <= MAX_PARCELS) { "Zu viele Lagereinträge." }
+        require(state.warehouse.all { (id, entry) ->
+            id == entry.parcelId && id.isNotBlank() &&
+                entry.location.length <= 60 &&
+                entry.status in WarehouseRules.statuses && entry.updatedAt > 0L
+        }) { "Lagerbestand enthält ungültige Datensätze." }
+        require(state.auditLines.size <= MAX_AUDIT_ROWS) { "Zu viele Verlaufseinträge." }
+        require(AuditHistorySanitizer.sanitize(state.auditLines).size == state.auditLines.size) {
+            "Verlauf enthält ungültige oder nicht bereinigte Einträge."
+        }
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply {
+            init(
+                KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .setRandomizedEncryptionRequired(true)
+                    .build()
+            )
+        }.generateKey()
+    }
+
+    private fun safeError(error: Exception): String =
+        error.message?.take(180)?.replace(Regex("[\r\n\t]"), " ") ?: "Datenprüfung fehlgeschlagen"
+
+    private companion object {
+        const val VAULT_FILE = "trakuna-beta-vault-v1.enc"
+        const val SCHEMA_VERSION = 1
+        const val MAX_PARCELS = 500
+        const val MAX_AUDIT_ROWS = 5_000
+        const val MAX_ENCRYPTED_CHARS = 2_800_000
+        const val MAX_LEGACY_FILE_BYTES = 2 * 1024 * 1024L
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        const val KEY_ALIAS = "at.trakuna.beta.local.vault.v1"
+        const val LEGACY_PARCELS_FILE = "trakuna-parcels-v2.txt"
+        const val LEGACY_WAREHOUSE_FILE = "trakuna-warehouse-v1.tsv"
+        const val LEGACY_AUDIT_FILE = "trakuna-history-v1.log"
+        const val LEGACY_WAREHOUSE_PREFS = "trakuna-warehouse"
+        val ALLOWED_STORED_CARRIERS = setOf(
+            "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx", "Österreichische Post"
+        )
+    }
+}
