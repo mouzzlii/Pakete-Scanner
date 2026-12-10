@@ -471,6 +471,19 @@ class MainActivity : ComponentActivity() {
         var editCarrier by remember { mutableStateOf("") }
         var editMenu by remember { mutableStateOf(false) }
         val selectedParcels = batch.filter { it.id in selectedIds }
+        fun saveLabelPageAssignment(record: PartnerLabelRecord, pageParcelIds: List<String>) {
+            runCatching {
+                val updated = PartnerLabelArchiveRules.assignPages(partnerLabelRecords, record.id, pageParcelIds)
+                betaVault.savePartnerLabels(updated)
+                updated
+            }.onSuccess { updated ->
+                partnerLabelRecords = updated
+                auditEvent("ETIKETT_SEITEN_ZUGEORDNET", detail = "${record.pageCount} Seite(n) manuell zugeordnet · ${record.id}")
+                printMessage = "Seitenzuordnung gespeichert. Das Hersteller-PDF bleibt unverändert."
+            }.onFailure {
+                printMessage = "Zuordnung konnte nicht sicher gespeichert werden. Original und bisherige Zuordnung bleiben erhalten."
+            }
+        }
         val mappingRecord = partnerLabelRecords.firstOrNull { it.id == mappingLabelId }
         val printTargetRecord = partnerLabelRecords.firstOrNull { it.id == printTargetLabelId }
         val printTargetParcels = printTargetRecord?.pageParcelIds
