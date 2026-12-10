@@ -252,8 +252,7 @@ class MainActivity : ComponentActivity() {
             .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") }
         runCatching { betaVault.appendAudit(row) }
             .onFailure {
-                vaultError = betaVault.storageError()
-                    ?: "Geschützter Verlauf konnte nicht gespeichert werden."
+                betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
             }
     }
 
@@ -264,8 +263,7 @@ class MainActivity : ComponentActivity() {
         val lines = try {
             betaVault.loadAuditLines()
         } catch (_: Exception) {
-            vaultError = betaVault.storageError()
-                ?: "Geschützter Verlauf ist nicht lesbar."
+            betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
             return "TRAKUNA – Verlauf gesperrt. Es wurden keine Daten exportiert."
         }
         if (lines.isEmpty()) return "Noch keine Ereignisse protokolliert."
@@ -311,8 +309,7 @@ class MainActivity : ComponentActivity() {
         try {
             betaVault.saveWarehouse(entries)
         } catch (error: Exception) {
-            vaultError = betaVault.storageError()
-                ?: "Lagerdaten konnten nicht sicher gespeichert werden."
+            betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
             throw error
         }
     }
@@ -330,8 +327,7 @@ class MainActivity : ComponentActivity() {
         try {
             betaVault.saveBatch(entries)
         } catch (error: Exception) {
-            vaultError = betaVault.storageError()
-                ?: "Paketbestand konnte nicht sicher gespeichert werden."
+            betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
             throw error
         }
     }
@@ -814,8 +810,7 @@ class MainActivity : ComponentActivity() {
                                                 if (!enabled && activePage == "LAGER") activePage = "MEHR"
                                             }
                                             .onFailure {
-                                                vaultError = betaVault.storageError()
-                                                    ?: "Lager-Einstellung konnte nicht sicher gespeichert werden."
+                                                betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
                                                 status = "Lager-Einstellung wurde nicht geändert."
                                             }
                                     }
