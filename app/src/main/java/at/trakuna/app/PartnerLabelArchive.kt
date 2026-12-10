@@ -79,6 +79,11 @@ internal object PartnerLabelArchiveRules {
             require(current.copy(pageParcelIds = next.pageParcelIds) == next) {
                 "Archivierte Originaldateien und Importdaten dürfen nicht verändert werden."
             }
+            if (current.pageParcelIds.isNotEmpty()) {
+                require(next.pageParcelIds.isNotEmpty()) {
+                    "Eine bestehende Seitenzuordnung darf nicht stillschweigend entfernt werden."
+                }
+            }
             require(next.pageParcelIds.isEmpty() ||
                 (next.pageParcelIds.size == current.pageCount &&
                     next.pageParcelIds.distinct().size == current.pageCount)) {
