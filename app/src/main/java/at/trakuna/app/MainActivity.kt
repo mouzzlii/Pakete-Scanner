@@ -78,7 +78,7 @@ internal object AuditHistorySanitizer {
         if (parts.size != 6 || parts[0].toLongOrNull() == null) return@mapNotNull null
         val safeDetail = if (parts[1] == "SENDUNGSNUMMER_GEÄNDERT") "" else parts[5]
         listOf(parts[0], parts[1], parts[2], "", parts[4], safeDetail)
-            .joinToString("\t") { it.replace("\n", " ").replace("\r", " ") }
+            .joinToString("\t") { it.replace("\t", " ").replace("\n", " ").replace("\r", " ") }
     }
 }
 
