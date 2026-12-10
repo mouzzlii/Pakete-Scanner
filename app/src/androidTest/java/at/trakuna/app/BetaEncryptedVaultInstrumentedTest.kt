@@ -241,6 +241,34 @@ class BetaEncryptedVaultInstrumentedTest {
     }
 
     @Test
+    fun partnerLabelArchivePersistsOriginalMetadataAndExplicitPageMapping() {
+        val vault = BetaEncryptedVault(context)
+        assertTrue(vault.initialize())
+        val original = PartnerLabelRecord(
+            id = "label-archive-1",
+            fileName = "partner-label-label-archive-1.pdf",
+            displayName = "Herstelleretikett (Original-PDF)",
+            pageCount = 2,
+            importedAt = 1700000000000L
+        )
+        vault.savePartnerLabels(listOf(original))
+        assertEquals(listOf(original), vault.loadPartnerLabels())
+
+        val assigned = PartnerLabelArchiveRules.assignPages(
+            listOf(original), original.id, listOf("parcel-a", "parcel-b")
+        )
+        vault.savePartnerLabels(assigned)
+
+        val reopened = BetaEncryptedVault(context)
+        assertTrue(reopened.initialize())
+        assertEquals(assigned, reopened.loadPartnerLabels())
+        assertThrows(IllegalArgumentException::class.java) {
+            reopened.savePartnerLabels(emptyList())
+        }
+        assertFalse(vaultFile.readText(Charsets.UTF_8).contains("parcel-a"))
+    }
+
+    @Test
     fun auditWritesAlwaysRemoveTrackingNumberColumn() {
         val vault = BetaEncryptedVault(context)
         assertTrue(vault.initialize())

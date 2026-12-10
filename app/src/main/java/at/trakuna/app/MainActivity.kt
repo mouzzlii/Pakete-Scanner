@@ -57,6 +57,7 @@ private val providers = listOf("Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
 // Retain historical Post entries already saved by older beta builds, but never offer Post for new records or portal actions.
 private val legacyStoredProviders = setOf("Österreichische Post")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
+private const val MAX_PARTNER_LABEL_ARCHIVE_BYTES = 250 * 1024 * 1024L
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
 
@@ -121,6 +122,8 @@ class MainActivity : ComponentActivity() {
     private var incomingLabelName by mutableStateOf("")
     private var printMessage by mutableStateOf("")
     private var returnedLabel by mutableStateOf(false)
+    private var partnerLabelRecords by mutableStateOf<List<PartnerLabelRecord>>(emptyList())
+    private var activeLabelRecordId by mutableStateOf<String?>(null)
     private val betaVault by lazy { BetaEncryptedVault(applicationContext) }
     private var vaultError by mutableStateOf<String?>(null)
 
@@ -135,6 +138,7 @@ class MainActivity : ComponentActivity() {
         }
         betaVault.initialize()
         vaultError = betaVault.storageError()
+        restorePartnerLabelArchive()
         receivePartnerPrintJob(intent)
         setContent { BatchScanScreen() }
     }
@@ -143,6 +147,39 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         receivePartnerPrintJob(intent)
+    }
+
+    private fun restorePartnerLabelArchive() {
+        partnerLabelRecords = runCatching { betaVault.loadPartnerLabels() }.getOrElse {
+            vaultError = betaVault.storageError() ?: "Etikettenarchiv ist nicht lesbar."
+            emptyList()
+        }
+        val preferences = getSharedPreferences("trakuna-print", MODE_PRIVATE)
+        val legacyPath = preferences.getString("incoming-label-path", null)
+        val legacyFile = legacyPath?.let(::File)
+        if (legacyFile?.isFile == true && partnerLabelRecords.none { it.fileName == legacyFile.name }) {
+            val pages = readPdfPageCount(legacyFile)
+            if (pages != null && pages in 1..100) {
+                val legacyId = "legacy-${legacyFile.nameWithoutExtension.removePrefix("partner-label-")}"
+                val legacy = PartnerLabelRecord(
+                    id = legacyId,
+                    fileName = legacyFile.name,
+                    displayName = preferences.getString("incoming-label-name", "Herstelleretikett (Original-PDF)")
+                        ?: "Herstelleretikett (Original-PDF)",
+                    pageCount = pages,
+                    importedAt = legacyFile.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis()
+                )
+                runCatching { betaVault.savePartnerLabels(partnerLabelRecords + legacy) }
+                    .onSuccess { partnerLabelRecords = partnerLabelRecords + legacy }
+                    .onFailure { vaultError = betaVault.storageError() ?: "Vorhandenes Etikett konnte nicht ins Archiv übernommen werden." }
+            }
+        }
+        val preferredId = preferences.getString("incoming-label-id", null)
+        val selected = partnerLabelRecords.firstOrNull { it.id == preferredId }
+            ?: partnerLabelRecords.lastOrNull()
+        activeLabelRecordId = selected?.id
+        incomingLabel = selected?.let { File(filesDir, it.fileName) }?.takeIf { it.isFile }
+        incomingLabelName = selected?.displayName.orEmpty()
     }
 
     private fun receivePartnerPrintJob(intent: Intent?) {
@@ -162,7 +199,8 @@ class MainActivity : ComponentActivity() {
             val isPdf = mime == "application/pdf"
             require(isPdf) { "Bitte das Original-PDF direkt im Herstellerportal herunterladen. Bildkonvertierung ist deaktiviert, damit das Etikettenformat unverändert bleibt." }
 
-            val sourceFile = File(filesDir, "partner-label-${System.currentTimeMillis()}" + if (isPdf) ".pdf" else ".img")
+            val labelId = UUID.randomUUID().toString()
+            val sourceFile = File(filesDir, "partner-label-$labelId.pdf")
             source = sourceFile
             contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(sourceFile).use { output ->
@@ -185,18 +223,37 @@ class MainActivity : ComponentActivity() {
             require(count == 5 && signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
                 "PDF-Signatur ungültig."
             }
+            val archivedBytes = partnerLabelRecords.sumOf { record ->
+                File(filesDir, record.fileName).takeIf { it.isFile }?.length() ?: 0L
+            }
+            require(archivedBytes + sourceFile.length() <= MAX_PARTNER_LABEL_ARCHIVE_BYTES) {
+                "Etikettenarchiv ist voll (maximal 250 MB). Vorhandene Originale bleiben erhalten."
+            }
+            val pageCount = readPdfPageCount(sourceFile)
+                ?: throw IllegalArgumentException("Hersteller-PDF enthält keine lesbaren Seiten.")
+            require(pageCount in 1..100) { "PDF-Seitenzahl überschreitet die sichere Archivgrenze." }
             val prepared = sourceFile
-
-            val previous = incomingLabel
+            val record = PartnerLabelRecord(
+                id = labelId,
+                fileName = prepared.name,
+                displayName = "Herstelleretikett (Original-PDF)",
+                pageCount = pageCount,
+                importedAt = System.currentTimeMillis()
+            )
+            PartnerLabelArchiveRules.validateRecord(record)
+            val updatedArchive = partnerLabelRecords + record
+            betaVault.savePartnerLabels(updatedArchive)
+            partnerLabelRecords = updatedArchive
+            activeLabelRecordId = record.id
             incomingLabel = prepared
-            if (previous != null && previous != prepared) previous.delete()
-            incomingLabelName = "Herstelleretikett (Original-PDF)"
+            incomingLabelName = record.displayName
             getSharedPreferences("trakuna-print", MODE_PRIVATE).edit()
                 .putString("incoming-label-path", prepared.absolutePath)
                 .putString("incoming-label-name", incomingLabelName)
+                .putString("incoming-label-id", record.id)
                 .apply()
-            auditEvent("ETIKETT_IMPORTIERT", detail = incomingLabelName)
-            printMessage = "Etikett empfangen. Druckbereit – bitte Etikettenvorschau und Format prüfen."
+            auditEvent("ETIKETT_IMPORTIERT", detail = "$incomingLabelName · $pageCount Seite(n) · Original archiviert")
+            printMessage = "Original-PDF sicher archiviert ($pageCount Seite(n)). Bitte die Seiten manuell den Sendungen zuordnen."
             returnedLabel = true
         } catch (_: Exception) {
             source?.delete()
@@ -215,10 +272,18 @@ class MainActivity : ComponentActivity() {
             }
         }.getOrNull()
     }
-    private fun printLabel(parcels: List<ParcelEntry>) {
-        val file = incomingLabel
-        if (file == null || !file.isFile || file.length() <= 0L) {
-            printMessage = "Kein gültiges Herstelleretikett vorhanden."
+    private fun printLabel(record: PartnerLabelRecord, parcels: List<ParcelEntry>) {
+        val file = File(filesDir, record.fileName)
+        if (!file.isFile || file.length() <= 0L) {
+            printMessage = "Das archivierte Original-PDF fehlt. Der Druck wurde nicht gestartet."
+            auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "Archivdatei fehlt")
+            return
+        }
+        if (record.pageParcelIds.size != record.pageCount ||
+            record.pageParcelIds.distinct().size != record.pageCount ||
+            parcels.map { it.id } != record.pageParcelIds) {
+            printMessage = "Druck gesperrt: Die Zuordnung jeder PDF-Seite zu genau einer vorhandenen Sendung fehlt."
+            auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "Seitenzuordnung unvollständig oder inkonsistent")
             return
         }
         val signature = ByteArray(5)
@@ -227,12 +292,16 @@ class MainActivity : ComponentActivity() {
                 signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
         }.getOrDefault(false)
         val pageCount = readPdfPageCount(file)
-        if (!validPdf || pageCount == null) {
-            printMessage = "Etikett ist kein lesbares PDF. Druckauftrag wurde nicht gestartet."
+        if (!validPdf || pageCount == null || pageCount != record.pageCount) {
+            printMessage = "Etikett ist kein lesbares PDF oder die archivierte Seitenzahl stimmt nicht. Druckauftrag wurde nicht gestartet."
             auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "PDF-Prüfung fehlgeschlagen")
             return
         }
-        val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull() ?: "Herstelleretikett"
+        val selectedCarrier = parcels.map { it.carrier }.distinct().singleOrNull()
+        if (selectedCarrier == null) {
+            printMessage = "Druck gesperrt: Ein Hersteller-PDF darf nur Sendungen eines Paketdienstes enthalten."
+            return
+        }
         try {
             val printManager = getSystemService(PRINT_SERVICE) as PrintManager
             printManager.print(
@@ -240,8 +309,8 @@ class MainActivity : ComponentActivity() {
                 PartnerLabelPrintAdapter(file),
                 PrintAttributes.Builder().build()
             )
-            printMessage = "Druckdialog geöffnet. " + CarrierLabelFormatRules.handoffNote(selectedCarrier) + " Das Hersteller-PDF wird unverändert an Android Print Framework übergeben."
-            auditEvent("DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN", detail = "$selectedCarrier · $pageCount PDF-Seite(n)")
+            printMessage = "Druckdialog geöffnet. " + CarrierLabelFormatRules.handoffNote(selectedCarrier) + " Das archivierte Hersteller-PDF wird unverändert übergeben."
+            auditEvent("DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN", detail = "$selectedCarrier · $pageCount PDF-Seite(n) · ${record.id}")
         } catch (_: Exception) {
             printMessage = "Android-Druckdienst konnte nicht geöffnet werden. Prüfe den installierten Druckdienst."
             auditEvent("DRUCKAUFTRAG_FEHLGESCHLAGEN", detail = "Android Print Framework nicht verfügbar")
@@ -374,7 +443,10 @@ class MainActivity : ComponentActivity() {
         var scanNextAfterSave by remember { mutableStateOf(false) }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
-        var printSelectionConfirmVisible by remember { mutableStateOf(false) }
+        var printTargetLabelId by remember { mutableStateOf<String?>(null) }
+        var mappingLabelId by remember { mutableStateOf<String?>(null) }
+        var mappingAssignments by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+        var mappingMenuPage by remember { mutableIntStateOf(-1) }
         var searchQuery by remember { mutableStateOf("") }
         var warehouseEntries by remember { mutableStateOf(loadWarehouse()) }
         var warehouseEnabled by remember {
@@ -389,6 +461,7 @@ class MainActivity : ComponentActivity() {
         var warehouseStatus by remember { mutableStateOf("EINGELAGERT") }
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
+        var openedPortalPartners by remember { mutableStateOf(setOf<String>()) }
         // Clipboard handoff is deliberately user-triggered and advances one parcel at a time.
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
@@ -398,6 +471,26 @@ class MainActivity : ComponentActivity() {
         var editCarrier by remember { mutableStateOf("") }
         var editMenu by remember { mutableStateOf(false) }
         val selectedParcels = batch.filter { it.id in selectedIds }
+        fun saveLabelPageAssignment(record: PartnerLabelRecord, pageParcelIds: List<String>): Boolean {
+            val result = runCatching {
+                val updated = PartnerLabelArchiveRules.assignPages(partnerLabelRecords, record.id, pageParcelIds)
+                betaVault.savePartnerLabels(updated)
+                updated
+            }
+            result.onSuccess { updated ->
+                partnerLabelRecords = updated
+                auditEvent("ETIKETT_SEITEN_ZUGEORDNET", detail = "${record.pageCount} Seite(n) manuell zugeordnet · ${record.id}")
+                printMessage = "Seitenzuordnung gespeichert. Das Hersteller-PDF bleibt unverändert."
+            }.onFailure {
+                printMessage = "Zuordnung konnte nicht sicher gespeichert werden. Original und bisherige Zuordnung bleiben erhalten."
+            }
+            return result.isSuccess
+        }
+        val mappingRecord = partnerLabelRecords.firstOrNull { it.id == mappingLabelId }
+        val printTargetRecord = partnerLabelRecords.firstOrNull { it.id == printTargetLabelId }
+        val printTargetParcels = printTargetRecord?.pageParcelIds
+            ?.mapNotNull { parcelId -> batch.firstOrNull { it.id == parcelId } }
+            .orEmpty()
         val visibleBatch = batch.filter { ParcelSearchRules.matches(it, searchQuery) }
         val groupedVisibleBatch = visibleBatch
             .groupBy { it.carrier }
@@ -428,8 +521,9 @@ class MainActivity : ComponentActivity() {
             }
             return try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                openedPortalPartners = openedPortalPartners + partner
                 parcels.forEach { audit("PARTNERPORTAL_GEÖFFNET", it, "Offizielles Geschäftskundenportal: $partner") }
-                status = "$partner-Geschäftskundenportal geöffnet. Versandauftrag dort manuell erstellen, Herstelleretikett herunterladen und über Teilen → TRAKUNA zurückgeben."
+                status = "$partner-Geschäftskundenportal geöffnet. Melde dich dort mit deinem Anbieter-Konto an und bearbeite den offenen Vorgang manuell."
                 true
             } catch (_: Exception) {
                 status = "Das Geschäftskundenportal von $partner konnte nicht geöffnet werden."
@@ -450,6 +544,7 @@ class MainActivity : ComponentActivity() {
             runCatching { saveHandoverQueue(updated) }
                 .onSuccess {
                     handoverQueue = updated
+                    selectedIds = emptySet()
                     selectedConfirmVisible = false
                     activePage = "HANDOVER"
                     status = "Partnerwarteschlange sicher gespeichert. Keine Sendung ist abgeschlossen; jede wartet auf eine echte Partner-Systembestätigung."
@@ -482,7 +577,11 @@ class MainActivity : ComponentActivity() {
                 saveHandoverQueue(updated)
                 handoverQueue = updated
                 audit("PARTNER_NUMMER_IN_ZWISCHENABLAGE", parcel, "Nummer kopiert; Partnerbestätigung ausstehend")
-                status = "$partner: Nummer kopiert. Auftrag bleibt bis zur Systembestätigung offen."
+                status = if (partner in openedPortalPartners) {
+                    "$partner: Nummer kopiert. Kehre zum geöffneten Partnerportal zurück. Auftrag bleibt bis zur Systembestätigung offen."
+                } else {
+                    "$partner: Nummer kopiert. Auftrag bleibt bis zur Systembestätigung offen."
+                }
                 if (reopenPortal) {
                     val opened = openProviderPortal(partner, partnerParcels)
                     status = if (opened) {
@@ -984,15 +1083,95 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "DRUCKEN") {
-                    Button(onClick = {
-                        if (incomingLabel != null) {
-                            if (selectedParcels.isNotEmpty()) printSelectionConfirmVisible = true
-                            else printConfirmVisible = true
-                        } else printMessage = "Bitte zuerst das Original-PDF im Geschäftskundenportal herunterladen und über Teilen → TRAKUNA importieren."
-                    }, modifier = Modifier.fillMaxWidth()
-                        .background(Gold, RoundedCornerShape(12.dp)),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Night)
-                    ) { Text("ETIKETT DRUCKEN", fontWeight = FontWeight.Bold) }
+                        Text("ORIGINAL-ETIKETTENARCHIV", color = Gold, fontWeight = FontWeight.Bold)
+                        if (printMessage.isNotBlank()) {
+                            Text(printMessage, color = ElectricBlue, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(
+                            "Jedes Hersteller-PDF bleibt unverändert und separat gespeichert. Vor dem Druck muss jede Seite ausdrücklich genau einer Sendung zugeordnet werden. Die Seitenanzahl allein erzeugt niemals eine Zuordnung.",
+                            color = TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedButton(
+                            onClick = { activePage = "SENDUNGEN" },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("SENDUNGEN FÜR DIE ZUORDNUNG AUSWÄHLEN · ${selectedParcels.size} AUSGEWÄHLT") }
+                        if (partnerLabelRecords.isEmpty()) {
+                            Text("Noch keine Herstelleretiketten archiviert. Lade ein Original-PDF aus dem Partnerportal über Teilen → TRAKUNA.")
+                        }
+                        partnerLabelRecords.asReversed().forEach { record ->
+                            val mappedParcels = record.pageParcelIds.mapNotNull { parcelId ->
+                                batch.firstOrNull { it.id == parcelId }
+                            }
+                            val mappingComplete = record.pageParcelIds.size == record.pageCount &&
+                                mappedParcels.size == record.pageCount &&
+                                mappedParcels.map { it.id }.distinct().size == record.pageCount &&
+                                mappedParcels.map { it.carrier }.distinct().size == 1
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = Panel)
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Text(record.displayName, color = Gold, fontWeight = FontWeight.SemiBold)
+                                    Text("${record.pageCount} PDF-Seite(n) · Import ${java.text.SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(java.util.Date(record.importedAt))}", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                                    if (record.pageParcelIds.isEmpty()) {
+                                        Text("Noch nicht zugeordnet. Wähle genau ${record.pageCount} Sendung(en) derselben Paketdienst-Gruppe und ordne jede Seite einzeln zu.", color = Copper, style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        record.pageParcelIds.forEachIndexed { index, parcelId ->
+                                            val parcel = batch.firstOrNull { it.id == parcelId }
+                                            Text(
+                                                "Seite ${index + 1} → " + (parcel?.let { "${it.carrier} · ${it.code}" } ?: "Sendung nicht mehr im Bestand"),
+                                                color = if (parcel == null) Copper else TextMain,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            enabled = selectedParcels.size == record.pageCount &&
+                                                selectedParcels.map { it.carrier }.distinct().size == 1,
+                                            onClick = {
+                                                if (selectedParcels.size != record.pageCount ||
+                                                    selectedParcels.map { it.carrier }.distinct().size != 1) {
+                                                    printMessage = "Bitte genau ${record.pageCount} Sendungen desselben Paketdienstes auswählen."
+                                                } else if (record.pageCount == 1 && selectedParcels.size == 1) {
+                                                    // One selected parcel + one-page PDF is an explicit 1:1 choice.
+                                                    saveLabelPageAssignment(record, listOf(selectedParcels.single().id))
+                                                } else {
+                                                    mappingLabelId = record.id
+                                                    mappingAssignments = emptyMap()
+                                                    mappingMenuPage = -1
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(if (record.pageParcelIds.isEmpty() && record.pageCount == 1) "1:1 ZUORDNEN" else if (record.pageParcelIds.isEmpty()) "SEITEN ZUORDNEN" else "ZUORDNUNG ÄNDERN")
+                                        }
+                                        Button(
+                                            enabled = mappingComplete,
+                                            onClick = {
+                                                printTargetLabelId = record.id
+                                                activeLabelRecordId = record.id
+                                                getSharedPreferences("trakuna-print", MODE_PRIVATE).edit()
+                                                    .putString("incoming-label-id", record.id)
+                                                    .putString("incoming-label-path", File(filesDir, record.fileName).absolutePath)
+                                                    .putString("incoming-label-name", record.displayName)
+                                                    .apply()
+                                                printConfirmVisible = true
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
+                                        ) { Text("DRUCKEN / ERNEUT") }
+                                    }
+                                    if (!mappingComplete && record.pageParcelIds.isNotEmpty()) {
+                                        Text("Druck gesperrt: Zuordnung unvollständig oder Sendung fehlt. Bitte Zuordnung korrigieren.", color = Copper, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                     }
                     if (activePage == "MEHR") {
                     Text("EINSTELLUNGEN", color = Gold, fontWeight = FontWeight.Bold)
@@ -1099,6 +1278,7 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         runCatching {
                                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                                            openedPortalPartners = openedPortalPartners + partner
                                             status = "$partner geöffnet. Bitte direkt beim Anbieter anmelden."
                                         }.onFailure {
                                             status = "$partner konnte nicht geöffnet werden."
@@ -1251,11 +1431,22 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.weight(1f))
                         Text("${visibleBatch.size} / ${batch.size} Pakete", color = SteelGray, fontWeight = FontWeight.SemiBold)
                     }
-                    val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
-                    OutlinedButton(onClick = {
-                        selectedIds = if (allSelected) emptySet() else batch.map { it.id }.toSet()
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (allSelected) "AUSWAHL AUFHEBEN" else "ALLE AUSWÄHLEN")
+                    val queuedParcelIds = handoverQueue.map { it.parcelId }.toSet()
+                    val selectableVisibleIds = visibleBatch.filterNot { it.id in queuedParcelIds }
+                        .map { it.id }.toSet()
+                    val allSelectableVisibleSelected = selectableVisibleIds.isNotEmpty() &&
+                        selectableVisibleIds.all { it in selectedIds }
+                    OutlinedButton(
+                        onClick = {
+                            selectedIds = ParcelSelectionRules.toggle(selectedIds, selectableVisibleIds)
+                        },
+                        enabled = selectableVisibleIds.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (allSelectableVisibleSelected) "SICHTBARE AUSWAHL AUFHEBEN"
+                            else "SICHTBARE PAKETE AUSWÄHLEN"
+                        )
                     }
                     if (batch.isEmpty() && vaultError != null) {
                         Text(
@@ -1270,6 +1461,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         LazyColumn(Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             groupedVisibleBatch.forEach { (partner, parcels) ->
+                                val selectableGroupIds = parcels.filterNot { it.id in queuedParcelIds }
+                                    .map { it.id }.toSet()
+                                val allSelectableGroupSelected = selectableGroupIds.isNotEmpty() &&
+                                    selectableGroupIds.all { it in selectedIds }
                                 item(key = "partner-$partner") {
                                     Row(
                                         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
@@ -1278,9 +1473,18 @@ class MainActivity : ComponentActivity() {
                                         Text(partner.uppercase(Locale.ROOT), fontWeight = FontWeight.Bold, color = Gold)
                                         Spacer(Modifier.weight(1f))
                                         Text("${parcels.size}", color = SteelGray, style = MaterialTheme.typography.bodySmall)
+                                        TextButton(
+                                            enabled = selectableGroupIds.isNotEmpty(),
+                                            onClick = {
+                                                selectedIds = ParcelSelectionRules.toggle(selectedIds, selectableGroupIds)
+                                            }
+                                        ) {
+                                            Text(if (allSelectableGroupSelected) "ABWÄHLEN" else "ALLE WÄHLEN")
+                                        }
                                     }
                                 }
                                 items(parcels, key = { it.id }) { item ->
+                                    val itemQueued = item.id in queuedParcelIds
                                     Card(
                                         shape = RoundedCornerShape(12.dp),
                                         colors = CardDefaults.cardColors(containerColor = Panel),
@@ -1289,12 +1493,20 @@ class MainActivity : ComponentActivity() {
                                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Checkbox(
                                                 checked = item.id in selectedIds,
+                                                enabled = !itemQueued,
                                                 onCheckedChange = { checked ->
                                                     selectedIds = if (checked) selectedIds + item.id else selectedIds - item.id
                                                 }
                                             )
                                             Column(Modifier.weight(1f)) {
                                                 Text(item.code, fontWeight = FontWeight.SemiBold)
+                                                if (itemQueued) {
+                                                    Text(
+                                                        "PARTNERÜBERGABE AUSSTEHEND",
+                                                        color = Copper,
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                }
                                             }
                                             var itemMenuExpanded by remember(item.id) { mutableStateOf(false) }
                                             Box {
@@ -1353,7 +1565,7 @@ class MainActivity : ComponentActivity() {
                     if (activePage == "HANDOVER") {
                         TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
                         Text("PARTNER-ÜBERGABE", color = Gold, fontWeight = FontWeight.Bold)
-                        Text("TRAKUNA bleibt im Hintergrund. Öffne das passende Partnerportal und kopiere die Nummern nacheinander. Nach dem Einfügen in der Partner-App bleibt jede Sendung offen, bis eine echte Systembestätigung eintrifft.", color = TextMain)
+                        Text("Beim ersten Schritt öffnet TRAKUNA das Partnerportal. Danach kopierst du die nächsten Nummern einzeln und wechselst zurück in dieselbe Portalsitzung. Bei Bedarf kannst du das Portal ausdrücklich erneut öffnen. Jede Sendung bleibt bis zur echten Systembestätigung offen.", color = TextMain)
                         Text("${handoverQueue.size} Sendung(en) in der Warteschlange · ${handoverQueue.count { it.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }} Bestätigung(en) ausstehend", color = Copper)
                         if (handoverGroups.isEmpty()) Text("Keine aktiven Sendungen in der Warteschlange.")
                         handoverGroups.forEach { (partner, entries) ->
@@ -1364,12 +1576,33 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Text(partner.uppercase(Locale.ROOT), color = Gold, fontWeight = FontWeight.Bold)
                                     Text("$readyCount bereit zum Kopieren · $waitingCount warten auf Partnerbestätigung", color = TextMuted, style = MaterialTheme.typography.bodySmall)
-                                    OutlinedButton(onClick = { openProviderPortal(partner, partnerParcels) }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("$partner-PORTAL ÖFFNEN")
+                                    if (partner in openedPortalPartners || readyCount == 0) {
+                                        OutlinedButton(
+                                            onClick = { openProviderPortal(partner, partnerParcels) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(if (partner in openedPortalPartners) "$partner-PORTAL ERNEUT ÖFFNEN" else "$partner-PORTAL ÖFFNEN")
+                                        }
                                     }
-                                    Button(onClick = { copyNextForPartner(partner, reopenPortal = true, partnerParcels = partnerParcels) }, enabled = readyCount > 0, modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = TextMain)) {
-                                        Text("NÄCHSTE NUMMER KOPIEREN & PORTAL ÖFFNEN")
+                                    Button(
+                                        onClick = {
+                                            copyNextForPartner(
+                                                partner,
+                                                reopenPortal = partner !in openedPortalPartners,
+                                                partnerParcels = partnerParcels
+                                            )
+                                        },
+                                        enabled = readyCount > 0,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = TextMain)
+                                    ) {
+                                        Text(
+                                            when {
+                                                readyCount == 0 -> "KEINE WEITERE NUMMER BEREIT"
+                                                partner in openedPortalPartners -> "NÄCHSTE NUMMER KOPIEREN"
+                                                else -> "ERSTE NUMMER KOPIEREN & PORTAL ÖFFNEN"
+                                            }
+                                        )
                                     }
                                     entries.filter { it.first.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }.forEach { (_, parcel) ->
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1532,33 +1765,81 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                    if (printSelectionConfirmVisible) {
+                    if (mappingLabelId != null) {
                         AlertDialog(
-                            onDismissRequest = { printSelectionConfirmVisible = false },
-                            title = { Text("MEHRERE DRUCKAUFTRÄGE PRÜFEN") },
+                            onDismissRequest = { mappingLabelId = null; mappingAssignments = emptyMap(); mappingMenuPage = -1 },
+                            title = { Text("PDF-SEITEN EINZELN ZUORDNEN") },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("${selectedParcels.size} Paket(e) wurden für die Drucksimulation ausgewählt:")
-                                    selectedParcels.forEach { parcel ->
-                                        Text("${parcel.code} · ${parcel.carrier}", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    Text("Herstelleretikett: $incomingLabelName")
-                                    Text("Das Original-PDF wird geprüft und anschließend an den Android-Druckdialog übergeben. Die tatsächliche Druckausgabe hängt vom installierten Druckdienst und Drucker ab.")
+                                Column(
+                                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    mappingRecord?.let { record ->
+                                        Text(
+                                            "${record.pageCount} Seiten. Wähle für jede Seite manuell genau eine Sendung. TRAKUNA ordnet nicht anhand der Seitenanzahl oder Listenreihenfolge automatisch zu.",
+                                            color = TextMuted,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        for (pageIndex in 0 until record.pageCount) {
+                                            val selectedId = mappingAssignments[pageIndex]
+                                            val selectedParcel = selectedParcels.firstOrNull { it.id == selectedId }
+                                            ExposedDropdownMenuBox(
+                                                expanded = mappingMenuPage == pageIndex,
+                                                onExpandedChange = {
+                                                    mappingMenuPage = if (mappingMenuPage == pageIndex) -1 else pageIndex
+                                                }
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = selectedParcel?.let { "${it.carrier} · ${it.code}" }
+                                                        ?: "Sendung für Seite ${pageIndex + 1} auswählen",
+                                                    onValueChange = {},
+                                                    readOnly = true,
+                                                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                                    label = { Text("PDF-Seite ${pageIndex + 1}") },
+                                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(mappingMenuPage == pageIndex) }
+                                                )
+                                                ExposedDropdownMenu(
+                                                    expanded = mappingMenuPage == pageIndex,
+                                                    onDismissRequest = { mappingMenuPage = -1 }
+                                                ) {
+                                                    selectedParcels
+                                                        .filter { parcel -> parcel.id !in mappingAssignments.values || parcel.id == selectedId }
+                                                        .forEach { parcel ->
+                                                            DropdownMenuItem(
+                                                                text = { Text("${parcel.carrier} · ${parcel.code}") },
+                                                                onClick = {
+                                                                    mappingAssignments = mappingAssignments + (pageIndex to parcel.id)
+                                                                    mappingMenuPage = -1
+                                                                }
+                                                            )
+                                                        }
+                                                }
+                                            }
+                                        }
+                                    } ?: Text("Etikett ist nicht mehr im Archiv vorhanden.")
                                 }
                             },
                             confirmButton = {
-                                TextButton(onClick = {
-                                    printSelectionConfirmVisible = false
-                                    selectedParcels.forEach { parcel ->
-                                        audit("DRUCKAUSWAHL_BESTÄTIGT", parcel, "Ausgewählte Sendung; gemeinsames Dokument: $incomingLabelName")
+                                TextButton(
+                                    enabled = mappingRecord != null &&
+                                        mappingAssignments.size == mappingRecord.pageCount &&
+                                        mappingAssignments.values.distinct().size == mappingRecord.pageCount,
+                                    onClick = {
+                                        val record = mappingRecord
+                                        if (record != null) {
+                                            val ids = (0 until record.pageCount).mapNotNull { mappingAssignments[it] }
+                                            if (saveLabelPageAssignment(record, ids)) {
+                                                mappingLabelId = null
+                                                mappingAssignments = emptyMap()
+                                                mappingMenuPage = -1
+                                            }
+                                        }
                                     }
-                                    printLabel(selectedParcels)
-                                }) { Text("DRUCKDIALOG ÖFFNEN") }
+                                ) { Text("ZUORDNUNG SICHER SPEICHERN") }
                             },
                             dismissButton = {
-                                Row {
-                                    TextButton(onClick = { printSelectionConfirmVisible = false; activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
-                                    TextButton(onClick = { printSelectionConfirmVisible = false }) { Text("ABBRECHEN") }
+                                TextButton(onClick = { mappingLabelId = null; mappingAssignments = emptyMap(); mappingMenuPage = -1 }) {
+                                    Text("ABBRECHEN")
                                 }
                             }
                         )
@@ -1566,18 +1847,29 @@ class MainActivity : ComponentActivity() {
                     if (printConfirmVisible) {
                         AlertDialog(
                             onDismissRequest = { printConfirmVisible = false },
-                            title = { Text("DRUCKAUFTRAG PRÜFEN") },
+                            title = { Text("ORIGINAL-DRUCKAUFTRAG PRÜFEN") },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {                                    Text("Das Herstelleretikett wird geprüft und anschließend an den Android-Druckdialog übergeben.")
-                                    Text(incomingLabelName, fontWeight = FontWeight.SemiBold)
-                                    Text("Das Original-PDF wird ohne Umwandlung oder feste Seitengröße an den Druckdienst übergeben.")
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(printTargetRecord?.displayName ?: "Etikett nicht gefunden", fontWeight = FontWeight.SemiBold)
+                                    Text("${printTargetRecord?.pageCount ?: 0} Original-PDF-Seite(n)")
+                                    printTargetRecord?.pageParcelIds?.forEachIndexed { index, parcelId ->
+                                        val parcel = batch.firstOrNull { it.id == parcelId }
+                                        Text("Seite ${index + 1}: " + (parcel?.let { "${it.carrier} · ${it.code}" } ?: "Sendung fehlt"))
+                                    }
+                                    Text("Jede PDF-Seite wurde manuell einer Sendung zugeordnet. Das Original-PDF wird unverändert an Android Print Framework übergeben. Kontrolliere vor dem Druck die Vorschau und das Etikettenformat.")
                                 }
                             },
                             confirmButton = {
-                                TextButton(onClick = {
-                                    printConfirmVisible = false
-                                    printLabel(selectedParcels)
-                                }) { Text("DRUCKDIALOG ÖFFNEN") }
+                                TextButton(
+                                    enabled = printTargetRecord != null &&
+                                        printTargetParcels.size == printTargetRecord.pageCount &&
+                                        printTargetParcels.map { it.carrier }.distinct().size == 1,
+                                    onClick = {
+                                        printConfirmVisible = false
+                                        val record = printTargetRecord
+                                        if (record != null) printLabel(record, printTargetParcels)
+                                    }
+                                ) { Text("DRUCKDIALOG ÖFFNEN") }
                             },
                             dismissButton = {
                                 Row {
@@ -1590,6 +1882,7 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+
                     if (status.isNotBlank()) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),

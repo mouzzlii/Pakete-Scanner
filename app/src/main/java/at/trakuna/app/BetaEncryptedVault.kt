@@ -32,7 +32,8 @@ internal class BetaEncryptedVault(context: Context) {
         val warehouse: Map<String, WarehouseEntry> = emptyMap(),
         val auditLines: List<String> = emptyList(),
         val warehouseEnabled: Boolean = false,
-        val handoverQueue: List<PartnerHandoverRecord> = emptyList()
+        val handoverQueue: List<PartnerHandoverRecord> = emptyList(),
+        val partnerLabels: List<PartnerLabelRecord> = emptyList()
     )
 
     @Synchronized
@@ -119,6 +120,16 @@ internal class BetaEncryptedVault(context: Context) {
         }) { "Partnerwarteschlange enthält ungültige oder nicht mehr vorhandene Sendungen." }
         PartnerHandoverRules.validateUpdate(state.handoverQueue, entries)
         writeState(state.copy(handoverQueue = entries.toList()))
+    }
+
+    @Synchronized
+    fun loadPartnerLabels(): List<PartnerLabelRecord> = readUnlockedState().partnerLabels.toList()
+
+    @Synchronized
+    fun savePartnerLabels(entries: List<PartnerLabelRecord>) {
+        val state = readUnlockedState()
+        PartnerLabelArchiveRules.validateUpdate(state.partnerLabels, entries)
+        writeState(state.copy(partnerLabels = entries.toList()))
     }
 
     @Synchronized
@@ -217,6 +228,26 @@ internal class BetaEncryptedVault(context: Context) {
             }
         }
 
+        val partnerLabelsJson = root.optJSONArray("partnerLabels") ?: JSONArray()
+        require(partnerLabelsJson.length() <= MAX_PARTNER_LABELS) { "Zu viele archivierte Etiketten." }
+        val partnerLabels = buildList {
+            for (index in 0 until partnerLabelsJson.length()) {
+                val item = partnerLabelsJson.getJSONObject(index)
+                val pageParcelIdsJson = item.optJSONArray("pageParcelIds") ?: JSONArray()
+                val pageParcelIds = buildList {
+                    for (page in 0 until pageParcelIdsJson.length()) add(pageParcelIdsJson.getString(page))
+                }
+                add(PartnerLabelRecord(
+                    id = item.getString("id"),
+                    fileName = item.getString("fileName"),
+                    displayName = item.getString("displayName"),
+                    pageCount = item.getInt("pageCount"),
+                    importedAt = item.getLong("importedAt"),
+                    pageParcelIds = pageParcelIds
+                ))
+            }
+        }
+
         val auditJson = root.getJSONArray("audit")
         require(auditJson.length() <= MAX_AUDIT_ROWS) { "Zu viele Verlaufseinträge." }
         val audit = buildList {
@@ -227,7 +258,8 @@ internal class BetaEncryptedVault(context: Context) {
             warehouse = warehouse,
             auditLines = audit,
             warehouseEnabled = root.optBoolean("warehouseEnabled", false),
-            handoverQueue = handoverQueue
+            handoverQueue = handoverQueue,
+            partnerLabels = partnerLabels
         )
     }
 
@@ -279,6 +311,18 @@ internal class BetaEncryptedVault(context: Context) {
                     put("parcelId", entry.parcelId)
                     put("stage", entry.stage)
                     put("updatedAt", entry.updatedAt)
+                })
+            }
+        })
+        put("partnerLabels", JSONArray().apply {
+            state.partnerLabels.forEach { entry ->
+                put(JSONObject().apply {
+                    put("id", entry.id)
+                    put("fileName", entry.fileName)
+                    put("displayName", entry.displayName)
+                    put("pageCount", entry.pageCount)
+                    put("importedAt", entry.importedAt)
+                    put("pageParcelIds", JSONArray(entry.pageParcelIds))
                 })
             }
         })
@@ -401,6 +445,8 @@ internal class BetaEncryptedVault(context: Context) {
                 entry.location.isNotBlank() && entry.location.length <= 60 &&
                 entry.status in WarehouseRules.statuses && entry.updatedAt > 0L
         }) { "Lagerbestand enthält ungültige Datensätze." }
+        PartnerLabelArchiveRules.validateRecords(state.partnerLabels)
+        require(state.partnerLabels.size <= MAX_PARTNER_LABELS) { "Zu viele archivierte Etiketten." }
         require(state.auditLines.size <= MAX_AUDIT_ROWS) { "Zu viele Verlaufseinträge." }
         require(AuditHistorySanitizer.sanitize(state.auditLines) == state.auditLines) {
             "Verlauf enthält ungültige oder nicht bereinigte Einträge."
@@ -445,8 +491,9 @@ internal class BetaEncryptedVault(context: Context) {
 
     private companion object {
         const val VAULT_FILE = "trakuna-beta-vault-v1.enc"
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
         const val MAX_PARCELS = 500
+        const val MAX_PARTNER_LABELS = 1_000
         const val MAX_AUDIT_ROWS = 5_000
         const val MAX_ENCRYPTED_CHARS = 2_800_000
         const val MAX_LEGACY_FILE_BYTES = 2 * 1024 * 1024L

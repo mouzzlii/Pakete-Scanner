@@ -10,8 +10,8 @@ android {
         applicationId = "at.trakuna.beta"
         minSdk = 24
         targetSdk = 34
-        versionCode = 43
-        versionName = "3.3.0-beta.5"
+        versionCode = 45
+        versionName = "3.3.0-beta.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
