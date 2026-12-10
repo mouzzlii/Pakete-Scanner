@@ -1,6 +1,6 @@
-# TRAKUNA Beta 3.3.0-beta.2
+# TRAKUNA Beta 3.3.0-beta.3
 
-Aktueller Beta-Stand 3.3.0-beta.2: [docs/TRAKUNA-BETA-ARCHITECTURE.md](docs/TRAKUNA-BETA-ARCHITECTURE.md). Historische Entwicklungsnotizen 3.2.1.3: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
+Aktueller Beta-Stand 3.3.0-beta.3: [docs/TRAKUNA-BETA-ARCHITECTURE.md](docs/TRAKUNA-BETA-ARCHITECTURE.md). Historische Entwicklungsnotizen 3.2.1.3: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
 
 TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für Kundenannahme und Versandlabelerstellung.
 
@@ -9,7 +9,7 @@ TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für K
 - **Kundenannahme:** QR-Code, DataMatrix oder Paketaufkleber scannen; erkannte Sendungsnummer und Anbieter prüfen und zur Sendungsliste hinzufügen.
 - **Versandlabel erstellen:** Versandpartner wählen und dessen offizielles österreichisches Geschäftskundenportal öffnen. Versandauftrag und gültiges Etikett werden derzeit dort erstellt; danach PDF/Bild über „Teilen → TRAKUNA“ importieren.
 - **Sendungsliste:** Sendungen werden übersichtlich nach Paketpartner gruppiert und innerhalb der Gruppen nach Sendungsnummer sortiert. Die normalisierte Suche findet Nummern und Paketpartner; Auswahl bleibt auch bei aktiver Suche über den gesamten Bestand möglich.
-- **Optionales Paketlager:** In Einstellungen zuschaltbar. Lokaler Editor für Regal-/Fachplatz und die Status EINGELAGERT, ABHOLBEREIT und ABGEHOLT. Die Lagerdaten werden getrennt von den Sendungsdaten lokal gespeichert und beim Entfernen einer Sendung bereinigt. Keine externe Lagerintegration.
+- **Optionales Paketlager:** In Einstellungen zuschaltbar. Lokaler Editor für Regal-/Fachplatz und die Status EINGELAGERT, ABHOLBEREIT und ABGEHOLT. Paketliste, Lagerdaten und Verlauf liegen gemeinsam im verschlüsselten lokalen Vault. Beim Entfernen einer Sendung wird der zugehörige Lagerplatz im selben Vault-Schreibvorgang bereinigt. Keine externe Lagerintegration.
 - **Etikettendruck:** Importierte Etiketten prüfen und über Android-Druckdienst ausgeben.
 - **Einstellungen:** Druckdienste und Verlauf separat, nicht zwischen den täglichen Arbeitsaktionen.
 
@@ -17,7 +17,7 @@ TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für K
 1. **Scannen:** Paketcodes nacheinander erfassen. Vor dem Speichern kann die Sendungsnummer und der Anbieter bestätigt, bearbeitet oder verworfen werden.
 2. **Auswählen:** In der Sammelliste einzelne Pakete markieren oder mit „Alle auswählen“ den gesamten Bestand übernehmen – auch bei aktiver Suche. Die Sendungsnummer und der Anbieter werden über eine gemeinsame Bearbeiten-Funktion geändert; doppelte Einzelaktionen wurden entfernt.
 3. **Portale auswählen:** Eine gemeinsame Bestätigung zeigt die ausgewählten Sendungen nach Anbieter gruppiert.
-4. **Manuell im Partnerportal arbeiten:** TRAKUNA kopiert die ausgewählten Nummern und öffnet das offizielle Geschäftskundenportal. Die Mitarbeiter prüfen und verarbeiten die Sendungen dort selbst. Das Öffnen des Portals oder Kopieren der Nummern ist keine bestätigte Übergabe oder Buchung.
+4. **Manuell im Partnerportal arbeiten:** TRAKUNA öffnet das offizielle Geschäftskundenportal. Für jeden Anbieter kann der Mitarbeiter anschließend mit **„Nächste Nummer kopieren“** jeweils genau eine Sendungsnummer nach ausdrücklichem Tastendruck in die Zwischenablage übernehmen. Nach dem Einfügen und der manuellen Bearbeitung im Portal wird die nächste Nummer angefordert. Es gibt keine automatische oder unbemerkte Zwischenablageänderung; Kopieren, Portalöffnung und manuelle Verarbeitung sind keine bestätigte Buchung oder Übergabe.
 5. **Etikett zurückgeben:** Nach dem Download im Anbieterportal das PDF/Bild über Android „Teilen → TRAKUNA“ zurückgeben. TRAKUNA wechselt nach erfolgreicher Übernahme direkt zur Druckebene.
 6. **Drucken:** Die Etiketten werden an Android Print Framework übergeben. Bei mehreren Sendungen muss das importierte PDF die ausgewählten Etiketten in passender Reihenfolge enthalten.
 
@@ -57,14 +57,16 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 **Wichtige Datenabhängigkeit:** Ein bereits vorhandener Trackingcode ist keine vollständige Versandbuchung. Neue Aufträge brauchen abhängig vom Anbieter u. a. Empfänger- und Absenderdaten, Gewicht, Produkt und Versandoptionen. Der nächste sichere Schritt ist deshalb eine Provider-Adapter-Architektur mit Status „nicht verbunden / verbunden / Test / produktiv“, ohne Zugangsdaten im Quellcode. Erst nach Freischaltung und Testzugang wird je Anbieter echte Buchung aktiviert.
 
 ## Datenschutz und Grenzen
-- Die installierte Beta arbeitet weiterhin lokal im App-Cache; die Android-App ist noch nicht mit dem neuen Backend verbunden.
-- Das separate Supabase-Projekt **TRAKUNA** und seine Datenbank-Grundlage sind vorbereitet. Bis zur Android-Integration findet keine Paketdaten-Synchronisierung statt.
-- Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
-- Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
-- CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.
-- Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
-- Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
-- CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.
+- Beta 3.3.0-beta.3 führt Paketliste, optionales Paketlager und Audit-Verlauf in einem gemeinsamen AES-GCM-verschlüsselten lokalen Vault zusammen. Der 256-Bit-Schlüssel liegt im Android Keystore; jede Speicherung verwendet eine neue GCM-Nonce.
+- Die Migration der bisherigen Klartextdateien ist idempotent. Alte Quelldateien werden erst nach erfolgreichem Verschlüsseln, erneutem Öffnen und Validieren entfernt. Bei beschädigtem Vault, fehlendem Schlüssel oder fehlerhaften Quelldaten wird der Bestand gesperrt statt als leer angezeigt oder überschrieben.
+- Die Android-App ist noch nicht mit dem Supabase-Backend verbunden. Es gibt daher noch keine Benutzeranmeldung, Rollenprüfung oder Paketdaten-Synchronisierung zwischen Geräten.
+- Das separate Supabase-Projekt **TRAKUNA** und seine Datenbank-Grundlage sind vorbereitet; die Android-Integration folgt erst nach erfolgreicher Prüfung des lokalen Vaults.
+- Bis Android-Instrumentierungstests, vollständiger Build und reale Geräte-/Originaletikettentests erfolgreich sind, ausschließlich synthetische Testdaten verwenden. Nach erfolgreicher Migration nicht auf Beta 3.3.0-beta.2 oder älter zurückstufen; ältere Versionen lesen den verschlüsselten Vault nicht.
+- Partnerportale bleiben getrennte externe Anmeldungen: Browser-Sitzung und Passwortverwaltung liegen beim jeweiligen Anbieter. TRAKUNA übernimmt keine Partnerpasswörter und automatisiert keine Portal-Anmeldung oder Formulare.
+- Übergabe an Partnerportale erfolgt erst nach ausdrücklicher Bestätigung. Das Öffnen eines Portals oder Kopieren einer Nummer ist keine Buchungsbestätigung.
+- Der lokale Vault ist derzeit gerätegebunden; es gibt noch keinen verschlüsselten Export/Restore und kein Cloud-Backup. Bei Deinstallation oder Gerätewechsel ist der Bestand nicht automatisch übertragbar.
+- Hersteller-PDFs bleiben im privaten App-Speicher; es findet keine Cloud-Synchronisierung dieser Dateien statt.
+- Ein erfolgreicher App-Build oder Unit-Test wäre kein Nachweis einer realen Partnerportal-, Scanner- oder Drucker-Ende-zu-Ende-Funktion.
 
 
 ## Technischer Projektaufbau

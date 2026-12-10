@@ -1,6 +1,8 @@
 package at.trakuna.app
 
 import android.content.Intent
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.graphics.pdf.PdfRenderer
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -8,7 +10,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.os.ParcelFileDescriptor
-import android.util.AtomicFile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -79,7 +80,7 @@ internal object AuditHistorySanitizer {
         if (parts.size != 6 || parts[0].toLongOrNull() == null) return@mapNotNull null
         val safeDetail = if (parts[1] == "SENDUNGSNUMMER_GEÄNDERT") "" else parts[5]
         listOf(parts[0], parts[1], parts[2], "", parts[4], safeDetail)
-            .joinToString("\t") { it.replace("\n", " ").replace("\r", " ") }
+            .joinToString("\t") { it.replace("\t", " ").replace("\n", " ").replace("\r", " ") }
     }
 }
 
@@ -120,6 +121,8 @@ class MainActivity : ComponentActivity() {
     private var incomingLabelName by mutableStateOf("")
     private var printMessage by mutableStateOf("")
     private var returnedLabel by mutableStateOf(false)
+    private val betaVault by lazy { BetaEncryptedVault(applicationContext) }
+    private var vaultError by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,8 +133,9 @@ class MainActivity : ComponentActivity() {
             incomingLabelName = getSharedPreferences("trakuna-print", MODE_PRIVATE)
                 .getString("incoming-label-name", "Partneretikett (gespeichert)") ?: "Partneretikett (gespeichert)"
         }
+        betaVault.initialize()
+        vaultError = betaVault.storageError()
         receivePartnerPrintJob(intent)
-        sanitizeLegacyAuditLog()
         setContent { BatchScanScreen() }
     }
 
@@ -244,46 +248,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun cacheFile(): File {
-        val target = File(filesDir, "trakuna-parcels-v2.txt")
-        val legacy = File(cacheDir, "trakuna-parcels-v2.txt")
-        if (!target.exists() && legacy.exists()) runCatching { legacy.copyTo(target, overwrite = false) }
-        return target
-    }
     private fun auditEvent(action: String, id: String = "", carrier: String = "", detail: String = "") {
-        // Tracking numbers must never be persisted in the exportable audit log.
+        // Tracking numbers must never be persisted in the encrypted audit history.
         val row = listOf(System.currentTimeMillis().toString(), action, id, "", carrier, detail)
-            .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") } + "\n"
-        runCatching {
-            FileOutputStream(File(filesDir, "trakuna-history-v1.log"), true).use {
-                it.write(row.toByteArray(Charsets.UTF_8)); it.fd.sync()
+            .joinToString("\t") { it.replace("\t", " ").replace("\n", " ") }
+        runCatching { betaVault.appendAudit(row) }
+            .onFailure {
+                betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
             }
-        }
-    }
-    private fun audit(action: String, parcel: ParcelEntry, detail: String = "") =
-        auditEvent(action, parcel.id, parcel.carrier, detail)
-    /** Removes legacy tracking numbers from audit storage, including old edit details. */
-    private fun sanitizeLegacyAuditLog() {
-        val file = File(filesDir, "trakuna-history-v1.log")
-        if (!file.isFile) return
-        runCatching {
-            val sanitized = AuditHistorySanitizer.sanitize(file.readLines(Charsets.UTF_8))
-            val atomic = AtomicFile(file)
-            val output = atomic.startWrite()
-            try {
-                output.write(sanitized.joinToString("\n").toByteArray(Charsets.UTF_8))
-                output.fd.sync()
-                atomic.finishWrite(output)
-            } catch (error: Exception) {
-                atomic.failWrite(output)
-                throw error
-            }
-        }
     }
 
+    private fun audit(action: String, parcel: ParcelEntry, detail: String = "") =
+        auditEvent(action, parcel.id, parcel.carrier, detail)
+
     private fun exportHistory(): String {
-        val file = File(filesDir, "trakuna-history-v1.log")
-        if (!file.exists()) return "Noch keine Ereignisse protokolliert."
+        val lines = try {
+            betaVault.loadAuditLines()
+        } catch (_: Exception) {
+            betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
+            return "TRAKUNA – Verlauf gesperrt. Es wurden keine Daten exportiert."
+        }
+        if (lines.isEmpty()) return "Noch keine Ereignisse protokolliert."
         val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY)
         val labels = mapOf(
             "PAKET_HINZUGEFÜGT" to "Paket zur Liste hinzugefügt",
@@ -291,13 +276,14 @@ class MainActivity : ComponentActivity() {
             "SENDUNGSNUMMER_GEÄNDERT" to "Sendungsnummer/Paketpartner bearbeitet",
             "PAKET_ENTFERNT" to "Paket aus Liste entfernt",
             "PARTNERÜBERGABE" to "Geschäftskundenportal geöffnet / Nummer kopiert",
-            "LISTE_GELEERT" to "Paket aus abgeschlossener Liste geleert",
+            "SENDUNGSNUMMER_IN_ZWISCHENABLAGE" to "Sendungsnummer auf Tastendruck kopiert",
+            "LISTE_GELEERT" to "Sendung aus Liste entfernt",
             "ETIKETT_IMPORTIERT" to "Etikett importiert",
             "DRUCKAUFTRAG_GESTARTET" to "Druckauftrag gestartet",
             "DRUCKAUFTRAG_AN_ANDROID_UEBERGEBEN" to "Datei an Android-Druckdienst übergeben",
             "DRUCKAUFTRAG_FEHLGESCHLAGEN" to "Übergabe an Druckdienst fehlgeschlagen"
         )
-        val rows = file.readLines(Charsets.UTF_8).mapNotNull { line ->
+        val rows = lines.mapNotNull { line ->
             val parts = line.split('\t', limit = 6)
             if (parts.size < 6) return@mapNotNull null
             val timestamp = parts[0].toLongOrNull() ?: return@mapNotNull null
@@ -309,71 +295,42 @@ class MainActivity : ComponentActivity() {
                 if (parts[5].isNotBlank()) append("\nInfo: ").append(parts[5])
             }
         }
-        return "TRAKUNA – Paketverlauf\nExportiert: ${dateFormat.format(java.util.Date())}\n\n" +
+        return "TRAKUNA – Arbeitsverlauf\nExportiert: ${dateFormat.format(java.util.Date())}\n\n" +
             if (rows.isEmpty()) "Keine lesbaren Ereignisse vorhanden." else rows.joinToString("\n\n")
     }
 
-    private fun warehouseFile() = File(filesDir, "trakuna-warehouse-v1.tsv")
-
     private fun loadWarehouse(): Map<String, WarehouseEntry> = try {
-        AtomicFile(warehouseFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
-            lines.mapNotNull { line ->
-                val parts = line.split('\t', limit = 4)
-                if (parts.size != 4 || parts[0].isBlank() || parts[2] !in WarehouseRules.statuses) {
-                    null
-                } else {
-                    val location = WarehouseRules.normalizeLocation(parts[1])
-                    val updatedAt = parts[3].toLongOrNull() ?: return@mapNotNull null
-                    WarehouseEntry(parts[0], location, parts[2], updatedAt)
-                }
-            }.associateBy { it.parcelId }
-        }
+        betaVault.loadWarehouse()
     } catch (_: Exception) {
+        vaultError = betaVault.storageError()
+            ?: "Geschützter Lagerbestand ist nicht lesbar."
         emptyMap()
     }
 
     @Synchronized
     private fun saveWarehouse(entries: Map<String, WarehouseEntry>) {
-        val atomic = AtomicFile(warehouseFile())
-        val output = atomic.startWrite()
         try {
-            val content = entries.values.joinToString("\n") {
-                listOf(it.parcelId, WarehouseRules.normalizeLocation(it.location), it.status, it.updatedAt.toString())
-                    .joinToString("\t") { value -> value.replace("\t", " ").replace("\n", " ") }
-            }
-            output.write(content.toByteArray(Charsets.UTF_8))
-            output.fd.sync()
-            atomic.finishWrite(output)
+            betaVault.saveWarehouse(entries)
         } catch (error: Exception) {
-            atomic.failWrite(output)
+            betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
             throw error
         }
     }
 
     private fun loadBatch(): List<ParcelEntry> = try {
-        AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
-            lines.mapNotNull { line ->
-                val parts = line.split('\t', limit = 3)
-                if (parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120 && (parts[2] in providers || parts[2] in legacyStoredProviders)) {
-                    ParcelEntry(parts[0], parts[1], parts[2])
-                } else null
-            }.toList()
-        }
+        betaVault.loadBatch()
     } catch (_: Exception) {
+        vaultError = betaVault.storageError()
+            ?: "Geschützter Paketbestand ist nicht lesbar."
         emptyList()
     }
 
     @Synchronized
     private fun saveBatch(entries: List<ParcelEntry>) {
-        val atomic = AtomicFile(cacheFile())
-        val output = atomic.startWrite()
         try {
-            val content = entries.joinToString("\n") { "${it.id}\t${it.code}\t${it.carrier}" }
-            output.write(content.toByteArray(Charsets.UTF_8))
-            output.fd.sync()
-            atomic.finishWrite(output)
+            betaVault.saveBatch(entries)
         } catch (error: Exception) {
-            atomic.failWrite(output)
+            betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
             throw error
         }
     }
@@ -398,13 +355,19 @@ class MainActivity : ComponentActivity() {
         var searchQuery by remember { mutableStateOf("") }
         var warehouseEntries by remember { mutableStateOf(loadWarehouse()) }
         var warehouseEnabled by remember {
-            mutableStateOf(getSharedPreferences("trakuna-warehouse", MODE_PRIVATE).getBoolean("enabled", false))
+            mutableStateOf(runCatching { betaVault.isWarehouseEnabled() }.getOrElse {
+                vaultError = betaVault.storageError()
+                    ?: "Lager-Einstellung ist nicht lesbar."
+                false
+            })
         }
         var warehouseEditParcel by remember { mutableStateOf<ParcelEntry?>(null) }
         var warehouseLocation by remember { mutableStateOf("") }
         var warehouseStatus by remember { mutableStateOf("EINGELAGERT") }
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
+        // Clipboard handoff is deliberately user-triggered and advances one parcel at a time.
+        var copiedParcelIds by remember { mutableStateOf(setOf<String>()) }
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
         var selectedHandoffReady by remember { mutableStateOf(false) }
@@ -574,16 +537,54 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("TRAKUNA ${BuildConfig.VERSION_NAME}", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("TRAKUNA", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
                                 Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
+                                Text("PAKETSHOP EDITION · ÖSTERREICH", fontSize = 9.sp, fontWeight = FontWeight.Medium, color = TextMuted)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Gold.copy(alpha = 0.14f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.55f))
+                            ) {
+                                Text("BETA", modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
+                            Spacer(Modifier.weight(1f))
+                            Text("v${BuildConfig.VERSION_NAME}", fontSize = 10.sp, color = TextMuted)
+                        }
                         Text(
                             "Scannen. Sicher zuordnen. Anbieterweise übergeben.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextMain
                         )
+                    }
+                    // Compact live overview; hidden when storage is locked so a failed read
+                    // can never be mistaken for a genuinely empty parcel list.
+                    if (vaultError == null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                Triple("PAKETE", batch.size.toString(), Gold),
+                                Triple("AUSGEWÄHLT", selectedParcels.size.toString(), ElectricBlue),
+                                Triple("PARTNER", batch.map { it.carrier }.distinct().size.toString(), Copper)
+                            ).forEach { metric ->
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Panel,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, metric.third.copy(alpha = 0.35f))
+                                ) {
+                                    Column(Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(metric.first, color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(metric.second, color = metric.third, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
                     }
                     // Keep the persistent navigation to three primary destinations.
                     // Portal and print are contextual workflow screens, not permanent tabs.
@@ -600,8 +601,25 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    if (vaultError != null) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Copper.copy(alpha = 0.16f))
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("LOKALER SPEICHER GESPERRT", color = Copper, fontWeight = FontWeight.Bold)
+                                Text(vaultError.orEmpty(), color = TextMain, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "Der Bestand wird nicht als leer gewertet. Änderungen bleiben gesperrt; vorhandene Quelldaten werden nicht überschrieben.",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
                     if (activePage == "START") {
-                        Text("WAS MÖCHTEST DU TUN?", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("DEIN PAKETSHOP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Wähle deinen nächsten Arbeitsschritt.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         Surface(
                             onClick = { activePage = "ANNAHME" },
                             modifier = Modifier.fillMaxWidth(),
@@ -690,7 +708,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     .addOnFailureListener { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
                             } catch (_: Exception) { status = "Scanner nicht verfügbar. Nummer manuell eingeben." }
-                        }, modifier = Modifier.fillMaxWidth(),
+                        }, enabled = vaultError == null, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
                         ) { Text("KAMERA ÖFFNEN · QR / PAKETAUFKLEBER", fontWeight = FontWeight.Bold) }
                         OutlinedTextField(
@@ -718,7 +736,7 @@ class MainActivity : ComponentActivity() {
                         }
                         OutlinedButton(
                             onClick = { reviewParcel(code, carrier, "Manuelleingabe") },
-                            enabled = code.isNotBlank(),
+                            enabled = code.isNotBlank() && vaultError == null,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("SENDUNG PRÜFEN & HINZUFÜGEN") }
                         if (selectedParcels.isNotEmpty()) {
@@ -828,11 +846,17 @@ class MainActivity : ComponentActivity() {
                                 Text("Lagerfunktion aktiv", color = TextMain, modifier = Modifier.weight(1f))
                                 Switch(
                                     checked = warehouseEnabled,
+                                    enabled = vaultError == null,
                                     onCheckedChange = { enabled ->
-                                        warehouseEnabled = enabled
-                                        getSharedPreferences("trakuna-warehouse", MODE_PRIVATE)
-                                            .edit().putBoolean("enabled", enabled).apply()
-                                        if (!enabled && activePage == "LAGER") activePage = "MEHR"
+                                        runCatching { betaVault.saveWarehouseEnabled(enabled) }
+                                            .onSuccess {
+                                                warehouseEnabled = enabled
+                                                if (!enabled && activePage == "LAGER") activePage = "MEHR"
+                                            }
+                                            .onFailure {
+                                                betaVault.storageError()?.let { storageProblem -> vaultError = storageProblem }
+                                                status = "Lager-Einstellung wurde nicht geändert."
+                                            }
                                     }
                                 )
                             }
@@ -846,11 +870,11 @@ class MainActivity : ComponentActivity() {
                     OutlinedButton(onClick = {
                         val share = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA – Paketliste")
+                            putExtra(Intent.EXTRA_SUBJECT, "TRAKUNA – Arbeitsverlauf")
                             putExtra(Intent.EXTRA_TEXT, exportHistory())
                         }
                         startActivity(Intent.createChooser(share, "Paketliste exportieren"))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("ARBEITSVERLAUF EXPORTIEREN") }
                     }
                     if (activePage == "PARTNERPORTALE") {
                         TextButton(onClick = { activePage = "MEHR" }) {
@@ -1025,7 +1049,13 @@ class MainActivity : ComponentActivity() {
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (allSelected) "AUSWAHL AUFHEBEN" else "ALLE AUSWÄHLEN")
                     }
-                    if (batch.isEmpty()) {
+                    if (batch.isEmpty() && vaultError != null) {
+                        Text(
+                            "Paketbestand gesperrt – die Daten sind nicht als leer zu interpretieren.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Copper
+                        )
+                    } else if (batch.isEmpty()) {
                         Text("Noch keine Pakete gescannt.", style = MaterialTheme.typography.bodySmall)
                     } else if (visibleBatch.isEmpty()) {
                         Text("Keine Sendung zu „${searchQuery.trim()}“ gefunden.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -1080,15 +1110,21 @@ class MainActivity : ComponentActivity() {
                                                         text = { Text("Entfernen") },
                                                         onClick = {
                                                             itemMenuExpanded = false
-                                                            batch.firstOrNull { it.id == item.id }?.let { audit("PAKET_ENTFERNT", it) }
-                                                            batch = batch.filterNot { it.id == item.id }
-                                                            saveBatch(batch)
-                                                            val updatedWarehouse = warehouseEntries - item.id
-                                                            saveWarehouse(updatedWarehouse)
-                                                            warehouseEntries = updatedWarehouse
-                                                            confirmed = false
-                                                            selectedIds = selectedIds - item.id
-                                                            selectedHandoffReady = false
+                                                            val removed = batch.firstOrNull { it.id == item.id }
+                                                            val updatedBatch = batch.filterNot { it.id == item.id }
+                                                            runCatching { saveBatch(updatedBatch) }
+                                                                .onSuccess {
+                                                                    removed?.let { audit("PAKET_ENTFERNT", it) }
+                                                                    batch = updatedBatch
+                                                                    warehouseEntries = warehouseEntries - item.id
+                                                                    confirmed = false
+                                                                    selectedIds = selectedIds - item.id
+                                                                    selectedHandoffReady = false
+                                                                    status = "Paket sicher aus dem verschlüsselten Bestand entfernt."
+                                                                }
+                                                                .onFailure {
+                                                                    status = "Paket konnte nicht sicher entfernt werden. Der gespeicherte Bestand bleibt erhalten."
+                                                                }
                                                         }
                                                     )
                                                 }
@@ -1125,6 +1161,46 @@ class MainActivity : ComponentActivity() {
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${partner} · ${parcels.size} Paket(e) – Businessseite öffnen")
                                 }
+                                val copiedCount = parcels.count { it.id in copiedParcelIds }
+                                val nextParcel = parcels.firstOrNull { it.id !in copiedParcelIds }
+                                Text(
+                                    "NUMMERNKOPIE · $copiedCount / ${parcels.size}",
+                                    color = SteelGray,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    "Es wird immer nur eine Sendungsnummer kopiert – ausschließlich nach deinem Tastendruck. Danach im Partnerportal einfügen und dort manuell bearbeiten.",
+                                    color = TextMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Button(
+                                    onClick = {
+                                        val parcelToCopy = nextParcel
+                                        if (parcelToCopy == null) {
+                                            status = "Alle Sendungsnummern für $partner wurden bereits in dieser Sitzung kopiert. Das bestätigt keine Verarbeitung im Portal."
+                                        } else {
+                                            runCatching {
+                                                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcelToCopy.code))
+                                                copiedParcelIds = copiedParcelIds + parcelToCopy.id
+                                                audit("SENDUNGSNUMMER_IN_ZWISCHENABLAGE", parcelToCopy, "Manuell angefordert; $partner")
+                                                status = "$partner · Nummer ${copiedCount + 1}/${parcels.size} kopiert. Jetzt im Partnerportal einfügen und manuell bearbeiten; danach die nächste Nummer kopieren."
+                                            }.onFailure {
+                                                status = "Die Sendungsnummer konnte nicht in die Zwischenablage kopiert werden."
+                                            }
+                                        }
+                                    },
+                                    enabled = nextParcel != null && vaultError == null,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (nextParcel == null) "ALLE NUMMERN KOPIERT" else "NÄCHSTE NUMMER KOPIEREN")
+                                }
+                                if (copiedCount > 0) {
+                                    TextButton(onClick = {
+                                        copiedParcelIds = copiedParcelIds - parcels.map { it.id }.toSet()
+                                        status = "Kopierfolge für $partner zurückgesetzt. Es wurde nichts im Partnerportal geändert."
+                                    }) { Text("KOPIERFOLGE NEU STARTEN") }
+                                }
                             }
                             TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("AUSWAHL BEARBEITEN") }
                         }
@@ -1151,6 +1227,7 @@ class MainActivity : ComponentActivity() {
                             confirmButton = {
                                 TextButton(onClick = {
                                     selectedConfirmVisible = false
+                                    copiedParcelIds = emptySet()
                                     val grouped = ParcelBatchRules.groupByPartner(selectedParcels)
                                     if (grouped.size == 1) {
                                         val (partner, parcels) = grouped.entries.first()
@@ -1345,7 +1422,21 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                    if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+                    if (status.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = ElectricBlue.copy(alpha = 0.10f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.38f))
+                        ) {
+                            Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("●", color = ElectricBlue, fontSize = 10.sp)
+                                Spacer(Modifier.width(9.dp))
+                                Text(status, color = TextMain, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 }
             }
         }
