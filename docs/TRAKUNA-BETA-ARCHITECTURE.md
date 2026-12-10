@@ -8,7 +8,7 @@ Stand: 10.12.2026
 - Beta erhält `at.trakuna.beta`, den Anzeigenamen **TRAKUNA Beta** und eine eigene Android-App-Datenablage.
 - Beta verwendet ein eigenes Blitzblau-W-Icon.
 - Beta wird als eigener Build erzeugt; sie ersetzt und migriert keine Alpha-Daten.
-- Die Beta-Version `3.3.0-beta.6` verwendet VersionCode 44. Sie enthält einen eigenen Menüpunkt `Mehr → Partnerportale` für den direkten manuellen Aufruf der unterstützten Geschäftskunden-Webseiten.
+- Die Beta-Version `3.3.0-beta.7` verwendet VersionCode 44. Sie enthält einen eigenen Menüpunkt `Mehr → Partnerportale` für den direkten manuellen Aufruf der unterstützten Geschäftskunden-Webseiten.
 
 ## Partnerzugänge
 
@@ -99,3 +99,14 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 - Eine Ein-Klick-Auswahl pro Paketdienst ergänzt die Auswahl, ohne andere Gruppen zu verwerfen.
 - Wartende Partnerübergaben sind nicht erneut auswählbar; nach dem Einreihen wird die Auswahl geleert.
 - Das Partnerportal wird beim ersten Übergabeschritt pro Anbieter und App-Sitzung geöffnet. Die nächsten Nummern werden nur kopiert. Ein manuelles erneutes Öffnen bleibt möglich.
+
+
+## Original-Etikettenarchiv und Seitenzuordnung (Beta 3.3.0-beta.7)
+
+- Jedes importierte Hersteller-Original-PDF wird separat im privaten App-Speicher gespeichert. Ein späterer Import löscht oder überschreibt keine vorherige Datei.
+- Der verschlüsselte Vault speichert die Metadaten und die manuelle Seiten-zu-Sendung-Zuordnung (Schema 3). Schema-1- und Schema-2-Bestände bleiben lesbar.
+- Grenzen: 20 MB je PDF, 100 Seiten je Dokument, 250 MB Archivgesamtgröße. Bei Erreichen des Limits werden neue Importe abgewiesen; es gibt keine automatische Bereinigung.
+- Jede PDF-Seite muss einzeln einer Sendung zugeordnet werden. TRAKUNA leitet keine Zuordnung aus einer passenden Seiten-/Paketanzahl oder aus der Listenreihenfolge ab. Alle Sendungen einer PDF müssen demselben Paketdienst angehören.
+- Zuordnungen können ausdrücklich korrigiert werden; Originaldatei und Importmetadaten bleiben unverändert. Eine Sendung darf nicht mehreren Etikettenseiten zugeordnet sein.
+- Vor dem Druck prüft die App Dateiexistenz, PDF-Signatur, Lesbarkeit, archivierte Seitenzahl und vollständige Zuordnung. Das Original-PDF wird unverändert an Android Print Framework übergeben.
+- Die manuelle Zuordnung ist kein Nachweis für tatsächlichen Druck, Versandbuchung oder Partnerannahme. Physischer Druckertest bleibt erforderlich.
