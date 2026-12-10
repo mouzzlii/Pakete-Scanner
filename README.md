@@ -1,6 +1,6 @@
-# TRAKUNA Beta 3.3.0-beta.6
+# TRAKUNA Beta 3.3.0-beta.7
 
-Aktueller Beta-Stand 3.3.0-beta.6: [docs/TRAKUNA-BETA-ARCHITECTURE.md](docs/TRAKUNA-BETA-ARCHITECTURE.md). Historische Entwicklungsnotizen 3.2.1.3: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
+Aktueller Beta-Stand 3.3.0-beta.7: [docs/TRAKUNA-BETA-ARCHITECTURE.md](docs/TRAKUNA-BETA-ARCHITECTURE.md). Historische Entwicklungsnotizen 3.2.1.3: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
 
 TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für Kundenannahme und Versandlabelerstellung.
 
@@ -18,8 +18,8 @@ TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für K
 2. **Auswählen:** In der Sammelliste einzelne Pakete, alle sichtbaren Treffer oder eine Paketdienst-Gruppe auswählen. Bereits in der Partnerwarteschlange befindliche Sendungen sind nicht erneut auswählbar; nach dem Einreihen wird die Auswahl geleert. Die Sendungsnummer und der Anbieter werden über eine gemeinsame Bearbeiten-Funktion geändert; doppelte Einzelaktionen wurden entfernt.
 3. **Portale auswählen:** Eine gemeinsame Bestätigung zeigt die ausgewählten Sendungen nach Anbieter gruppiert.
 4. **Manuell im Partnerportal arbeiten:** Beim ersten Schritt öffnet TRAKUNA das offizielle Geschäftskundenportal und kopiert die erste Nummer. Weitere Nummern desselben Anbieters werden nach ausdrücklichem Tastendruck nur noch kopiert; die Portalsitzung wird nicht jedes Mal neu geöffnet. Ein erneutes Öffnen bleibt ausdrücklich möglich. Nach dem Einfügen und der manuellen Bearbeitung im Portal wird die nächste Nummer angefordert. Es gibt keine automatische oder unbemerkte Zwischenablageänderung; Kopieren, Portalöffnung und manuelle Verarbeitung sind keine bestätigte Buchung oder Übergabe.
-5. **Etikett zurückgeben:** Nach dem Download im Anbieterportal das PDF/Bild über Android „Teilen → TRAKUNA“ zurückgeben. TRAKUNA wechselt nach erfolgreicher Übernahme direkt zur Druckebene.
-6. **Drucken:** Die Etiketten werden an Android Print Framework übergeben. Bei mehreren Sendungen muss das importierte PDF die ausgewählten Etiketten in passender Reihenfolge enthalten.
+5. **Etikett zurückgeben:** Nach dem Download im Anbieterportal das Original-PDF über Android „Teilen → TRAKUNA“ zurückgeben. TRAKUNA archiviert jede Datei separat und löscht keine vorherige Etikette beim nächsten Import.
+6. **Zuordnen und drucken:** Für jede PDF-Seite muss der Mitarbeiter ausdrücklich eine Sendung desselben Paketdienstes auswählen. Gleiche Seiten- und Paketanzahl wird niemals automatisch als Zuordnung interpretiert. Die Zuordnung wird verschlüsselt gespeichert; das Original-PDF bleibt unverändert und kann bei Bedarf erneut gedruckt werden.
 
 Der Ablauf ist derzeit **teilautomatisiert**: Auswahl, Gruppierung, Portalnavigation, Rückgabe-Import und Druckweitergabe sind unterstützt. Die eigentliche Versandbuchung und Etikettenrückgabe über Carrier-APIs ist noch nicht implementiert.
 
@@ -101,3 +101,14 @@ Die Partner-Handover-Warteschlange speichert ausgewählte Sendungen verschlüsse
 - Jede Paketdienst-Gruppe besitzt eine eigene Ein-Klick-Auswahl. Andere bereits gewählte Gruppen bleiben ausgewählt.
 - Wartende Partnerübergaben sind in der Sammelliste nicht erneut auswählbar; nach erfolgreichem Einreihen wird die Auswahl zurückgesetzt.
 - Das Partnerportal wird pro Anbieter und App-Sitzung beim ersten Übergabeschritt geöffnet. Weitere Sendungsnummern werden nur kopiert; ein erneutes Öffnen ist separat möglich.
+
+
+## Original-Etikettenarchiv (Beta 3.3.0-beta.7)
+
+- Jedes importierte Hersteller-PDF wird als eigene Datei im privaten App-Speicher archiviert. Ein neuer Import überschreibt oder löscht keine ältere Datei.
+- Dateiname und Seitenmetadaten werden im AES-GCM-verschlüsselten Vault gespeichert; Schema 3 liest die bisherigen Schema-1/2-Bestände weiter.
+- Maximal 20 MB pro PDF, maximal 100 Seiten pro Dokument und 250 MB gesamtes Archiv. Bei Erreichen der Grenze wird ein weiterer Import abgewiesen; bestehende Originale werden nicht automatisch gelöscht.
+- Vor dem Druck muss jede PDF-Seite manuell genau einer Sendung zugeordnet werden. Die Auswahl muss genau so viele Sendungen wie Seiten enthalten und alle müssen demselben Paketdienst angehören. Die Seitenanzahl allein und die Listenreihenfolge erzeugen keine Zuordnung.
+- Zuordnungen sind lokal verschlüsselt gespeichert und können ausdrücklich korrigiert werden. Sendungen können nicht mehreren Etikettenseiten zugeordnet werden.
+- Druck wird gesperrt, wenn Originaldatei, Seitenzahl oder eine zugeordnete Sendung fehlt. Android Print Framework erhält das Hersteller-PDF unverändert; die reale Ausgabe muss am Drucker geprüft werden.
+- Die Zuordnung dokumentiert nur die manuelle Zuordnung. Sie bestätigt weder einen erfolgreichen Druck noch eine Partnerannahme oder Versandbuchung.
