@@ -23,6 +23,24 @@ class CarrierCodeMatcherTest {
         assertFalse(sanitized.joinToString("\n").contains("8721335813708"))
     }
 
+    @Test fun extractsValidGs1SsccForManualReviewWithoutGuessingCarrier() {
+        val sscc = "003700000000000004"
+        assertEquals(sscc, CarrierCodeMatcher.gs1SsccFromPayload("]C100$sscc"))
+        assertNull(CarrierCodeMatcher.suggest(sscc))
+        assertNull(CarrierCodeMatcher.resolvePayload("]C100$sscc", "Barcode:CODE_128"))
+    }
+
+    @Test fun extractsGs1SsccWithFnc1AndHumanReadableAiNotation() {
+        val sscc = "003700000000000004"
+        assertEquals(sscc, CarrierCodeMatcher.gs1SsccFromPayload("]C100$sscc\u001D10BATCH42"))
+        assertEquals(sscc, CarrierCodeMatcher.gs1SsccFromPayload("(00)$sscc(10)BATCH42"))
+    }
+
+    @Test fun rejectsGs1SsccWithInvalidCheckDigitOrAmbiguousBoundary() {
+        assertNull(CarrierCodeMatcher.gs1SsccFromPayload("]C100003700000000000005"))
+        assertNull(CarrierCodeMatcher.gs1SsccFromPayload("]C100003700000000000004X"))
+    }
+
     @Test fun doesNotAssignAnIsolatedEightCharacterTokenToGls() {
         assertNull(CarrierCodeMatcher.suggest("Z4EIOR5P"))
         assertNull(CarrierCodeMatcher.suggest("T3ST1234"))
