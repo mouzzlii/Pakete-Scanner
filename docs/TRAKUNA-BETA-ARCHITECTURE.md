@@ -15,6 +15,8 @@ Stand: 10.12.2026
 - Unterstützt werden Hermes, DPD, GLS, UPS, DHL und FedEx.
 - Österreichische Post ist gemäß Produktvorgabe ausgeschlossen.
 - Die Portale öffnen sich direkt im externen Browser. Anmeldung und Sitzung bleiben beim jeweiligen Anbieter.
+- Auf der Portal-Übergabeseite kann ein Mitarbeiter je Anbieter die ausgewählten Sendungsnummern einzeln und in Listenreihenfolge kopieren. Jeder Kopiervorgang erfordert einen ausdrücklichen Tastendruck; Portalöffnung allein verändert die Zwischenablage nicht. Nach dem Einfügen/Verarbeiten im Partnerportal fordert der Mitarbeiter die nächste Nummer an.
+- Die Kopierfolge ist eine lokale Bedienhilfe und keine Bestätigung, dass der Anbieter eine Sendung angenommen oder gebucht hat. Es gibt keine automatische Formularbefüllung, Buchung oder Hintergrundübermittlung.
 - TRAKUNA speichert keine Partnerpasswörter und simuliert keine gemeinsame Anmeldung. SSO ist nur mit offizieller Anbieterfreigabe zulässig.
 
 ## Herstellerseitig erzeugte Druckaufträge
