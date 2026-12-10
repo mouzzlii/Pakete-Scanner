@@ -479,7 +479,7 @@ class MainActivity : ComponentActivity() {
                 val updated = PartnerHandoverRules.markCopied(handoverQueue, parcel.id, System.currentTimeMillis())
                 saveHandoverQueue(updated)
                 handoverQueue = updated
-                audit(parcel, "PARTNER_NUMMER_IN_ZWISCHENABLAGE", "Nummer kopiert; Partnerbestätigung ausstehend")
+                audit("PARTNER_NUMMER_IN_ZWISCHENABLAGE", parcel, "Nummer kopiert; Partnerbestätigung ausstehend")
                 status = "$partner: Nummer kopiert. Auftrag bleibt bis zur Systembestätigung offen."
                 if (reopenPortal) {
                     val opened = openProviderPortal(partner, partnerParcels)
@@ -498,7 +498,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("TRAKUNA Sendungsnummer", parcel.code))
-                audit(parcel, "PARTNER_NUMMER_ERNEUT_KOPIERT", "Erneute Kopie; weiterhin keine Partnerbestätigung")
+                audit("PARTNER_NUMMER_ERNEUT_KOPIERT", parcel, "Erneute Kopie; weiterhin keine Partnerbestätigung")
                 status = "Nummer erneut kopiert. Die Sendung bleibt bis zur Systembestätigung offen."
             } catch (_: Exception) {
                 status = "Sendungsnummer konnte nicht erneut in die Zwischenablage kopiert werden."
