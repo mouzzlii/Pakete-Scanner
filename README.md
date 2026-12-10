@@ -74,8 +74,8 @@ Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der 
 ## Scanner-Grundlagen – aktuelle Beta
 
 - Google Code Scanner now accepts QR Code, Data Matrix, PDF417 and Aztec in addition to the existing linear barcode formats.
-- GLS ShipIT TrackID uses eight alphanumeric characters; GLS ParcelNumber uses 11/12 numeric digits. A bare 12-digit number remains ambiguous where carrier formats overlap and is confirmed against the label.
-- DPD's 28-character Code 128 payload is parsed to its 14-character tracking field.
+- GLS ShipIT TrackID uses eight alphanumeric characters; GLS ParcelNumber uses 11/12 numeric digits. The Austrian seven-field Primary2D structure is parsed after removing recognized AIM prefixes for Data Matrix, QR, PDF417 and Aztec. A bare 12-digit number remains ambiguous where carrier formats overlap and is confirmed against the label.
+- DPD's standard 28-character Code 128 payload and the 27-character Relabel payload (without the leading identification tag) are parsed to the 14-character tracking field; both require scanner-confirmed Code 128.
 - DHL Express 10-digit AWBs are recognized; variable DHL eCommerce formats are not guessed.
 - UPS and FedEx numeric overlaps are kept for confirmation rather than force-assigned.
 - Carrier assignment remains conservative: unrecognized or ambiguous QR payloads are retained for manual partner selection.
