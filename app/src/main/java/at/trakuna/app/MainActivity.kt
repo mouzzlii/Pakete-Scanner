@@ -1135,6 +1135,9 @@ class MainActivity : ComponentActivity() {
                                                 if (selectedParcels.size != record.pageCount ||
                                                     selectedParcels.map { it.carrier }.distinct().size != 1) {
                                                     printMessage = "Bitte genau ${record.pageCount} Sendungen desselben Paketdienstes auswählen."
+                                                } else if (record.pageCount == 1 && selectedParcels.size == 1) {
+                                                    // One selected parcel + one-page PDF is an explicit 1:1 choice.
+                                                    saveLabelPageAssignment(record, listOf(selectedParcels.single().id))
                                                 } else {
                                                     mappingLabelId = record.id
                                                     mappingAssignments = emptyMap()
@@ -1143,7 +1146,7 @@ class MainActivity : ComponentActivity() {
                                             },
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Text(if (record.pageParcelIds.isEmpty()) "SEITEN ZUORDNEN" else "ZUORDNUNG ÄNDERN")
+                                            Text(if (record.pageParcelIds.isEmpty() && record.pageCount == 1) "1:1 ZUORDNEN" else if (record.pageParcelIds.isEmpty()) "SEITEN ZUORDNEN" else "ZUORDNUNG ÄNDERN")
                                         }
                                         Button(
                                             enabled = mappingComplete,
