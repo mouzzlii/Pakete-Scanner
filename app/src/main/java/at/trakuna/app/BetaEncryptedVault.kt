@@ -257,7 +257,7 @@ internal class BetaEncryptedVault(context: Context) {
         }.orEmpty()
 
         val warehouseSource = File(appContext.filesDir, LEGACY_WAREHOUSE_FILE)
-        val warehouse = if (warehouseSource.isFile) {
+        val warehouse: Map<String, WarehouseEntry> = if (warehouseSource.isFile) {
             buildMap {
                 readStrictLines(warehouseSource).forEach { line ->
                     val parts = line.split('\t', limit = 4)
@@ -267,9 +267,13 @@ internal class BetaEncryptedVault(context: Context) {
                     val timestamp = parts[3].toLongOrNull()
                         ?: throw IllegalArgumentException("Zeitstempel in alter Lagerdatei ist ungültig.")
                     require(timestamp > 0L) { "Zeitstempel in alter Lagerdatei ist ungültig." }
+                    val location = WarehouseRules.normalizeLocation(parts[1])
+                    require(location.isNotBlank() && location.length <= 60) {
+                        "Lagerplatz in alter Lagerdatei ist ungültig."
+                    }
                     val entry = WarehouseEntry(
                         parcelId = parts[0],
-                        location = WarehouseRules.normalizeLocation(parts[1]),
+                        location = location,
                         status = parts[2],
                         updatedAt = timestamp
                     )
@@ -339,7 +343,7 @@ internal class BetaEncryptedVault(context: Context) {
         require(state.warehouse.size <= MAX_PARCELS) { "Zu viele Lagereinträge." }
         require(state.warehouse.all { (id, entry) ->
             id == entry.parcelId && id.isNotBlank() &&
-                entry.location.length <= 60 &&
+                entry.location.isNotBlank() && entry.location.length <= 60 &&
                 entry.status in WarehouseRules.statuses && entry.updatedAt > 0L
         }) { "Lagerbestand enthält ungültige Datensätze." }
         require(state.auditLines.size <= MAX_AUDIT_ROWS) { "Zu viele Verlaufseinträge." }
