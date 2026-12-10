@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -153,27 +154,32 @@ internal fun LiveBarcodeScannerDialog(
                                             processing.set(false)
                                             imageProxy.close()
                                         } else {
-                                            val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
-                                            scanner.process(input)
-                                                .addOnSuccessListener(ContextCompat.getMainExecutor(context)) { barcodes ->
-                                                    if (!pausedGate.get()) {
-                                                        val hit = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }
-                                                        val raw = hit?.rawValue
-                                                        if (hit != null && raw != null) {
-                                                            val now = System.currentTimeMillis()
-                                                            if (raw != lastValue[0] || now - lastAt[0] > 1800L) {
-                                                                lastValue[0] = raw
-                                                                lastAt[0] = now
-                                                                pausedGate.set(true)
-                                                                latestDetected(raw, barcodeSource(hit.format))
+                                            try {
+                                                val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+                                                scanner.process(input)
+                                                    .addOnSuccessListener(ContextCompat.getMainExecutor(context)) { barcodes ->
+                                                        if (!pausedGate.get()) {
+                                                            val hit = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }
+                                                            val raw = hit?.rawValue
+                                                            if (hit != null && raw != null) {
+                                                                val now = System.currentTimeMillis()
+                                                                if (raw != lastValue[0] || now - lastAt[0] > 1800L) {
+                                                                    lastValue[0] = raw
+                                                                    lastAt[0] = now
+                                                                    pausedGate.set(true)
+                                                                    latestDetected(raw, barcodeSource(hit.format))
+                                                                }
                                                             }
                                                         }
                                                     }
-                                                }
-                                                .addOnCompleteListener {
-                                                    imageProxy.close()
-                                                    processing.set(false)
-                                                }
+                                                    .addOnCompleteListener {
+                                                        imageProxy.close()
+                                                        processing.set(false)
+                                                    }
+                                            } catch (_: Exception) {
+                                                imageProxy.close()
+                                                processing.set(false)
+                                            }
                                         }
                                     }
                                 }
