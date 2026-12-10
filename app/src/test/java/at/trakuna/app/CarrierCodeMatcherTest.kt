@@ -28,6 +28,7 @@ class CarrierCodeMatcherTest {
         assertEquals(sscc, CarrierCodeMatcher.gs1SsccFromPayload("]C100$sscc"))
         assertNull(CarrierCodeMatcher.suggest(sscc))
         assertNull(CarrierCodeMatcher.resolvePayload("]C100$sscc", "Barcode:CODE_128"))
+        assertFalse(CarrierCodeMatcher.isUnresolved2dPayload("]C100$sscc", "QR-Code"))
     }
 
     @Test fun extractsGs1SsccWithFnc1AndHumanReadableAiNotation() {
