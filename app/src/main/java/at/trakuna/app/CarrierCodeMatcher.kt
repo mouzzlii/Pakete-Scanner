@@ -77,8 +77,49 @@ object CarrierCodeMatcher {
      */
     fun isUnresolved2dPayload(raw: String, source: String): Boolean {
         if (source !in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return false
-        if (resolvePayload(raw) != null) return false
+        if (resolvePayload(raw) != null || gs1SsccFromPayload(raw) != null) return false
         return suggest(ParcelCodeNormalizer.normalize(raw)) == null
+    }
+
+    /**
+     * Extract a GS1 SSCC (AI 00) for manual review only.
+     *
+     * AI 00 contains a fixed 18-digit SSCC. We validate its GS1 Mod-10 check
+     * digit and require a clear field boundary. This deliberately does not
+     * infer a carrier or auto-accept the SSCC: a GS1 logistics identifier is
+     * not proof of which parcel-shop partner owns the shipment.
+     */
+    fun gs1SsccFromPayload(raw: String): String? {
+        if (raw.length > 4096 || raw.any {
+                it.isISOControl() && it != '\u001D' && it != '\n' && it != '\r' && it != '\t'
+            }) return null
+
+        var payload = raw.trim()
+        if (payload.startsWith("]C1", ignoreCase = true)) payload = payload.drop(3)
+        val offset = when {
+            payload.startsWith("(00)") -> 4
+            payload.startsWith("00") -> 2
+            else -> return null
+        }
+        if (payload.length < offset + 18) return null
+        val sscc = payload.substring(offset, offset + 18)
+        if (!sscc.all(Char::isDigit) || !hasValidGs1Mod10(sscc)) return null
+
+        val remainder = payload.substring(offset + 18)
+        if (remainder.isNotEmpty() && remainder.first() != '\u001D' && remainder.first() != '(') {
+            return null
+        }
+        return sscc
+    }
+
+    private fun hasValidGs1Mod10(value: String): Boolean {
+        if (value.length != 18 || !value.all(Char::isDigit)) return false
+        var weightedSum = 0
+        value.dropLast(1).reversed().forEachIndexed { index, digit ->
+            weightedSum += digit.digitToInt() * if (index % 2 == 0) 3 else 1
+        }
+        val expected = (10 - weightedSum % 10) % 10
+        return value.last().digitToInt() == expected
     }
 
     /**
