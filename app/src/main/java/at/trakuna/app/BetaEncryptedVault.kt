@@ -170,7 +170,7 @@ internal class BetaEncryptedVault(context: Context) {
         }
         val encoded = atomicFile.openRead().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
         val root = JSONObject(cipher.decrypt(encoded))
-        require(root.optInt("schemaVersion", -1) == SCHEMA_VERSION) {
+        require(root.optInt("schemaVersion", -1) in 1..SCHEMA_VERSION) {
             "Vault-Version wird nicht unterstützt."
         }
 
@@ -444,7 +444,7 @@ internal class BetaEncryptedVault(context: Context) {
 
     private companion object {
         const val VAULT_FILE = "trakuna-beta-vault-v1.enc"
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
         const val MAX_PARCELS = 500
         const val MAX_AUDIT_ROWS = 5_000
         const val MAX_ENCRYPTED_CHARS = 2_800_000
