@@ -1,6 +1,6 @@
-# TRAKUNA Beta 3.3.0-beta.5
+# TRAKUNA Beta 3.3.0-beta.6
 
-Aktueller Beta-Stand 3.3.0-beta.3: [docs/TRAKUNA-BETA-ARCHITECTURE.md](docs/TRAKUNA-BETA-ARCHITECTURE.md). Historische Entwicklungsnotizen 3.2.1.3: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
+Aktueller Beta-Stand 3.3.0-beta.6: [docs/TRAKUNA-BETA-ARCHITECTURE.md](docs/TRAKUNA-BETA-ARCHITECTURE.md). Historische Entwicklungsnotizen 3.2.1.3: [docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md](docs/TRAKUNA-3.2.1-ENTWICKLUNGSSTAND.md).
 
 TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für Kundenannahme und Versandlabelerstellung.
 
@@ -8,16 +8,16 @@ TRAKUNA ist ein schlanker Paketshop-Arbeitsplatz mit getrennten Abläufen für K
 
 - **Kundenannahme:** QR-Code, DataMatrix oder Paketaufkleber scannen; erkannte Sendungsnummer und Anbieter prüfen und zur Sendungsliste hinzufügen.
 - **Versandlabel erstellen:** Versandpartner wählen und dessen offizielles österreichisches Geschäftskundenportal öffnen. Versandauftrag und gültiges Etikett werden derzeit dort erstellt; danach PDF/Bild über „Teilen → TRAKUNA“ importieren.
-- **Sendungsliste:** Sendungen werden übersichtlich nach Paketpartner gruppiert und innerhalb der Gruppen nach Sendungsnummer sortiert. Die normalisierte Suche findet Nummern und Paketpartner; Auswahl bleibt auch bei aktiver Suche über den gesamten Bestand möglich.
+- **Sendungsliste:** Sendungen werden übersichtlich nach Paketpartner gruppiert und innerhalb der Gruppen nach Sendungsnummer sortiert. Die normalisierte Suche findet Nummern und Paketpartner; bei aktiver Suche bezieht sich die Auswahl nur auf sichtbare, noch nicht übergebene Sendungen. Ganze Paketdienst-Gruppen lassen sich mit einem Schritt auswählen.
 - **Optionales Paketlager:** In Einstellungen zuschaltbar. Lokaler Editor für Regal-/Fachplatz und die Status EINGELAGERT, ABHOLBEREIT und ABGEHOLT. Paketliste, Lagerdaten und Verlauf liegen gemeinsam im verschlüsselten lokalen Vault. Beim Entfernen einer Sendung wird der zugehörige Lagerplatz im selben Vault-Schreibvorgang bereinigt. Keine externe Lagerintegration.
 - **Etikettendruck:** Importierte Etiketten prüfen und über Android-Druckdienst ausgeben.
 - **Einstellungen:** Druckdienste und Verlauf separat, nicht zwischen den täglichen Arbeitsaktionen.
 
 ## Kernablauf – auf wenige Arbeitsschritte reduziert
 1. **Scannen:** Paketcodes nacheinander erfassen. Eindeutig formatverifizierte Scans werden direkt gespeichert; mehrdeutige oder manuelle Eingaben werden vor dem Speichern geprüft.
-2. **Auswählen:** In der Sammelliste einzelne Pakete markieren oder mit „Alle auswählen“ den gesamten Bestand übernehmen – auch bei aktiver Suche. Die Sendungsnummer und der Anbieter werden über eine gemeinsame Bearbeiten-Funktion geändert; doppelte Einzelaktionen wurden entfernt.
+2. **Auswählen:** In der Sammelliste einzelne Pakete, alle sichtbaren Treffer oder eine Paketdienst-Gruppe auswählen. Bereits in der Partnerwarteschlange befindliche Sendungen sind nicht erneut auswählbar; nach dem Einreihen wird die Auswahl geleert. Die Sendungsnummer und der Anbieter werden über eine gemeinsame Bearbeiten-Funktion geändert; doppelte Einzelaktionen wurden entfernt.
 3. **Portale auswählen:** Eine gemeinsame Bestätigung zeigt die ausgewählten Sendungen nach Anbieter gruppiert.
-4. **Manuell im Partnerportal arbeiten:** TRAKUNA öffnet das offizielle Geschäftskundenportal. Für jeden Anbieter kann der Mitarbeiter anschließend mit **„Nächste Nummer kopieren“** jeweils genau eine Sendungsnummer nach ausdrücklichem Tastendruck in die Zwischenablage übernehmen. Nach dem Einfügen und der manuellen Bearbeitung im Portal wird die nächste Nummer angefordert. Es gibt keine automatische oder unbemerkte Zwischenablageänderung; Kopieren, Portalöffnung und manuelle Verarbeitung sind keine bestätigte Buchung oder Übergabe.
+4. **Manuell im Partnerportal arbeiten:** Beim ersten Schritt öffnet TRAKUNA das offizielle Geschäftskundenportal und kopiert die erste Nummer. Weitere Nummern desselben Anbieters werden nach ausdrücklichem Tastendruck nur noch kopiert; die Portalsitzung wird nicht jedes Mal neu geöffnet. Ein erneutes Öffnen bleibt ausdrücklich möglich. Nach dem Einfügen und der manuellen Bearbeitung im Portal wird die nächste Nummer angefordert. Es gibt keine automatische oder unbemerkte Zwischenablageänderung; Kopieren, Portalöffnung und manuelle Verarbeitung sind keine bestätigte Buchung oder Übergabe.
 5. **Etikett zurückgeben:** Nach dem Download im Anbieterportal das PDF/Bild über Android „Teilen → TRAKUNA“ zurückgeben. TRAKUNA wechselt nach erfolgreicher Übernahme direkt zur Druckebene.
 6. **Drucken:** Die Etiketten werden an Android Print Framework übergeben. Bei mehreren Sendungen muss das importierte PDF die ausgewählten Etiketten in passender Reihenfolge enthalten.
 
@@ -25,7 +25,7 @@ Der Ablauf ist derzeit **teilautomatisiert**: Auswahl, Gruppierung, Portalnaviga
 
 TRAKUNA bietet keine Live-Sendungsverfolgung. Ab Version 3.2.1.3 ist ein **optionales lokales Paketlager** vorgesehen: Lagerplatz und Abholstatus werden direkt am angenommenen Paket verwaltet. Das Modul ist standardmäßig deaktiviert und benötigt keinen externen Dienst. Eine Anbindung an ein externes Warenwirtschafts- oder Lagerverwaltungssystem ist nicht enthalten.
 
-## Zeitsparender Scanablauf (Beta 3.3.0-beta.5)
+## Zeitsparender Scanablauf (Beta 3.3.0-beta.6)
 
 - Der fortlaufende Scan-Modus ist optional und standardmäßig ausgeschaltet. Nach einer erfolgreich gespeicherten Sendung öffnet sich der Google Code Scanner automatisch erneut.
 - Automatisch gespeichert werden derzeit nur streng geprüfte Pfade: DPD Code 128 (Standard-/Relabel-Struktur), GLS Code 128 (11/12-stellige ParcelNumber), GLS Austrian Primary2D sowie Hermes-QR mit explizitem Hermes-/Shop2Shop-Kontext. Generische UPS-/DHL-/FedEx-Vorschläge, nicht kontextualisierte Hermes-IDs und nicht unterstützte Symbologien bleiben im Prüfdialog. Mehrdeutige Formate, manuelle Eingaben, Duplikate und fehlerhafte/opaque 2D-Codes werden nicht blind übernommen; sie pausieren den Ablauf zur Prüfung.
@@ -90,6 +90,14 @@ Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der 
 - The observed Hermes 22-digit business-label family beginning `104160` is based on the user's real test sample and requires validation against additional labels.
 
 
-## Partner-Handover (Beta 3.3.0-beta.5)
+## Partner-Handover (Beta 3.3.0-beta.6)
 
 Die Partner-Handover-Warteschlange speichert ausgewählte Sendungen verschlüsselt, kopiert Trackingnummern einzeln auf ausdrückliche Mitarbeiteraktion in die Android-Zwischenablage und hält jeden Eintrag bis zu einer verifizierten Partner-Systembestätigung offen. Die Warteschlange ist append-only: bestehende Einträge können lokal weder entfernt noch umsortiert oder zurückgesetzt werden; der einzige lokale Fortschritt ist READY_TO_COPY → WAITING_FOR_PARTNER_CONFIRMATION. Die Beta enthält noch keine Partner-Bestätigungsadapter; Kopieren, Einfügen oder Portalbedienung schließen keinen Auftrag ab. Details: docs/PARTNER-HANDOVER.md.
+
+
+## Schnellere Stapelauswahl und Portalfolge (Beta 3.3.0-beta.6)
+
+- „Sichtbare Pakete auswählen“ berücksichtigt aktive Suchfilter und lässt bereits übergebene Sendungen aus.
+- Jede Paketdienst-Gruppe besitzt eine eigene Ein-Klick-Auswahl. Andere bereits gewählte Gruppen bleiben ausgewählt.
+- Wartende Partnerübergaben sind in der Sammelliste nicht erneut auswählbar; nach erfolgreichem Einreihen wird die Auswahl zurückgesetzt.
+- Das Partnerportal wird pro Anbieter und App-Sitzung beim ersten Übergabeschritt geöffnet. Weitere Sendungsnummern werden nur kopiert; ein erneutes Öffnen ist separat möglich.

@@ -389,6 +389,7 @@ class MainActivity : ComponentActivity() {
         var warehouseStatus by remember { mutableStateOf("EINGELAGERT") }
         var warehouseStatusMenu by remember { mutableStateOf(false) }
         var selectedIds by remember { mutableStateOf(setOf<String>()) }
+        var openedPortalPartners by remember { mutableStateOf(setOf<String>()) }
         // Clipboard handoff is deliberately user-triggered and advances one parcel at a time.
         var activePage by remember { mutableStateOf("START") }
         var selectedConfirmVisible by remember { mutableStateOf(false) }
@@ -428,8 +429,9 @@ class MainActivity : ComponentActivity() {
             }
             return try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                openedPortalPartners = openedPortalPartners + partner
                 parcels.forEach { audit("PARTNERPORTAL_GEÖFFNET", it, "Offizielles Geschäftskundenportal: $partner") }
-                status = "$partner-Geschäftskundenportal geöffnet. Versandauftrag dort manuell erstellen, Herstelleretikett herunterladen und über Teilen → TRAKUNA zurückgeben."
+                status = "$partner-Geschäftskundenportal geöffnet. Melde dich dort mit deinem Anbieter-Konto an und bearbeite den offenen Vorgang manuell."
                 true
             } catch (_: Exception) {
                 status = "Das Geschäftskundenportal von $partner konnte nicht geöffnet werden."
@@ -450,6 +452,7 @@ class MainActivity : ComponentActivity() {
             runCatching { saveHandoverQueue(updated) }
                 .onSuccess {
                     handoverQueue = updated
+                    selectedIds = emptySet()
                     selectedConfirmVisible = false
                     activePage = "HANDOVER"
                     status = "Partnerwarteschlange sicher gespeichert. Keine Sendung ist abgeschlossen; jede wartet auf eine echte Partner-Systembestätigung."
@@ -482,7 +485,11 @@ class MainActivity : ComponentActivity() {
                 saveHandoverQueue(updated)
                 handoverQueue = updated
                 audit("PARTNER_NUMMER_IN_ZWISCHENABLAGE", parcel, "Nummer kopiert; Partnerbestätigung ausstehend")
-                status = "$partner: Nummer kopiert. Auftrag bleibt bis zur Systembestätigung offen."
+                status = if (partner in openedPortalPartners) {
+                    "$partner: Nummer kopiert. Kehre zum geöffneten Partnerportal zurück. Auftrag bleibt bis zur Systembestätigung offen."
+                } else {
+                    "$partner: Nummer kopiert. Auftrag bleibt bis zur Systembestätigung offen."
+                }
                 if (reopenPortal) {
                     val opened = openProviderPortal(partner, partnerParcels)
                     status = if (opened) {
@@ -1099,6 +1106,7 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         runCatching {
                                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                                            openedPortalPartners = openedPortalPartners + partner
                                             status = "$partner geöffnet. Bitte direkt beim Anbieter anmelden."
                                         }.onFailure {
                                             status = "$partner konnte nicht geöffnet werden."
@@ -1251,11 +1259,22 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.weight(1f))
                         Text("${visibleBatch.size} / ${batch.size} Pakete", color = SteelGray, fontWeight = FontWeight.SemiBold)
                     }
-                    val allSelected = batch.isNotEmpty() && batch.all { it.id in selectedIds }
-                    OutlinedButton(onClick = {
-                        selectedIds = if (allSelected) emptySet() else batch.map { it.id }.toSet()
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (allSelected) "AUSWAHL AUFHEBEN" else "ALLE AUSWÄHLEN")
+                    val queuedParcelIds = handoverQueue.map { it.parcelId }.toSet()
+                    val selectableVisibleIds = visibleBatch.filterNot { it.id in queuedParcelIds }
+                        .map { it.id }.toSet()
+                    val allSelectableVisibleSelected = selectableVisibleIds.isNotEmpty() &&
+                        selectableVisibleIds.all { it in selectedIds }
+                    OutlinedButton(
+                        onClick = {
+                            selectedIds = ParcelSelectionRules.toggle(selectedIds, selectableVisibleIds)
+                        },
+                        enabled = selectableVisibleIds.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (allSelectableVisibleSelected) "SICHTBARE AUSWAHL AUFHEBEN"
+                            else "SICHTBARE PAKETE AUSWÄHLEN"
+                        )
                     }
                     if (batch.isEmpty() && vaultError != null) {
                         Text(
@@ -1270,6 +1289,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         LazyColumn(Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             groupedVisibleBatch.forEach { (partner, parcels) ->
+                                val selectableGroupIds = parcels.filterNot { it.id in queuedParcelIds }
+                                    .map { it.id }.toSet()
+                                val allSelectableGroupSelected = selectableGroupIds.isNotEmpty() &&
+                                    selectableGroupIds.all { it in selectedIds }
                                 item(key = "partner-$partner") {
                                     Row(
                                         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
@@ -1278,9 +1301,18 @@ class MainActivity : ComponentActivity() {
                                         Text(partner.uppercase(Locale.ROOT), fontWeight = FontWeight.Bold, color = Gold)
                                         Spacer(Modifier.weight(1f))
                                         Text("${parcels.size}", color = SteelGray, style = MaterialTheme.typography.bodySmall)
+                                        TextButton(
+                                            enabled = selectableGroupIds.isNotEmpty(),
+                                            onClick = {
+                                                selectedIds = ParcelSelectionRules.toggle(selectedIds, selectableGroupIds)
+                                            }
+                                        ) {
+                                            Text(if (allSelectableGroupSelected) "ABWÄHLEN" else "ALLE WÄHLEN")
+                                        }
                                     }
                                 }
                                 items(parcels, key = { it.id }) { item ->
+                                    val itemQueued = item.id in queuedParcelIds
                                     Card(
                                         shape = RoundedCornerShape(12.dp),
                                         colors = CardDefaults.cardColors(containerColor = Panel),
@@ -1289,12 +1321,20 @@ class MainActivity : ComponentActivity() {
                                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Checkbox(
                                                 checked = item.id in selectedIds,
+                                                enabled = !itemQueued,
                                                 onCheckedChange = { checked ->
                                                     selectedIds = if (checked) selectedIds + item.id else selectedIds - item.id
                                                 }
                                             )
                                             Column(Modifier.weight(1f)) {
                                                 Text(item.code, fontWeight = FontWeight.SemiBold)
+                                                if (itemQueued) {
+                                                    Text(
+                                                        "PARTNERÜBERGABE AUSSTEHEND",
+                                                        color = Copper,
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                }
                                             }
                                             var itemMenuExpanded by remember(item.id) { mutableStateOf(false) }
                                             Box {
@@ -1353,7 +1393,7 @@ class MainActivity : ComponentActivity() {
                     if (activePage == "HANDOVER") {
                         TextButton(onClick = { activePage = "SENDUNGEN" }) { Text("← ZURÜCK ZUR SENDUNGSLISTE", color = ElectricBlue) }
                         Text("PARTNER-ÜBERGABE", color = Gold, fontWeight = FontWeight.Bold)
-                        Text("TRAKUNA bleibt im Hintergrund. Öffne das passende Partnerportal und kopiere die Nummern nacheinander. Nach dem Einfügen in der Partner-App bleibt jede Sendung offen, bis eine echte Systembestätigung eintrifft.", color = TextMain)
+                        Text("Beim ersten Schritt öffnet TRAKUNA das Partnerportal. Danach kopierst du die nächsten Nummern einzeln und wechselst zurück in dieselbe Portalsitzung. Bei Bedarf kannst du das Portal ausdrücklich erneut öffnen. Jede Sendung bleibt bis zur echten Systembestätigung offen.", color = TextMain)
                         Text("${handoverQueue.size} Sendung(en) in der Warteschlange · ${handoverQueue.count { it.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }} Bestätigung(en) ausstehend", color = Copper)
                         if (handoverGroups.isEmpty()) Text("Keine aktiven Sendungen in der Warteschlange.")
                         handoverGroups.forEach { (partner, entries) ->
@@ -1364,12 +1404,33 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Text(partner.uppercase(Locale.ROOT), color = Gold, fontWeight = FontWeight.Bold)
                                     Text("$readyCount bereit zum Kopieren · $waitingCount warten auf Partnerbestätigung", color = TextMuted, style = MaterialTheme.typography.bodySmall)
-                                    OutlinedButton(onClick = { openProviderPortal(partner, partnerParcels) }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("$partner-PORTAL ÖFFNEN")
+                                    if (partner in openedPortalPartners || readyCount == 0) {
+                                        OutlinedButton(
+                                            onClick = { openProviderPortal(partner, partnerParcels) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(if (partner in openedPortalPartners) "$partner-PORTAL ERNEUT ÖFFNEN" else "$partner-PORTAL ÖFFNEN")
+                                        }
                                     }
-                                    Button(onClick = { copyNextForPartner(partner, reopenPortal = true, partnerParcels = partnerParcels) }, enabled = readyCount > 0, modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = TextMain)) {
-                                        Text("NÄCHSTE NUMMER KOPIEREN & PORTAL ÖFFNEN")
+                                    Button(
+                                        onClick = {
+                                            copyNextForPartner(
+                                                partner,
+                                                reopenPortal = partner !in openedPortalPartners,
+                                                partnerParcels = partnerParcels
+                                            )
+                                        },
+                                        enabled = readyCount > 0,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = TextMain)
+                                    ) {
+                                        Text(
+                                            when {
+                                                readyCount == 0 -> "KEINE WEITERE NUMMER BEREIT"
+                                                partner in openedPortalPartners -> "NÄCHSTE NUMMER KOPIEREN"
+                                                else -> "ERSTE NUMMER KOPIEREN & PORTAL ÖFFNEN"
+                                            }
+                                        )
                                     }
                                     entries.filter { it.first.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION }.forEach { (_, parcel) ->
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
