@@ -31,7 +31,8 @@ internal class BetaEncryptedVault(context: Context) {
         val parcels: List<ParcelEntry> = emptyList(),
         val warehouse: Map<String, WarehouseEntry> = emptyMap(),
         val auditLines: List<String> = emptyList(),
-        val warehouseEnabled: Boolean = false
+        val warehouseEnabled: Boolean = false,
+        val handoverQueue: List<PartnerHandoverRecord> = emptyList()
     )
 
     @Synchronized
@@ -88,11 +89,35 @@ internal class BetaEncryptedVault(context: Context) {
         val state = readUnlockedState()
         require(entries.size <= MAX_PARCELS) { "Speicherlimit für Pakete erreicht." }
         val ids = entries.map { it.id }.toSet()
+        state.handoverQueue.forEach { queued ->
+            val before = state.parcels.firstOrNull { it.id == queued.parcelId }
+            val after = entries.firstOrNull { it.id == queued.parcelId }
+            require(before != null && after != null && before.code == after.code && before.carrier == after.carrier) {
+                "Sendungen mit ausstehender Partnerbestätigung dürfen nicht entfernt oder geändert werden."
+            }
+        }
         val updated = state.copy(
             parcels = entries.toList(),
             warehouse = state.warehouse.filterKeys { it in ids }
         )
         writeState(updated)
+    }
+
+    @Synchronized
+    fun loadHandoverQueue(): List<PartnerHandoverRecord> = readUnlockedState().handoverQueue.toList()
+
+    @Synchronized
+    fun saveHandoverQueue(entries: List<PartnerHandoverRecord>) {
+        val state = readUnlockedState()
+        require(entries.size <= MAX_PARCELS) { "Speicherlimit für Partnerübergaben erreicht." }
+        require(entries.map { it.parcelId }.distinct().size == entries.size) { "Doppelte Sendung in der Partnerwarteschlange." }
+        val parcelById = state.parcels.associateBy { it.id }
+        require(entries.all { entry ->
+            entry.parcelId in parcelById && entry.stage in PartnerHandoverRules.allowedStages &&
+                (entry.stage == PartnerHandoverRules.READY_TO_COPY && entry.updatedAt == 0L ||
+                    entry.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION && entry.updatedAt > 0L)
+        }) { "Partnerwarteschlange enthält ungültige oder nicht mehr vorhandene Sendungen." }
+        writeState(state.copy(handoverQueue = entries.toList()))
     }
 
     @Synchronized
@@ -178,6 +203,19 @@ internal class BetaEncryptedVault(context: Context) {
             require(warehouse.put(entry.parcelId, entry) == null) { "Doppelte Lager-ID im Datenspeicher." }
         }
 
+        val handoverJson = root.optJSONArray("handoverQueue") ?: JSONArray()
+        require(handoverJson.length() <= MAX_PARCELS) { "Zu viele Partnerübergaben im Datenspeicher." }
+        val handoverQueue = buildList {
+            for (index in 0 until handoverJson.length()) {
+                val item = handoverJson.getJSONObject(index)
+                add(PartnerHandoverRecord(
+                    parcelId = item.getString("parcelId"),
+                    stage = item.getString("stage"),
+                    updatedAt = item.getLong("updatedAt")
+                ))
+            }
+        }
+
         val auditJson = root.getJSONArray("audit")
         require(auditJson.length() <= MAX_AUDIT_ROWS) { "Zu viele Verlaufseinträge." }
         val audit = buildList {
@@ -187,7 +225,8 @@ internal class BetaEncryptedVault(context: Context) {
             parcels = parcels,
             warehouse = warehouse,
             auditLines = audit,
-            warehouseEnabled = root.optBoolean("warehouseEnabled", false)
+            warehouseEnabled = root.optBoolean("warehouseEnabled", false),
+            handoverQueue = handoverQueue
         )
     }
 
@@ -232,6 +271,15 @@ internal class BetaEncryptedVault(context: Context) {
         })
         put("audit", JSONArray().apply {
             state.auditLines.forEach { put(it) }
+        })
+        put("handoverQueue", JSONArray().apply {
+            state.handoverQueue.forEach { entry ->
+                put(JSONObject().apply {
+                    put("parcelId", entry.parcelId)
+                    put("stage", entry.stage)
+                    put("updatedAt", entry.updatedAt)
+                })
+            }
         })
     }
 
@@ -356,6 +404,14 @@ internal class BetaEncryptedVault(context: Context) {
         require(AuditHistorySanitizer.sanitize(state.auditLines) == state.auditLines) {
             "Verlauf enthält ungültige oder nicht bereinigte Einträge."
         }
+        val parcelIds = state.parcels.map { it.id }.toSet()
+        require(state.handoverQueue.size <= MAX_PARCELS &&
+            state.handoverQueue.map { it.parcelId }.distinct().size == state.handoverQueue.size &&
+            state.handoverQueue.all { entry ->
+                entry.parcelId in parcelIds && entry.stage in PartnerHandoverRules.allowedStages &&
+                    (entry.stage == PartnerHandoverRules.READY_TO_COPY && entry.updatedAt == 0L ||
+                        entry.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION && entry.updatedAt > 0L)
+            }) { "Partnerwarteschlange enthält ungültige oder verwaiste Einträge." }
     }
 
     private fun getOrCreateKey(): SecretKey {
