@@ -10,8 +10,9 @@ android {
         applicationId = "at.trakuna.beta"
         minSdk = 24
         targetSdk = 34
-        versionCode = 40
-        versionName = "3.3.0-beta.2"
+        versionCode = 41
+        versionName = "3.3.0-beta.3"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -29,4 +30,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }
