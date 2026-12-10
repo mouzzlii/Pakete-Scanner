@@ -38,7 +38,6 @@ internal object PartnerLabelArchiveRules {
     ): List<PartnerLabelRecord> {
         val record = records.firstOrNull { it.id == labelId }
             ?: throw IllegalArgumentException("Etikett wurde im Archiv nicht gefunden.")
-        require(record.pageParcelIds.isEmpty()) { "Dieses Etikett ist bereits zugeordnet." }
         require(pageParcelIds.size == record.pageCount) {
             "Für jede PDF-Seite muss genau eine Sendung ausgewählt werden."
         }
@@ -80,16 +79,10 @@ internal object PartnerLabelArchiveRules {
             require(current.copy(pageParcelIds = next.pageParcelIds) == next) {
                 "Archivierte Originaldateien und Importdaten dürfen nicht verändert werden."
             }
-            if (current.pageParcelIds.isNotEmpty()) {
-                require(next.pageParcelIds == current.pageParcelIds) {
-                    "Eine bestätigte Seitenzuordnung darf nicht stillschweigend geändert werden."
-                }
-            } else {
-                require(next.pageParcelIds.isEmpty() ||
-                    (next.pageParcelIds.size == current.pageCount &&
-                        next.pageParcelIds.distinct().size == current.pageCount)) {
-                    "Die Seitenzuordnung ist ungültig."
-                }
+            require(next.pageParcelIds.isEmpty() ||
+                (next.pageParcelIds.size == current.pageCount &&
+                    next.pageParcelIds.distinct().size == current.pageCount)) {
+                "Die Seitenzuordnung ist ungültig."
             }
         }
         proposed.drop(existing.size).forEach {
