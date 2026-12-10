@@ -242,7 +242,7 @@ internal class BetaEncryptedVault(context: Context) {
             File(appContext.filesDir, LEGACY_PARCELS_FILE),
             File(appContext.cacheDir, LEGACY_PARCELS_FILE)
         )
-        val parcelSource = parcelCandidates.firstOrNull { it.isFile }
+        val parcelSource = parcelCandidates.firstOrNull(::hasAtomicFileData)
         val parcels = parcelSource?.let { source ->
             readStrictLines(source).map { line ->
                 val parts = line.split('\t', limit = 3)
@@ -257,7 +257,7 @@ internal class BetaEncryptedVault(context: Context) {
         }.orEmpty()
 
         val warehouseSource = File(appContext.filesDir, LEGACY_WAREHOUSE_FILE)
-        val warehouse: Map<String, WarehouseEntry> = if (warehouseSource.isFile) {
+        val warehouse: Map<String, WarehouseEntry> = if (hasAtomicFileData(warehouseSource)) {
             buildMap {
                 readStrictLines(warehouseSource).forEach { line ->
                     val parts = line.split('\t', limit = 4)
@@ -285,7 +285,7 @@ internal class BetaEncryptedVault(context: Context) {
         } else emptyMap()
 
         val auditSource = File(appContext.filesDir, LEGACY_AUDIT_FILE)
-        val auditLines = if (auditSource.isFile) {
+        val auditLines = if (hasAtomicFileData(auditSource)) {
             val legacyLines = readStrictLines(auditSource)
             val sanitized = AuditHistorySanitizer.sanitize(legacyLines)
             require(sanitized.size == legacyLines.size) {
@@ -301,9 +301,17 @@ internal class BetaEncryptedVault(context: Context) {
         return VaultState(parcels, warehouse, auditLines, warehouseEnabled)
     }
 
+    private fun hasAtomicFileData(file: File): Boolean =
+        file.isFile || File(file.path + ".bak").isFile
+
     private fun readStrictLines(file: File): List<String> {
-        require(file.length() <= MAX_LEGACY_FILE_BYTES) { "Alte Datendatei überschreitet die sichere Speichergrenze." }
-        val text = file.readText(Charsets.UTF_8)
+        val input = AtomicFile(file).openRead()
+        val text = input.bufferedReader(Charsets.UTF_8).use { reader ->
+            require(file.length() <= MAX_LEGACY_FILE_BYTES) {
+                "Alte Datendatei überschreitet die sichere Speichergrenze."
+            }
+            reader.readText()
+        }
         if (text.isEmpty()) return emptyList()
         val lines = text.split('\n').let { parts ->
             if (parts.lastOrNull().isNullOrEmpty()) parts.dropLast(1) else parts
@@ -318,7 +326,7 @@ internal class BetaEncryptedVault(context: Context) {
             File(appContext.cacheDir, LEGACY_PARCELS_FILE),
             File(appContext.filesDir, LEGACY_WAREHOUSE_FILE),
             File(appContext.filesDir, LEGACY_AUDIT_FILE)
-        )
+        ).flatMap { file -> listOf(file, File(file.path + ".bak")) }
         files.forEach { file ->
             if (file.exists() && !file.delete()) {
                 throw IllegalStateException("Alte Klartextdatei konnte nicht entfernt werden: ${file.name}")
