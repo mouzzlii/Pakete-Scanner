@@ -38,6 +38,50 @@ internal object PartnerHandoverRules {
         }
     }
 
+    /**
+     * Queue updates are append-only and monotonic until a real partner
+     * acknowledgement workflow exists. A waiting parcel can never be reopened
+     * or silently removed by a local UI action.
+     */
+    fun validateUpdate(
+        existing: List<PartnerHandoverRecord>,
+        proposed: List<PartnerHandoverRecord>
+    ) {
+        require(existing.map { it.parcelId }.distinct().size == existing.size) {
+            "Bestehende Partnerwarteschlange enthält doppelte Sendungen."
+        }
+        require(proposed.map { it.parcelId }.distinct().size == proposed.size) {
+            "Doppelte Sendung in der Partnerwarteschlange."
+        }
+        require(proposed.size >= existing.size) {
+            "Einträge mit ausstehender Partnerbestätigung dürfen nicht aus der Warteschlange entfernt werden."
+        }
+        require(proposed.take(existing.size).map { it.parcelId } == existing.map { it.parcelId }) {
+            "Die Reihenfolge bestehender Partnerübergaben darf nicht verändert werden."
+        }
+        val proposedById = proposed.associateBy { it.parcelId }
+        existing.forEach { current ->
+            val next = proposedById[current.parcelId]
+                ?: throw IllegalArgumentException("Bestehende Partnerübergabe fehlt.")
+            when (current.stage) {
+                READY_TO_COPY -> require(
+                    (next.stage == READY_TO_COPY && next.updatedAt == 0L) ||
+                        (next.stage == WAITING_FOR_PARTNER_CONFIRMATION && next.updatedAt > 0L)
+                ) { "Partnerübergabe darf nur einmal von bereit zu wartender Bestätigung wechseln." }
+                WAITING_FOR_PARTNER_CONFIRMATION -> require(
+                    next.stage == WAITING_FOR_PARTNER_CONFIRMATION &&
+                        next.updatedAt == current.updatedAt
+                ) { "Wartende Partnerübergaben dürfen lokal nicht zurückgesetzt oder verändert werden." }
+                else -> throw IllegalArgumentException("Unbekannter bestehender Übergabestatus.")
+            }
+        }
+        proposed.drop(existing.size).forEach { added ->
+            require(added.stage == READY_TO_COPY && added.updatedAt == 0L) {
+                "Neue Partnerübergaben müssen im Status READY_TO_COPY beginnen."
+            }
+        }
+    }
+
     fun isQueued(queue: List<PartnerHandoverRecord>, parcelId: String): Boolean =
         queue.any { it.parcelId == parcelId }
 }

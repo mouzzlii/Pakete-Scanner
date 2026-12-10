@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class PartnerHandoverRulesTest {
@@ -44,4 +45,47 @@ class PartnerHandoverRulesTest {
         assertTrue(copied.any { it.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION })
         assertFalse(copied.any { it.stage == "CONFIRMED" || it.stage == "COMPLETED" })
     }
+    @Test
+    fun validateUpdateAllowsAppendAndOneWayCopyTransition() {
+        val initial = PartnerHandoverRules.enqueue(emptyList(), listOf(gls))
+        val expanded = PartnerHandoverRules.enqueue(initial, listOf(dpd))
+        PartnerHandoverRules.validateUpdate(initial, expanded)
+
+        val copied = PartnerHandoverRules.markCopied(expanded, "g1", 1234L)
+        PartnerHandoverRules.validateUpdate(expanded, copied)
+    }
+
+    @Test
+    fun validateUpdateRejectsRemovalAndReordering() {
+        val queue = PartnerHandoverRules.enqueue(emptyList(), listOf(gls, dpd))
+        assertThrows(IllegalArgumentException::class.java) {
+            PartnerHandoverRules.validateUpdate(queue, emptyList())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PartnerHandoverRules.validateUpdate(queue, queue.reversed())
+        }
+    }
+
+    @Test
+    fun validateUpdateRejectsResetOrRetimestampOfWaitingParcel() {
+        val ready = PartnerHandoverRules.enqueue(emptyList(), listOf(gls))
+        val waiting = PartnerHandoverRules.markCopied(ready, "g1", 1234L)
+        assertThrows(IllegalArgumentException::class.java) {
+            PartnerHandoverRules.validateUpdate(waiting, ready)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PartnerHandoverRules.validateUpdate(waiting, listOf(waiting.single().copy(updatedAt = 5678L)))
+        }
+    }
+
+    @Test
+    fun validateUpdateRequiresNewEntriesToStartReady() {
+        val invalid = listOf(
+            PartnerHandoverRecord("g1", PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION, 1234L)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            PartnerHandoverRules.validateUpdate(emptyList(), invalid)
+        }
+    }
+
 }

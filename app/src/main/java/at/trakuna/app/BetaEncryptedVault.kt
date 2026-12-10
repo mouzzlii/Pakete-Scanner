@@ -117,6 +117,7 @@ internal class BetaEncryptedVault(context: Context) {
                 (entry.stage == PartnerHandoverRules.READY_TO_COPY && entry.updatedAt == 0L ||
                     entry.stage == PartnerHandoverRules.WAITING_FOR_PARTNER_CONFIRMATION && entry.updatedAt > 0L)
         }) { "Partnerwarteschlange enthält ungültige oder nicht mehr vorhandene Sendungen." }
+        PartnerHandoverRules.validateUpdate(state.handoverQueue, entries)
         writeState(state.copy(handoverQueue = entries.toList()))
     }
 
