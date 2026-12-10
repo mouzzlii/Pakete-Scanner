@@ -25,11 +25,14 @@ internal class AesGcmCipher(private val keyProvider: () -> SecretKey) {
             cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
             cipher.updateAAD(AAD)
             encrypted = cipher.doFinal(plain)
+            val iv = cipher.iv
+            require(iv.size == IV_BYTES) { "Android-Keystore hat eine ungültige GCM-Nonce geliefert." }
             envelope = ByteBuffer.allocate(1 + IV_BYTES + encrypted.size)
                 .put(FORMAT_VERSION)
-                .put(cipher.iv)
+                .put(iv)
                 .put(encrypted)
                 .array()
+            iv.fill(0)
             return Base64.encodeToString(envelope, Base64.NO_WRAP)
         } finally {
             plain.fill(0)
