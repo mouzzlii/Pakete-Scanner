@@ -46,6 +46,7 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 - Beschädigte/ungültige Quelldaten, ein beschädigter Vault oder ein fehlender Schlüssel sperren den Bestand. Die App zeigt den Bestand ausdrücklich nicht als leer an.
 - Nach erfolgreicher Migration darf nicht auf Beta 3.3.0-beta.2 oder älter zurückgestuft werden; diese Versionen kennen das Vault-Format nicht. Die Daten bleiben im Vault erhalten, sind in alten Builds aber nicht lesbar.
 - Audit-Verlauf speichert keine Sendungsnummern; ältere Audit-Zeilen werden vor der Migration bereinigt.
+- Der Vault-Schlüssel ist gerätegebunden; es gibt noch keinen verschlüsselten Export/Restore und kein Cloud-Backup. Bei Deinstallation oder Gerätewechsel ist der Bestand nicht automatisch übertragbar.
 - Hersteller-PDFs bleiben separat im privaten App-Speicher und werden nicht in den Vault oder eine Cloud synchronisiert.
 
 **Validierungsstatus:** Die Android-Instrumentierungstests für Migration, Keystore, beschädigte Daten, Wiederherstellung, Nonce-Rotation und Cache-Altdateien sind ergänzt. Sie wurden noch nicht auf Emulator oder Gerät ausgeführt. Beta 3.3.0-beta.3 ist daher weiterhin ein Testkandidat; bis zum erfolgreichen Build und Test nur synthetische Daten verwenden.
