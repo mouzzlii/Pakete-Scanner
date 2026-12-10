@@ -61,7 +61,7 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 - Die Migration der bisherigen Klartextdateien ist idempotent. Alte Quelldateien werden erst nach erfolgreichem Verschlüsseln, erneutem Öffnen und Validieren entfernt. Bei beschädigtem Vault, fehlendem Schlüssel oder fehlerhaften Quelldaten wird der Bestand gesperrt statt als leer angezeigt oder überschrieben.
 - Die Android-App ist noch nicht mit dem Supabase-Backend verbunden. Es gibt daher noch keine Benutzeranmeldung, Rollenprüfung oder Paketdaten-Synchronisierung zwischen Geräten.
 - Das separate Supabase-Projekt **TRAKUNA** und seine Datenbank-Grundlage sind vorbereitet; die Android-Integration folgt erst nach erfolgreicher Prüfung des lokalen Vaults.
-- Bis Android-Instrumentierungstests, vollständiger Build und reale Geräte-/Originaletikettentests erfolgreich sind, ausschließlich synthetische Testdaten verwenden.
+- Bis Android-Instrumentierungstests, vollständiger Build und reale Geräte-/Originaletikettentests erfolgreich sind, ausschließlich synthetische Testdaten verwenden. Nach erfolgreicher Migration nicht auf Beta 3.3.0-beta.2 oder älter zurückstufen; ältere Versionen lesen den verschlüsselten Vault nicht.
 - Partnerportale bleiben getrennte externe Anmeldungen: Browser-Sitzung und Passwortverwaltung liegen beim jeweiligen Anbieter. TRAKUNA übernimmt keine Partnerpasswörter und automatisiert keine Portal-Anmeldung oder Formulare.
 - Übergabe an Partnerportale erfolgt erst nach ausdrücklicher Bestätigung. Das Öffnen eines Portals oder Kopieren einer Nummer ist keine Buchungsbestätigung.
 - Hersteller-PDFs bleiben im privaten App-Speicher; es findet keine Cloud-Synchronisierung dieser Dateien statt.
