@@ -532,8 +532,55 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("TRAKUNA ${BuildConfig.VERSION_NAME}", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
+                                Text("TRAKUNA", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Gold)
                                 Text("METALLIC PARCEL SYSTEM", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ElectricBlue)
+                                Text("PAKETSHOP EDITION · ÖSTERREICH", fontSize = 9.sp, fontWeight = FontWeight.Medium, color = TextMuted)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Gold.copy(alpha = 0.14f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.55f))
+                            ) {
+                                Text("BETA", modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
+                            Spacer(Modifier.weight(1f))
+                            Text("v${BuildConfig.VERSION_NAME}", fontSize = 10.sp, color = TextMuted)
+                        }
+                        Text(
+                            "Scannen. Sicher zuordnen. Anbieterweise übergeben.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextMain
+                        )
+                    }
+                    // Compact live overview; hidden when storage is locked so a failed read
+                    // can never be mistaken for a genuinely empty parcel list.
+                    if (vaultError == null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                Triple("PAKETE", batch.size.toString(), Gold),
+                                Triple("AUSGEWÄHLT", selectedParcels.size.toString(), ElectricBlue),
+                                Triple("PARTNER", batch.map { it.carrier }.distinct().size.toString(), Copper)
+                            ).forEach { metric ->
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Panel,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, metric.third.copy(alpha = 0.35f))
+                                ) {
+                                    Column(Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(metric.first, color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(metric.second, color = metric.third, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
                             }
                         }
                         Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
@@ -575,7 +622,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (activePage == "START") {
-                        Text("WAS MÖCHTEST DU TUN?", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("DEIN PAKETSHOP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Wähle deinen nächsten Arbeitsschritt.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                         Surface(
                             onClick = { activePage = "ANNAHME" },
                             modifier = Modifier.fillMaxWidth(),
@@ -1337,7 +1385,21 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                    if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
+                    if (status.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = ElectricBlue.copy(alpha = 0.10f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.38f))
+                        ) {
+                            Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("●", color = ElectricBlue, fontSize = 10.sp)
+                                Spacer(Modifier.width(9.dp))
+                                Text(status, color = TextMain, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 }
             }
         }
