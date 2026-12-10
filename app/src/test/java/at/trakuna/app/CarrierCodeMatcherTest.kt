@@ -62,6 +62,15 @@ class CarrierCodeMatcherTest {
         assertNull(CarrierCodeMatcher.resolvePayload("Z7M8FBSZ", "Barcode:CODE_128"))
     }
 
+    @Test fun extractsTwelveDigitGlsShipItPrimary1dParcelNumberOnlyForCode128() {
+        assertEquals(
+            CarrierPayloadMatch("GLS", "206200100109"),
+            CarrierCodeMatcher.resolvePayload("206200100109", "Barcode:CODE_128")
+        )
+        assertNull(CarrierCodeMatcher.resolvePayload("206200100109", "QR-Code"))
+        assertNull(CarrierCodeMatcher.resolvePayload("206200100109"))
+    }
+
     @Test fun extractsGlsTrackIdFromOfficialAustrianPrimary2dFixture() {
         val result = CarrierCodeMatcher.resolvePayload(
             "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001 "
@@ -209,16 +218,8 @@ class CarrierCodeMatcherTest {
         assertEquals("Hermes", CarrierCodeMatcher.suggest(sample))
     }
 
-    @Test fun recognizesAustrianPostIdentCodeWhenChecksumIsValid() {
-        assertEquals("Österreichische Post", CarrierCodeMatcher.suggest("1012345123456780110103"))
-    }
-
-    @Test fun rejectsAustrianPostIdentCodeWithInvalidChecksum() {
-        assertNull(CarrierCodeMatcher.suggest("1012345123456780110104"))
-    }
-
-    @Test fun rejectsAustrianPostIdentCodeWithUndocumentedProductProcessCode() {
-        assertNull(CarrierCodeMatcher.suggest("1012345123456784510107"))
+    @Test fun doesNotSuggestExcludedAustrianPostIdentCodes() {
+        assertNull(CarrierCodeMatcher.suggest("1012345123456780110103"))
     }
 
     @Test fun doesNotAssignAimPrefixedStandaloneTrackIdToGls() {

@@ -52,7 +52,9 @@ private val Night = Color(0xFF0D141A)
 private val Panel = Color(0xFF202C34)
 private val TextMain = Color(0xFFE8EDF0)
 private val TextMuted = Color(0xFFA8B4BA)
-private val providers = listOf("Österreichische Post", "Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
+private val providers = listOf("Hermes", "DPD", "GLS", "UPS", "DHL", "FedEx")
+// Retain historical Post entries already saved by older beta builds, but never offer Post for new records or portal actions.
+private val legacyStoredProviders = setOf("Österreichische Post")
 private const val MAX_PARTNER_LABEL_BYTES = 20 * 1024 * 1024
 
 data class ParcelEntry(val id: String, val code: String, val carrier: String)
@@ -352,7 +354,7 @@ class MainActivity : ComponentActivity() {
         AtomicFile(cacheFile()).openRead().bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.mapNotNull { line ->
                 val parts = line.split('\t', limit = 3)
-                if (parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120 && parts[2] in providers) {
+                if (parts.size == 3 && parts[0].isNotBlank() && parts[1].length in 1..120 && (parts[2] in providers || parts[2] in legacyStoredProviders)) {
                     ParcelEntry(parts[0], parts[1], parts[2])
                 } else null
             }.toList()
@@ -776,6 +778,23 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Panel)
                     ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("PARTNERZUGÄNGE", color = Gold, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Direkter Zugriff auf die österreichischen Geschäftskundenportale. Die Anmeldung erfolgt jeweils mit dem eigenen Konto des Paketdienstes.",
+                                color = TextMain,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            OutlinedButton(
+                                onClick = { activePage = "PARTNERPORTALE" },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("PARTNERPORTALE ÖFFNEN") }
+                        }
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Panel)
+                    ) {
                         Column(
                             Modifier.fillMaxWidth().padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -832,6 +851,40 @@ class MainActivity : ComponentActivity() {
                         }
                         startActivity(Intent.createChooser(share, "Paketliste exportieren"))
                     }, modifier = Modifier.fillMaxWidth()) { Text("PAKETLISTE EXPORTIEREN") }
+                    }
+                    if (activePage == "PARTNERPORTALE") {
+                        TextButton(onClick = { activePage = "MEHR" }) {
+                            Text("← ZURÜCK ZU MEHR", color = ElectricBlue)
+                        }
+                        Text("PARTNERPORTALE", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            "Öffnet die offiziellen Geschäftsseiten der unterstützten Paketdienste. Jeder Anbieter verwaltet seine Anmeldung und Sitzung selbst.",
+                            color = TextMain,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        providers.forEach { partner ->
+                            OutlinedButton(
+                                onClick = {
+                                    val portalUrl = ProviderPortalUrls.urlFor(partner)
+                                    if (portalUrl == null) {
+                                        status = "Kein freigegebenes Portal für $partner hinterlegt."
+                                    } else {
+                                        runCatching {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)))
+                                            status = "$partner geöffnet. Bitte direkt beim Anbieter anmelden."
+                                        }.onFailure {
+                                            status = "$partner konnte nicht geöffnet werden."
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("$partner · Geschäftskundenportal öffnen") }
+                        }
+                        Text(
+                            "TRAKUNA übernimmt keine Partnerpasswörter und meldet dich nicht automatisch an. Verwende ausschließlich die Login-Seite des jeweiligen Anbieters.",
+                            color = Copper,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                     if (activePage == "LAGER" && warehouseEnabled) {
                         TextButton(onClick = { activePage = "MEHR" }) {
