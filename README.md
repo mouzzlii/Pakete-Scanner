@@ -57,7 +57,11 @@ Die direkte Versandbuchung braucht einen eigenen Adapter pro Anbieter und vertra
 **Wichtige Datenabhängigkeit:** Ein bereits vorhandener Trackingcode ist keine vollständige Versandbuchung. Neue Aufträge brauchen abhängig vom Anbieter u. a. Empfänger- und Absenderdaten, Gewicht, Produkt und Versandoptionen. Der nächste sichere Schritt ist deshalb eine Provider-Adapter-Architektur mit Status „nicht verbunden / verbunden / Test / produktiv“, ohne Zugangsdaten im Quellcode. Erst nach Freischaltung und Testzugang wird je Anbieter echte Buchung aktiviert.
 
 ## Datenschutz und Grenzen
-- Paketliste bleibt lokal im App-Cache; keine Serverübertragung durch TRAKUNA.
+- Die installierte Beta arbeitet weiterhin lokal im App-Cache; die Android-App ist noch nicht mit dem neuen Backend verbunden.
+- Das separate Supabase-Projekt **TRAKUNA** und seine Datenbank-Grundlage sind vorbereitet. Bis zur Android-Integration findet keine Paketdaten-Synchronisierung statt.
+- Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
+- Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
+- CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.
 - Übergabe erfolgt erst nach ausdrücklicher Bestätigung.
 - Partnerportale erhalten die Daten über den normalen Portalzugriff; automatisches Formular-Ausfüllen ist nicht implementiert.
 - CI-Builds belegen keine reale Partnerportal- oder Drucker-Ende-zu-Ende-Funktion.
