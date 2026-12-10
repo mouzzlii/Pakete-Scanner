@@ -47,7 +47,7 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-@OptIn(ExperimentalGetImage::class)
+@ExperimentalGetImage
 @Composable
 internal fun LiveBarcodeScannerDialog(
     enabled: Boolean,
