@@ -581,15 +581,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                            }
-                        }
-                        Text("PAKETE SAMMELN", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Gold)
-                        Text(
-                            "Scannen. Sicher zuordnen. Anbieterweise übergeben.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextMain
-                        )
-                    }
                     // Keep the persistent navigation to three primary destinations.
                     // Portal and print are contextual workflow screens, not permanent tabs.
                     val pages = listOf("START", "SENDUNGEN", "MEHR")
