@@ -82,3 +82,8 @@ Der Android-Quellcode liegt direkt unter `app/` und wird mit Gradle gebaut. Der 
 - UPS and FedEx numeric overlaps are kept for confirmation rather than force-assigned.
 - Carrier assignment remains conservative: unrecognized or ambiguous QR payloads are retained for manual partner selection.
 - The observed Hermes 22-digit business-label family beginning `104160` is based on the user's real test sample and requires validation against additional labels.
+
+
+## Partner-Handover (Beta 3.3.0-beta.4)
+
+Die Partner-Handover-Warteschlange speichert ausgewählte Sendungen verschlüsselt, kopiert Trackingnummern einzeln auf ausdrückliche Mitarbeiteraktion in die Android-Zwischenablage und hält jeden Eintrag bis zu einer verifizierten Partner-Systembestätigung offen. Die Beta enthält noch keine Partner-Bestätigungsadapter; Kopieren, Einfügen oder Portalbedienung schließen keinen Auftrag ab. Details: docs/PARTNER-HANDOVER.md.
