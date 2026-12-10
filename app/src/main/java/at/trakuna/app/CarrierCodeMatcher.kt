@@ -155,6 +155,29 @@ object CarrierCodeMatcher {
         return matches.singleOrNull()
     }
 
+
+    /**
+     * True only for carrier/symbology combinations with a fully validated
+     * extraction path. Generic format suggestions remain in the review dialog
+     * until real label evidence supports automatic acceptance.
+     */
+    fun isAutoAcceptableMatch(raw: String, source: String, match: CarrierPayloadMatch): Boolean {
+        if (resolvePayload(raw, source) != match) return false
+        val normalized = ParcelCodeNormalizer.normalize(raw)
+        val twoDimensional = source in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")
+        return when {
+            source == "Barcode:CODE_128" && match.carrier == "DPD" ->
+                dpdTrackingNumberFromBarcode(normalized) == match.code
+            source == "Barcode:CODE_128" && match.carrier == "GLS" ->
+                Regex("^[0-9]{11,12}$").matches(normalized) && normalized == match.code
+            twoDimensional && match.carrier == "GLS" ->
+                glsTrackIdFromAustrianPrimary2d(raw) == match.code
+            twoDimensional && match.carrier == "Hermes" ->
+                hermesIdFromQr(raw) == match.code
+            else -> false
+        }
+    }
+
     private fun hermesIdFromQr(raw: String): String? {
         val payload = raw.uppercase(java.util.Locale.ROOT)
         val hasHermesContext = listOf("HERMES", "MYHERMES", "SHOP2SHOP").any(payload::contains)

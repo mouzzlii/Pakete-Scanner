@@ -583,7 +583,7 @@ class MainActivity : ComponentActivity() {
             // Auto-save only when both the identifier and the scanner symbology
             // satisfy the carrier-specific parcel-label rules.
             val verifiedCarrierMatch = payloadMatch != null &&
-                CarrierCodeMatcher.isSupportedParcelLabel(raw, source, payloadMatch.carrier)
+                CarrierCodeMatcher.isAutoAcceptableMatch(raw, source, payloadMatch)
             val decision = ScanIntakeRules.decide(
                 hasVerifiedCarrierMatch = verifiedCarrierMatch,
                 hasExplicitCarrierSelection = explicitlyChosen,

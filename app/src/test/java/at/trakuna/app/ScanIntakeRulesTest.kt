@@ -14,7 +14,7 @@ class ScanIntakeRulesTest {
         val match = CarrierCodeMatcher.resolvePayload(raw, source)
         assertEquals(CarrierPayloadMatch("DPD", "06215303748826"), match)
         val verified = match != null &&
-            CarrierCodeMatcher.isSupportedParcelLabel(raw, source, match.carrier)
+            CarrierCodeMatcher.isAutoAcceptableMatch(raw, source, match)
         assertTrue(verified)
         assertEquals(
             ScanIntakeDecision.AUTO_ADD,
@@ -29,7 +29,7 @@ class ScanIntakeRulesTest {
         val match = CarrierCodeMatcher.resolvePayload(raw, source)
         assertEquals(CarrierPayloadMatch("GLS", raw), match)
         val verified = match != null &&
-            CarrierCodeMatcher.isSupportedParcelLabel(raw, source, match.carrier)
+            CarrierCodeMatcher.isAutoAcceptableMatch(raw, source, match)
         assertTrue(verified)
         assertEquals(
             ScanIntakeDecision.AUTO_ADD,
@@ -37,6 +37,28 @@ class ScanIntakeRulesTest {
         )
     }
 
+
+    @Test
+    fun autoAddsVerifiedGlsPrimary2dTrackId() {
+        val raw = "AAT 520AT 3201234567890040rrd554 TEST5678AA 0 04018970 02320001001"
+        val source = "DataMatrix"
+        val match = CarrierCodeMatcher.resolvePayload(raw, source)
+        assertEquals(CarrierPayloadMatch("GLS", "TEST5678"), match)
+        val verified = match != null && CarrierCodeMatcher.isAutoAcceptableMatch(raw, source, match)
+        assertTrue(verified)
+        assertEquals(ScanIntakeDecision.AUTO_ADD, ScanIntakeRules.decide(verified, false, false, false))
+    }
+
+    @Test
+    fun autoAddsHermesOnlyWhenQrCarriesExplicitHermesContext() {
+        val raw = "HERMES SHOP2SHOP 1041606105947440140304"
+        val source = "QR-Code"
+        val match = CarrierCodeMatcher.resolvePayload(raw, source)
+        assertEquals(CarrierPayloadMatch("Hermes", "1041606105947440140304"), match)
+        val verified = match != null && CarrierCodeMatcher.isAutoAcceptableMatch(raw, source, match)
+        assertTrue(verified)
+        assertEquals(ScanIntakeDecision.AUTO_ADD, ScanIntakeRules.decide(verified, false, false, false))
+    }
     @Test
     fun ambiguousFourteenDigitCodeStaysInReview() {
         val raw = "06425410147007"
@@ -66,18 +88,22 @@ class ScanIntakeRulesTest {
     }
 
     @Test
-    fun unsupportedScannerSymbologyCannotAutoAddEvenWithUniqueIdentifierShape() {
-        val raw = "1Z9999999999999999"
-        val source = "Barcode:CODE_93"
-        val match = CarrierCodeMatcher.resolvePayload(raw, source)
-        assertEquals(CarrierPayloadMatch("UPS", raw), match)
-        val verified = match != null &&
-            CarrierCodeMatcher.isSupportedParcelLabel(raw, source, match.carrier)
-        assertFalse(verified)
-        assertEquals(
-            ScanIntakeDecision.REVIEW,
-            ScanIntakeRules.decide(verified, false, false, false)
+    fun genericCarrierSuggestionsRemainInReviewUntilExplicitlyValidated() {
+        val samples = listOf(
+            "1Z9999999999999999" to "Barcode:CODE_93",
+            "1234567890" to "Barcode:CODE_128",
+            "1041606105947440140304" to "Barcode:CODE_128"
         )
+        samples.forEach { (raw, source) ->
+            val match = CarrierCodeMatcher.resolvePayload(raw, source)
+            assertTrue("Expected a suggestion for $raw", match != null)
+            val verified = match != null && CarrierCodeMatcher.isAutoAcceptableMatch(raw, source, match)
+            assertFalse(verified)
+            assertEquals(
+                ScanIntakeDecision.REVIEW,
+                ScanIntakeRules.decide(verified, false, false, false)
+            )
+        }
     }
 
     @Test
