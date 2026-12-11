@@ -14,16 +14,16 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -58,19 +59,22 @@ internal fun LiveBarcodeScannerDialog(
     onMultipleDetected: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val configuration = LocalConfiguration.current
+    val dialogMaxHeight = (configuration.screenHeightDp * 0.82f).dp
+    val previewHeight = (configuration.screenHeightDp * 0.30f).toInt().coerceIn(160, 300).dp
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var permissionGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var permissionDenied by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         permissionGranted = granted
         permissionDenied = !granted
     }
-    val latestEnabled by rememberUpdatedState(enabled)
     val latestDetected by rememberUpdatedState(onDetected)
     val latestMultipleDetected by rememberUpdatedState(onMultipleDetected)
     val latestDismiss by rememberUpdatedState(onDismiss)
@@ -81,7 +85,11 @@ internal fun LiveBarcodeScannerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = dialogMaxHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("TRAKUNA LIVE-SCANNER", style = MaterialTheme.typography.titleLarge)
@@ -94,6 +102,12 @@ internal fun LiveBarcodeScannerDialog(
                     Text("Kameraberechtigung wird benötigt, damit der Scanner lokal auf dem Gerät arbeiten kann.")
                     Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth()) {
                         Text("KAMERAZUGRIFF ERLAUBEN")
+                    }
+                }
+                cameraError != null -> {
+                    Text(cameraError.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                        Text("MANUEL WEITERMACHEN")
                     }
                 }
                 else -> {
@@ -131,7 +145,7 @@ internal fun LiveBarcodeScannerDialog(
 
                     AndroidView(
                         factory = { previewView },
-                        modifier = Modifier.fillMaxWidth().height(360.dp)
+                        modifier = Modifier.fillMaxWidth().height(previewHeight)
                     )
 
                     DisposableEffect(lifecycleOwner, permissionGranted, previewView, scanner) {
@@ -204,7 +218,7 @@ internal fun LiveBarcodeScannerDialog(
                                     analysis
                                 )
                             } catch (_: Exception) {
-                                latestDismiss()
+                                cameraError = "Die Kamera konnte nicht gestartet werden. Prüfe Kameraberechtigung und andere Kamera-Apps. Du kannst den Scanner schließen und die Sendungsnummer manuell eingeben."
                             }
                         }, ContextCompat.getMainExecutor(context))
 
