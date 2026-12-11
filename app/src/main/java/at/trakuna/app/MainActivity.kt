@@ -426,7 +426,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @ExperimentalGetImage
+    @OptIn(ExperimentalGetImage::class)
     @Composable
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
