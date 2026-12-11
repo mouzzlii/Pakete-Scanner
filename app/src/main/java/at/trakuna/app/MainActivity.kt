@@ -1843,7 +1843,10 @@ class MainActivity : ComponentActivity() {
                             resumeToken = liveScannerResumeToken,
                             onResume = { liveScannerPaused = false },
                             onDetected = { raw, source ->
-                                liveScannerPaused = true
+                                // Close the camera dialog before showing the separate review dialog.
+                                // Keeping both Compose Dialog windows open can cover the confirmation UI.
+                                liveScannerVisible = false
+                                liveScannerPaused = false
                                 reviewParcel(raw, source = source)
                             },
                             onMultipleDetected = { liveScannerPaused = true },
