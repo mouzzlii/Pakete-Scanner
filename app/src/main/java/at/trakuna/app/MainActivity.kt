@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.camera.core.ExperimentalGetImage
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
     private val betaVault by lazy { BetaEncryptedVault(applicationContext) }
     private var vaultError by mutableStateOf<String?>(null)
 
+    @OptIn(ExperimentalGetImage::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val savedLabel = getSharedPreferences("trakuna-print", MODE_PRIVATE)
@@ -424,6 +426,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
     @Composable
     private fun BatchScanScreen() {
         var batch by remember { mutableStateOf(loadBatch()) }
@@ -441,6 +444,9 @@ class MainActivity : ComponentActivity() {
         var reviewSource by remember { mutableStateOf("Scan") }
         var continuousScanEnabled by remember { mutableStateOf(false) }
         var scanNextAfterSave by remember { mutableStateOf(false) }
+        var liveScannerVisible by remember { mutableStateOf(false) }
+        var liveScannerPaused by remember { mutableStateOf(false) }
+        var liveScannerResumeToken by remember { mutableIntStateOf(0) }
         var reviewMenu by remember { mutableStateOf(false) }
         var printConfirmVisible by remember { mutableStateOf(false) }
         var printTargetLabelId by remember { mutableStateOf<String?>(null) }
@@ -639,6 +645,8 @@ class MainActivity : ComponentActivity() {
                 carrier = ""
                 confirmed = false
                 reviewVisible = false
+                liveScannerPaused = false
+                liveScannerResumeToken++
                 status = if (autoAccepted) {
                     "$finalCarrier eindeutig erkannt und gespeichert. ${if (continuousScanEnabled) "Nächstes Paket wird gestartet." else "Du kannst weiter scannen oder die Auswahl übergeben."}"
                 } else {
@@ -666,7 +674,11 @@ class MainActivity : ComponentActivity() {
                 status = "2D-Code erkannt, aber kein eindeutig verifizierter Sendungs-Identifier. Ein Shop2Shop-Abgabecode ist nicht automatisch eine Trackingnummer. Bitte direkt im offiziellen Partnerprogramm verarbeiten."
                 return
             }
-            val normalized = payloadMatch?.code ?: ParcelCodeNormalizer.normalize(raw)
+            // GS1 SSCC is a logistics-unit identifier, not a carrier-specific
+            // tracking number. Show it for manual review but never auto-assign it.
+            val normalized = payloadMatch?.code
+                ?: CarrierCodeMatcher.gs1SsccFromPayload(raw)
+                ?: ParcelCodeNormalizer.normalize(raw)
             if (normalized.isBlank() || normalized.length > 120) {
                 scanNextAfterSave = false
                 status = if (source == "QR-Code" || source == "DataMatrix" || source == "PDF417") {
@@ -748,67 +760,8 @@ class MainActivity : ComponentActivity() {
                 status = "Lokaler Speicher ist gesperrt. Scannen ist bis zur Speicherprüfung deaktiviert."
                 return
             }
-            try {
-                val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                    .setBarcodeFormats(
-                        Barcode.FORMAT_CODE_128,
-                        Barcode.FORMAT_CODE_39,
-                        Barcode.FORMAT_CODE_93,
-                        Barcode.FORMAT_CODABAR,
-                        Barcode.FORMAT_EAN_13,
-                        Barcode.FORMAT_EAN_8,
-                        Barcode.FORMAT_ITF,
-                        Barcode.FORMAT_UPC_A,
-                        Barcode.FORMAT_UPC_E,
-                        Barcode.FORMAT_QR_CODE,
-                        Barcode.FORMAT_DATA_MATRIX,
-                        Barcode.FORMAT_PDF417,
-                        Barcode.FORMAT_AZTEC
-                    )
-                    .enableAutoZoom()
-                    .build()
-                GmsBarcodeScanning.getClient(this@MainActivity, scannerOptions).startScan()
-                    .addOnSuccessListener { result ->
-                        val scanned = result.rawValue.orEmpty()
-                        val scanSource = when (result.format) {
-                            Barcode.FORMAT_QR_CODE -> "QR-Code"
-                            Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
-                            Barcode.FORMAT_PDF417 -> "PDF417"
-                            Barcode.FORMAT_AZTEC -> "Aztec"
-                            Barcode.FORMAT_CODE_128 -> "Barcode:CODE_128"
-                            Barcode.FORMAT_CODE_39 -> "Barcode:CODE_39"
-                            Barcode.FORMAT_CODE_93 -> "Barcode:CODE_93"
-                            Barcode.FORMAT_CODABAR -> "Barcode:CODABAR"
-                            Barcode.FORMAT_EAN_13 -> "Barcode:EAN_13"
-                            Barcode.FORMAT_EAN_8 -> "Barcode:EAN_8"
-                            Barcode.FORMAT_ITF -> "Barcode:ITF"
-                            Barcode.FORMAT_UPC_A -> "Barcode:UPC_A"
-                            Barcode.FORMAT_UPC_E -> "Barcode:UPC_E"
-                            else -> "Barcode:OTHER"
-                        }
-                        if (scanned.isNotBlank()) {
-                            reviewParcel(scanned, source = scanSource)
-                        } else {
-                            scanNextAfterSave = false
-                            status = "Kein Barcode gelesen. Die Scanfolge wurde pausiert."
-                        }
-                    }
-                    .addOnCanceledListener {
-                        scanNextAfterSave = false
-                        status = if (continuousScanEnabled) {
-                            "Fortlaufender Scan pausiert."
-                        } else {
-                            "Scan abgebrochen."
-                        }
-                    }
-                    .addOnFailureListener {
-                        scanNextAfterSave = false
-                        status = "Scanner nicht verfügbar. Nummer manuell eingeben."
-                    }
-            } catch (_: Exception) {
-                scanNextAfterSave = false
-                status = "Scanner nicht verfügbar. Nummer manuell eingeben."
-            }
+            liveScannerPaused = false
+            liveScannerVisible = true
         }
 
         LaunchedEffect(scanNextAfterSave, reviewVisible) {
@@ -1879,6 +1832,28 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("BEARBEITEN") }
                                     TextButton(onClick = { printConfirmVisible = false }) { Text("ABBRECHEN") }
                                 }
+                            }
+                        )
+                    }
+
+                    if (liveScannerVisible) {
+                        LiveBarcodeScannerDialog(
+                            enabled = !liveScannerPaused && !reviewVisible,
+                            paused = liveScannerPaused || reviewVisible,
+                            resumeToken = liveScannerResumeToken,
+                            onResume = { liveScannerPaused = false },
+                            onDetected = { raw, source ->
+                                // Close the camera dialog before showing the separate review dialog.
+                                // Keeping both Compose Dialog windows open can cover the confirmation UI.
+                                liveScannerVisible = false
+                                liveScannerPaused = false
+                                reviewParcel(raw, source = source)
+                            },
+                            onMultipleDetected = { liveScannerPaused = true },
+                            onDismiss = {
+                                liveScannerVisible = false
+                                liveScannerPaused = false
+                                scanNextAfterSave = false
                             }
                         )
                     }
