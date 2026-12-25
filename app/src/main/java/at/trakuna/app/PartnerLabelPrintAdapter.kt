@@ -9,7 +9,6 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.graphics.pdf.PdfRenderer
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /**
@@ -17,7 +16,11 @@ import java.io.FileOutputStream
  * manufacturer's source of truth; the app must not enlarge Hermes labels to a
  * generic DPD/GLS format or crop any carrier label.
  */
-class PartnerLabelPrintAdapter(private val source: File) : PrintDocumentAdapter() {
+class PartnerLabelPrintAdapter(
+    private val source: File,
+    private val expectedSha256: String,
+    private val expectedPages: Int
+) : PrintDocumentAdapter() {
     private fun pageCount(): Int {
         val descriptor = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
         return descriptor.use { fd -> PdfRenderer(fd).use { renderer -> renderer.pageCount } }
@@ -35,8 +38,9 @@ class PartnerLabelPrintAdapter(private val source: File) : PrintDocumentAdapter(
             return
         }
         try {
+            PartnerLabelPdfIntegrity.readVerified(source, expectedSha256)
             val pages = pageCount()
-            require(pages > 0) { "PDF contains no pages" }
+            require(pages == expectedPages) { "PDF page count changed" }
             val info = PrintDocumentInfo.Builder(source.name)
                 .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
                 .setPageCount(pages)
@@ -57,23 +61,28 @@ class PartnerLabelPrintAdapter(private val source: File) : PrintDocumentAdapter(
             callback?.onWriteCancelled()
             return
         }
+        if (!PartnerLabelArchiveRules.fullDocumentRequested(pages?.map { it.start..it.end }, expectedPages)) {
+            callback?.onWriteFailed("Bitte alle Seiten auswählen. Ein Hersteller-Original-PDF darf nicht zugeschnitten werden.")
+            return
+        }
         try {
-            FileInputStream(source).use { input ->
-                FileOutputStream(destination.fileDescriptor).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        if (cancellationSignal?.isCanceled == true) {
-                            callback?.onWriteCancelled()
-                            return
-                        }
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
+            // Buffer and verify the complete original first; never write a stale or altered PDF.
+            val original = PartnerLabelPdfIntegrity.readVerified(source, expectedSha256)
+            FileOutputStream(destination.fileDescriptor).use { output ->
+                var offset = 0
+                while (offset < original.size) {
+                    if (cancellationSignal?.isCanceled == true) {
+                        callback?.onWriteCancelled()
+                        return
                     }
-                    output.flush()
+                    val count = minOf(16 * 1024, original.size - offset)
+                    output.write(original, offset, count)
+                    offset += count
                 }
+                output.flush()
             }
-            callback?.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            if (cancellationSignal?.isCanceled == true) callback?.onWriteCancelled()
+            else callback?.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (_: Exception) {
             callback?.onWriteFailed("Hersteller-PDF konnte nicht an den Druckdienst übergeben werden.")
         }

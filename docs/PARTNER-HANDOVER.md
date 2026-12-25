@@ -21,7 +21,7 @@ Die sechs Partner liefern derzeit keine in dieser Beta integrierte, verifizierte
 
 ## Vault-Format und Downgrade
 
-Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 3. Beta 3.3.0-beta.7 kann vorhandene Schema-1- und Schema-2-Bestände lesen und schreibt bei der ersten Änderung Schema 3. Nach dem Schreiben von Schema 3 darf nicht auf Beta 3.3.0-beta.6 oder älter zurückgestuft werden; diese Versionen kennen das neue Etikettenarchivformat nicht.
+Der erweiterte Etikettenbestand schreibt Schema-Version 4 (liest Schema 1–3 weiterhin). Frühere Versionen dürfen nach dem Schreiben von Schema 4 nicht mehr verwendet werden: sie kennen die verbindlichen PDF-Fingerabdrücke und Seitenidentitäten nicht. Alte Archivzuordnungen bleiben sichtbar, benötigen aber eine erneute ausdrückliche Zuordnung mit Vorschauprüfung vor dem Druck.
 
 ## Schnellere Bedienung (Beta 3.3.0-beta.7)
 
@@ -38,3 +38,11 @@ Die Warteschlange erweitert das verschlüsselte Vault-Format auf Schema-Version 
 - Vor dem Druck muss jede Seite manuell einer Sendung zugeordnet werden; Seitenzahl und Listenreihenfolge erzeugen keine automatische Zuordnung.
 - Nur Sendungen desselben Paketdienstes können in einem PDF gruppiert werden. Unvollständige Zuordnungen sperren den Druck.
 - Das Original-PDF wird unverändert übergeben. Die Zuordnung ist kein Druck- oder Partnerbestätigungsnachweis.
+
+## Geprüfter Originaldruck (Schema 4)
+
+- Die Zuordnung läuft direkt im Archiv, unabhängig von der Übergabeauswahl. Auch bereits kopierte/wartende Sendungen sind auswählbar, ohne sie erneut in die Partnerwarteschlange aufzunehmen oder ihren Status zu ändern.
+- Jede PDF-Seite muss in der lokalen Vorschau mit Paketdienst und Sendungsnummer abgeglichen und bestätigt werden. Neue Zuordnungen speichern die bestätigten Identitäten einschließlich Code und Carrier im verschlüsselten Vault. Änderungen, fehlende Pakete oder unvollständige alte Zuordnungen sperren den Wiederholungsdruck, bis eine korrekte Zuordnung geprüft wurde.
+- SHA-256 bindet die unveränderten PDF-Bytes an die Archivmetadaten. Layout und Schreibvorgang prüfen vor Übergabe den Fingerabdruck; eine geänderte Datei kann nicht unter der alten Zuordnung gedruckt werden. Der Fingerabdruck belegt die lokalen Bytes, nicht die Herkunft beim Hersteller. Originale bleiben lokal. Kein Druckdialog oder manueller Abgleich ersetzt eine echte Partnerbestätigung.
+
+- Der Android-Druckadapter akzeptiert nur eine ausdrückliche Auswahl aller Seiten. Teilseiten werden vor dem Schreiben abgewiesen, statt versehentlich das vollständige Original zu drucken. Für einzelne Etiketten separat ein Original-PDF aus dem Herstellerportal beziehen.

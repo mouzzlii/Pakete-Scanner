@@ -27,9 +27,11 @@ TRAKUNA bietet keine Live-Sendungsverfolgung. Ab Version 3.2.1.3 ist ein **optio
 
 ## Zeitsparender Scanablauf (Beta 3.3.0-beta.7)
 
-- Der fortlaufende Scan-Modus ist optional und standardmäßig ausgeschaltet. Nach einer erfolgreich gespeicherten Sendung öffnet sich der Google Code Scanner automatisch erneut.
-- Automatisch gespeichert werden derzeit nur streng geprüfte Pfade: DPD Code 128 (Standard-/Relabel-Struktur), GLS Code 128 (11/12-stellige ParcelNumber), GLS Austrian Primary2D sowie Hermes-QR mit explizitem Hermes-/Shop2Shop-Kontext. Generische UPS-/DHL-/FedEx-Vorschläge, nicht kontextualisierte Hermes-IDs und nicht unterstützte Symbologien bleiben im Prüfdialog. Mehrdeutige Formate, manuelle Eingaben, Duplikate und fehlerhafte/opaque 2D-Codes werden nicht blind übernommen; sie pausieren den Ablauf zur Prüfung.
-- Der Modus lässt sich jederzeit abschalten. Der Scanner bleibt Googles standardisierte Oberfläche; es wird keine dauerhafte Kamera-Vorschau oder neue Kamera-Berechtigung eingeführt.
+- Der fortlaufende Scan-Modus ist optional und standardmäßig ausgeschaltet. CameraX und ML Kit analysieren lokal; nur nach erfolgreicher automatischer Speicherung kann die aktive Kamera bei eingeschaltetem Fortlauf-Modus ohne neue Vorschau fortgesetzt werden. Kamera-Verweigerung lässt manuelle Eingaben zu.
+- Automatisch gespeichert werden nur streng geprüfte DPD-Code-128-Standard-/Relabel-Strukturen, eindeutige GLS-Code-128-ParcelNumbers mit 11 Ziffern, validierte GLS Austrian Primary2D und Hermes-QR mit vollständigem Hermes-/MyHermes-Kontext und eindeutigem Identifier. GLS-12-Ziffern überlappen andere Anbieter, generischer Shop2Shop-Kontext allein ist nicht ausreichend. EAN/UPC wird nicht als Paketnummer akzeptiert. Mehrere verschiedene Paketkandidaten verlangen bewusste Auswahl und Review. Mehrdeutigkeit, Duplikate oder Fehler unterbrechen statt blind weiterzuspeichern.
+- Die Original-PDF-Zuordnung besitzt einen eigenen Dialog, unabhängig von der Versand-Auswahl. Bereits wartende Pakete können dort zugeordnet werden, ohne erneut in die Portal-Warteschlange aufgenommen oder bestätigt zu werden. Die Vorschau jeder PDF-Seite muss ausdrücklich gegen Nummer und Paketdienst geprüft werden.
+- Ein PDF-Fingerabdruck bindet die Originalbytes, die Zuordnung bindet die jeweilige Sendungsidentität einschließlich Nummer und Paketdienst. Veränderungen blockieren den Wiederholungsdruck. Der Druckadapter übergibt nur das vollständige Original; Teilseiten-Anfragen werden gesperrt. Kein tatsächlicher Carrier-Abschluss wird durch Druck angenommen.
+
 
 ## Partnerportale
 Unter **Mehr → Partnerportale** sind die offiziellen österreichischen Geschäftskunden-Einstiege direkt erreichbar – unabhängig davon, ob gerade Sendungen ausgewählt sind.
@@ -112,3 +114,6 @@ Die Partner-Handover-Warteschlange speichert ausgewählte Sendungen verschlüsse
 - Zuordnungen sind lokal verschlüsselt gespeichert und können ausdrücklich korrigiert werden. Sendungen können nicht mehreren Etikettenseiten zugeordnet werden.
 - Druck wird gesperrt, wenn Originaldatei, Seitenzahl oder eine zugeordnete Sendung fehlt. Android Print Framework erhält das Hersteller-PDF unverändert; die reale Ausgabe muss am Drucker geprüft werden.
 - Die Zuordnung dokumentiert nur die manuelle Zuordnung. Sie bestätigt weder einen erfolgreichen Druck noch eine Partnerannahme oder Versandbuchung.
+
+### Schutz lokaler Paket- und Etikettendaten
+Android-Systembackups und Geräteübertragungen sind durch `allowBackup=false`, `fullBackupContent=false` sowie explizite Android-12+-Ausschlussregeln für sämtliche privaten Datenbereiche deaktiviert. Der Keystore-Bestand ist gerätegebunden. Ein eigener verschlüsselter Export/Restore bleibt separat offen; eine Gerätewechsel-/OEM-Praxiskontrolle ist noch erforderlich.
