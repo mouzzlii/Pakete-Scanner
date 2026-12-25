@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.security.KeyStore
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -244,28 +245,55 @@ class BetaEncryptedVaultInstrumentedTest {
     fun partnerLabelArchivePersistsOriginalMetadataAndExplicitPageMapping() {
         val vault = BetaEncryptedVault(context)
         assertTrue(vault.initialize())
-        val original = PartnerLabelRecord(
-            id = "label-archive-1",
-            fileName = "partner-label-label-archive-1.pdf",
-            displayName = "Herstelleretikett (Original-PDF)",
-            pageCount = 2,
-            importedAt = 1700000000000L
-        )
-        vault.savePartnerLabels(listOf(original))
-        assertEquals(listOf(original), vault.loadPartnerLabels())
+        val first = ParcelEntry("parcel-a", "SYNTHETIC-LABEL-A", "GLS")
+        val second = ParcelEntry("parcel-b", "SYNTHETIC-LABEL-B", "GLS")
+        vault.saveBatch(listOf(first, second))
+        val pdfFile = java.io.File.createTempFile("synthetic-original-", ".pdf", context.cacheDir)
+        try {
+            val document = android.graphics.pdf.PdfDocument()
+            try {
+                listOf(first, second).forEachIndexed { index, parcel ->
+                    val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(220, 100, index + 1).create())
+                    page.canvas.drawText(parcel.code, 10f, 60f, android.graphics.Paint().apply { textSize = 14f })
+                    document.finishPage(page)
+                }
+                pdfFile.outputStream().use { document.writeTo(it) }
+            } finally { document.close() }
+            val digest = PartnerLabelPdfIntegrity.digest(PartnerLabelPdfIntegrity.readVerified(pdfFile))
+            android.os.ParcelFileDescriptor.open(pdfFile, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                android.graphics.pdf.PdfRenderer(descriptor).use { renderer -> assertEquals(2, renderer.pageCount) }
+            }
+            val original = PartnerLabelRecord(
+                id = "label-archive-1",
+                fileName = "partner-label-label-archive-1.pdf",
+                displayName = "Herstelleretikett (Original-PDF)",
+                pageCount = 2,
+                importedAt = 1700000000000L,
+                contentSha256 = digest
+            )
+            vault.savePartnerLabels(listOf(original))
+            assertEquals(listOf(original), vault.loadPartnerLabels())
 
-        val assigned = PartnerLabelArchiveRules.assignPages(
-            listOf(original), original.id, listOf("parcel-a", "parcel-b")
-        )
-        vault.savePartnerLabels(assigned)
+            val assigned = PartnerLabelArchiveRules.bindPages(
+                listOf(original), original.id, listOf(first, second), digest
+            )
+            vault.savePartnerLabels(assigned)
 
-        val reopened = BetaEncryptedVault(context)
-        assertTrue(reopened.initialize())
-        assertEquals(assigned, reopened.loadPartnerLabels())
-        assertThrows(IllegalArgumentException::class.java) {
-            reopened.savePartnerLabels(emptyList())
+            val reopened = BetaEncryptedVault(context)
+            assertTrue(reopened.initialize())
+            assertEquals(assigned, reopened.loadPartnerLabels())
+            assertTrue(PartnerLabelArchiveRules.readyToPrint(assigned.single(), reopened.loadBatch()))
+            assertArrayEquals(PartnerLabelPdfIntegrity.readVerified(pdfFile), PartnerLabelPdfIntegrity.readVerified(pdfFile, digest))
+            assertThrows(IllegalArgumentException::class.java) {
+                reopened.savePartnerLabels(emptyList())
+            }
+            reopened.saveBatch(listOf(first.copy(code = "EDITED-SYNTHETIC"), second))
+            assertFalse(PartnerLabelArchiveRules.readyToPrint(reopened.loadPartnerLabels().single(), reopened.loadBatch()))
+            assertEquals(assigned, reopened.loadPartnerLabels())
+            assertFalse(vaultFile.readText(Charsets.UTF_8).contains("SYNTHETIC-LABEL-A"))
+        } finally {
+            pdfFile.delete()
         }
-        assertFalse(vaultFile.readText(Charsets.UTF_8).contains("parcel-a"))
     }
 
     @Test

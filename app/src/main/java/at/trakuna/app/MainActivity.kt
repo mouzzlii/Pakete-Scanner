@@ -3,6 +3,7 @@ package at.trakuna.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -159,9 +161,11 @@ class MainActivity : ComponentActivity() {
         val preferences = getSharedPreferences("trakuna-print", MODE_PRIVATE)
         val legacyPath = preferences.getString("incoming-label-path", null)
         val legacyFile = legacyPath?.let(::File)
-        if (legacyFile?.isFile == true && partnerLabelRecords.none { it.fileName == legacyFile.name }) {
+        if (legacyFile?.isFile == true && legacyFile.parentFile == filesDir &&
+            partnerLabelRecords.none { it.fileName == legacyFile.name }) {
             val pages = readPdfPageCount(legacyFile)
-            if (pages != null && pages in 1..100) {
+            val digest = runCatching { PartnerLabelPdfIntegrity.digest(PartnerLabelPdfIntegrity.readVerified(legacyFile)) }.getOrNull()
+            if (pages != null && pages in 1..100 && digest != null) {
                 val legacyId = "legacy-${legacyFile.nameWithoutExtension.removePrefix("partner-label-")}"
                 val legacy = PartnerLabelRecord(
                     id = legacyId,
@@ -169,7 +173,8 @@ class MainActivity : ComponentActivity() {
                     displayName = preferences.getString("incoming-label-name", "Herstelleretikett (Original-PDF)")
                         ?: "Herstelleretikett (Original-PDF)",
                     pageCount = pages,
-                    importedAt = legacyFile.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis()
+                    importedAt = legacyFile.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis(),
+                    contentSha256 = digest
                 )
                 runCatching { betaVault.savePartnerLabels(partnerLabelRecords + legacy) }
                     .onSuccess { partnerLabelRecords = partnerLabelRecords + legacy }
@@ -196,6 +201,7 @@ class MainActivity : ComponentActivity() {
         } ?: return
 
         var source: File? = null
+        var archivedCommitted = false
         try {
             val mime = (intent.type ?: contentResolver.getType(uri).orEmpty()).substringBefore(';').trim().lowercase(Locale.ROOT)
             val isPdf = mime == "application/pdf"
@@ -240,11 +246,13 @@ class MainActivity : ComponentActivity() {
                 fileName = prepared.name,
                 displayName = "Herstelleretikett (Original-PDF)",
                 pageCount = pageCount,
-                importedAt = System.currentTimeMillis()
+                importedAt = System.currentTimeMillis(),
+                contentSha256 = PartnerLabelPdfIntegrity.digest(PartnerLabelPdfIntegrity.readVerified(prepared))
             )
             PartnerLabelArchiveRules.validateRecord(record)
             val updatedArchive = partnerLabelRecords + record
             betaVault.savePartnerLabels(updatedArchive)
+            archivedCommitted = true
             partnerLabelRecords = updatedArchive
             activeLabelRecordId = record.id
             incomingLabel = prepared
@@ -258,7 +266,7 @@ class MainActivity : ComponentActivity() {
             printMessage = "Original-PDF sicher archiviert ($pageCount Seite(n)). Bitte die Seiten manuell den Sendungen zuordnen."
             returnedLabel = true
         } catch (_: Exception) {
-            source?.delete()
+            if (!archivedCommitted) source?.delete()
             printMessage = "Etikett abgewiesen. Bitte ein gültiges Hersteller-Original-PDF bis 20 MB übergeben."
         }
     }
@@ -274,6 +282,29 @@ class MainActivity : ComponentActivity() {
             }
         }.getOrNull()
     }
+    /** Renders exactly one page in app memory; no PDF content is sent to any service. */
+    private fun previewLabelPage(record: PartnerLabelRecord, pageIndex: Int, expectedDigest: String): Bitmap? =
+        runCatching {
+            val file = File(filesDir, record.fileName)
+            PartnerLabelPdfIntegrity.readVerified(file, expectedDigest)
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                PdfRenderer(descriptor).use { renderer ->
+                    require(renderer.pageCount == record.pageCount && pageIndex in 0 until renderer.pageCount)
+                    renderer.openPage(pageIndex).use { page ->
+                        val scale = minOf(3.0f, 1200.0f / maxOf(page.width, page.height))
+                        val bitmap = Bitmap.createBitmap(
+                            (page.width * scale).toInt().coerceAtLeast(1),
+                            (page.height * scale).toInt().coerceAtLeast(1),
+                            Bitmap.Config.ARGB_8888
+                        )
+                        bitmap.eraseColor(android.graphics.Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bitmap
+                    }
+                }
+            }
+        }.getOrNull()
+
     private fun printLabel(record: PartnerLabelRecord, parcels: List<ParcelEntry>) {
         val file = File(filesDir, record.fileName)
         if (!file.isFile || file.length() <= 0L) {
@@ -281,21 +312,21 @@ class MainActivity : ComponentActivity() {
             auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "Archivdatei fehlt")
             return
         }
-        if (record.pageParcelIds.size != record.pageCount ||
-            record.pageParcelIds.distinct().size != record.pageCount ||
-            parcels.map { it.id } != record.pageParcelIds) {
-            printMessage = "Druck gesperrt: Die Zuordnung jeder PDF-Seite zu genau einer vorhandenen Sendung fehlt."
+        val currentParcels = runCatching {
+            val byId = betaVault.loadBatch().associateBy { it.id }
+            record.pageParcelIds.mapNotNull(byId::get)
+        }.getOrNull()
+        if (currentParcels == null || !PartnerLabelArchiveRules.readyToPrint(record, currentParcels) ||
+            !PartnerLabelArchiveRules.readyToPrint(record, parcels)) {
+            printMessage = "Druck gesperrt: Sendungsnummer, Paketdienst oder Zuordnung hat sich geändert. Bitte jede Seite erneut prüfen."
             auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "Seitenzuordnung unvollständig oder inkonsistent")
             return
         }
-        val signature = ByteArray(5)
-        val validPdf = runCatching {
-            FileInputStream(file).use { it.read(signature) == 5 } &&
-                signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
-        }.getOrDefault(false)
+        val digest = record.contentSha256 ?: return
+        val validPdf = runCatching { PartnerLabelPdfIntegrity.readVerified(file, digest); true }.getOrDefault(false)
         val pageCount = readPdfPageCount(file)
         if (!validPdf || pageCount == null || pageCount != record.pageCount) {
-            printMessage = "Etikett ist kein lesbares PDF oder die archivierte Seitenzahl stimmt nicht. Druckauftrag wurde nicht gestartet."
+            printMessage = "Original-PDF fehlt, wurde verändert oder die Seitenzahl stimmt nicht. Druck wurde gesperrt."
             auditEvent("DRUCKAUFTRAG_ABGEWIESEN", detail = "PDF-Prüfung fehlgeschlagen")
             return
         }
@@ -308,7 +339,7 @@ class MainActivity : ComponentActivity() {
             val printManager = getSystemService(PRINT_SERVICE) as PrintManager
             printManager.print(
                 "TRAKUNA Beta · $selectedCarrier · $pageCount Seite(n)",
-                PartnerLabelPrintAdapter(file),
+                PartnerLabelPrintAdapter(file, digest, record.pageCount),
                 PrintAttributes.Builder().build()
             )
             printMessage = "Druckdialog geöffnet. " + CarrierLabelFormatRules.handoffNote(selectedCarrier) + " Das archivierte Hersteller-PDF wird unverändert übergeben."
@@ -453,6 +484,9 @@ class MainActivity : ComponentActivity() {
         var mappingLabelId by remember { mutableStateOf<String?>(null) }
         var mappingAssignments by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
         var mappingMenuPage by remember { mutableIntStateOf(-1) }
+        var mappingPreviewPage by remember { mutableIntStateOf(-1) }
+        var mappingVerifiedPages by remember { mutableStateOf<Map<Int, PartnerLabelParcelIdentity>>(emptyMap()) }
+        var mappingDigest by remember { mutableStateOf<String?>(null) }
         var searchQuery by remember { mutableStateOf("") }
         var warehouseEntries by remember { mutableStateOf(loadWarehouse()) }
         var warehouseEnabled by remember {
@@ -479,7 +513,14 @@ class MainActivity : ComponentActivity() {
         val selectedParcels = batch.filter { it.id in selectedIds }
         fun saveLabelPageAssignment(record: PartnerLabelRecord, pageParcelIds: List<String>): Boolean {
             val result = runCatching {
-                val updated = PartnerLabelArchiveRules.assignPages(partnerLabelRecords, record.id, pageParcelIds)
+                val digest = requireNotNull(mappingDigest)
+                require(mappingVerifiedPages.keys == (0 until record.pageCount).toSet())
+                PartnerLabelPdfIntegrity.readVerified(File(filesDir, record.fileName), digest)
+                val current = betaVault.loadBatch().associateBy { it.id }
+                val parcelsInPageOrder = pageParcelIds.map { id -> requireNotNull(current[id]) }
+                require(parcelsInPageOrder.map { PartnerLabelParcelIdentity.from(it) } ==
+                    (0 until record.pageCount).map { mappingVerifiedPages[it] }) { "Sendung wurde nach Prüfung geändert." }
+                val updated = PartnerLabelArchiveRules.bindPages(partnerLabelRecords, record.id, parcelsInPageOrder, digest)
                 betaVault.savePartnerLabels(updated)
                 updated
             }
@@ -1041,14 +1082,10 @@ class MainActivity : ComponentActivity() {
                             Text(printMessage, color = ElectricBlue, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(
-                            "Jedes Hersteller-PDF bleibt unverändert und separat gespeichert. Vor dem Druck muss jede Seite ausdrücklich genau einer Sendung zugeordnet werden. Die Seitenanzahl allein erzeugt niemals eine Zuordnung.",
+                            "Original-PDFs bleiben unverändert. Ordne im Archiv jede Seite nach Vorschau genau einer vorhandenen Sendung zu – auch wenn sie bereits auf Partnerbestätigung wartet. Die normale Übergabeauswahl bleibt davon unberührt.",
                             color = TextMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
-                        OutlinedButton(
-                            onClick = { activePage = "SENDUNGEN" },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("SENDUNGEN FÜR DIE ZUORDNUNG AUSWÄHLEN · ${selectedParcels.size} AUSGEWÄHLT") }
                         if (partnerLabelRecords.isEmpty()) {
                             Text("Noch keine Herstelleretiketten archiviert. Lade ein Original-PDF aus dem Partnerportal über Teilen → TRAKUNA.")
                         }
@@ -1056,10 +1093,7 @@ class MainActivity : ComponentActivity() {
                             val mappedParcels = record.pageParcelIds.mapNotNull { parcelId ->
                                 batch.firstOrNull { it.id == parcelId }
                             }
-                            val mappingComplete = record.pageParcelIds.size == record.pageCount &&
-                                mappedParcels.size == record.pageCount &&
-                                mappedParcels.map { it.id }.distinct().size == record.pageCount &&
-                                mappedParcels.map { it.carrier }.distinct().size == 1
+                            val mappingComplete = PartnerLabelArchiveRules.readyToPrint(record, mappedParcels)
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = Panel)
@@ -1071,7 +1105,7 @@ class MainActivity : ComponentActivity() {
                                     Text(record.displayName, color = Gold, fontWeight = FontWeight.SemiBold)
                                     Text("${record.pageCount} PDF-Seite(n) · Import ${java.text.SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(java.util.Date(record.importedAt))}", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                                     if (record.pageParcelIds.isEmpty()) {
-                                        Text("Noch nicht zugeordnet. Wähle genau ${record.pageCount} Sendung(en) derselben Paketdienst-Gruppe und ordne jede Seite einzeln zu.", color = Copper, style = MaterialTheme.typography.bodySmall)
+                                        Text("Noch nicht zugeordnet. Wähle im folgenden Dialog genau ${record.pageCount} Sendung(en) desselben Paketdienstes und prüfe jede PDF-Seite.", color = Copper, style = MaterialTheme.typography.bodySmall)
                                     } else {
                                         record.pageParcelIds.forEachIndexed { index, parcelId ->
                                             val parcel = batch.firstOrNull { it.id == parcelId }
@@ -1084,24 +1118,27 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedButton(
-                                            enabled = selectedParcels.size == record.pageCount &&
-                                                selectedParcels.map { it.carrier }.distinct().size == 1,
+                                            enabled = batch.size >= record.pageCount,
                                             onClick = {
-                                                if (selectedParcels.size != record.pageCount ||
-                                                    selectedParcels.map { it.carrier }.distinct().size != 1) {
-                                                    printMessage = "Bitte genau ${record.pageCount} Sendungen desselben Paketdienstes auswählen."
-                                                } else if (record.pageCount == 1 && selectedParcels.size == 1) {
-                                                    // One selected parcel + one-page PDF is an explicit 1:1 choice.
-                                                    saveLabelPageAssignment(record, listOf(selectedParcels.single().id))
+                                                val digest = runCatching {
+                                                    val file = File(filesDir, record.fileName)
+                                                    require(readPdfPageCount(file) == record.pageCount)
+                                                    PartnerLabelPdfIntegrity.digest(PartnerLabelPdfIntegrity.readVerified(file, record.contentSha256))
+                                                }.getOrNull()
+                                                if (digest == null) {
+                                                    printMessage = "Original-PDF fehlt oder wurde verändert. Zuordnung wurde nicht geöffnet."
                                                 } else {
+                                                    mappingDigest = digest
                                                     mappingLabelId = record.id
                                                     mappingAssignments = emptyMap()
                                                     mappingMenuPage = -1
+                                                    mappingPreviewPage = -1
+                                                    mappingVerifiedPages = emptyMap()
                                                 }
                                             },
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Text(if (record.pageParcelIds.isEmpty() && record.pageCount == 1) "1:1 ZUORDNEN" else if (record.pageParcelIds.isEmpty()) "SEITEN ZUORDNEN" else "ZUORDNUNG ÄNDERN")
+                                            Text(if (record.pageParcelIds.isEmpty()) "SEITEN ZUORDNEN" else "ZUORDNUNG PRÜFEN / ÄNDERN")
                                         }
                                         Button(
                                             enabled = mappingComplete,
@@ -1120,7 +1157,7 @@ class MainActivity : ComponentActivity() {
                                         ) { Text("DRUCKEN / ERNEUT") }
                                     }
                                     if (!mappingComplete && record.pageParcelIds.isNotEmpty()) {
-                                        Text("Druck gesperrt: Zuordnung unvollständig oder Sendung fehlt. Bitte Zuordnung korrigieren.", color = Copper, style = MaterialTheme.typography.bodySmall)
+                                        Text("Druck gesperrt: Zuordnung fehlt, ist ungeprüft oder Sendungsdaten haben sich geändert. Bitte jede Seite erneut prüfen.", color = Copper, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -1720,7 +1757,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (mappingLabelId != null) {
                         AlertDialog(
-                            onDismissRequest = { mappingLabelId = null; mappingAssignments = emptyMap(); mappingMenuPage = -1 },
+                            onDismissRequest = { mappingLabelId = null; mappingAssignments = emptyMap(); mappingMenuPage = -1; mappingPreviewPage = -1; mappingVerifiedPages = emptyMap(); mappingDigest = null },
                             title = { Text("PDF-SEITEN EINZELN ZUORDNEN") },
                             text = {
                                 Column(
@@ -1729,13 +1766,14 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     mappingRecord?.let { record ->
                                         Text(
-                                            "${record.pageCount} Seiten. Wähle für jede Seite manuell genau eine Sendung. TRAKUNA ordnet nicht anhand der Seitenanzahl oder Listenreihenfolge automatisch zu.",
+                                            "${record.pageCount} Seiten. Wähle pro Seite eine vorhandene Sendung (auch nach Übergabe). Öffne die Vorschau, vergleiche Nummer und Anbieter und bestätige erst dann die Seite.",
                                             color = TextMuted,
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                         for (pageIndex in 0 until record.pageCount) {
                                             val selectedId = mappingAssignments[pageIndex]
-                                            val selectedParcel = selectedParcels.firstOrNull { it.id == selectedId }
+                                            val selectedParcel = batch.firstOrNull { it.id == selectedId }
+                                            val eligible = PartnerLabelArchiveRules.eligibleParcels(partnerLabelRecords, record.id, batch, mappingAssignments.values.toList(), selectedId)
                                             ExposedDropdownMenuBox(
                                                 expanded = mappingMenuPage == pageIndex,
                                                 onExpandedChange = {
@@ -1755,18 +1793,51 @@ class MainActivity : ComponentActivity() {
                                                     expanded = mappingMenuPage == pageIndex,
                                                     onDismissRequest = { mappingMenuPage = -1 }
                                                 ) {
-                                                    selectedParcels
-                                                        .filter { parcel -> parcel.id !in mappingAssignments.values || parcel.id == selectedId }
-                                                        .forEach { parcel ->
+                                                    eligible.forEach { parcel ->
                                                             DropdownMenuItem(
                                                                 text = { Text("${parcel.carrier} · ${parcel.code}") },
                                                                 onClick = {
                                                                     mappingAssignments = mappingAssignments + (pageIndex to parcel.id)
+                                                                    mappingVerifiedPages = mappingVerifiedPages - pageIndex
                                                                     mappingMenuPage = -1
                                                                 }
                                                             )
                                                         }
                                                 }
+                                            }
+                                            TextButton(onClick = {
+                                                mappingPreviewPage = if (mappingPreviewPage == pageIndex) -1 else pageIndex
+                                            }) { Text("PDF-SEITE ${pageIndex + 1} ANSEHEN") }
+                                            if (mappingPreviewPage == pageIndex) {
+                                                val preview = remember(record.id, pageIndex, mappingDigest) {
+                                                    mappingDigest?.let { previewLabelPage(record, pageIndex, it) }
+                                                }
+                                                if (preview == null) {
+                                                    Text("Vorschau nicht lesbar – Seite kann nicht bestätigt werden.", color = Copper)
+                                                } else {
+                                                    Image(
+                                                        bitmap = preview.asImageBitmap(),
+                                                        contentDescription = "Originaletikett Seite ${pageIndex + 1}",
+                                                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                                                        contentScale = ContentScale.Fit
+                                                    )
+                                                    Button(
+                                                        enabled = selectedParcel != null &&
+                                                            eligible.any { it.id == selectedParcel.id },
+                                                        onClick = {
+                                                            selectedParcel?.let {
+                                                                mappingVerifiedPages = mappingVerifiedPages +
+                                                                    (pageIndex to PartnerLabelParcelIdentity.from(it))
+                                                                mappingPreviewPage = -1
+                                                            }
+                                                        }
+                                                    ) { Text("NUMMER & PAKETDIENST STIMMEN") }
+                                                }
+                                            }
+                                            if (mappingVerifiedPages[pageIndex]?.let { verified ->
+                                                selectedParcel?.let { PartnerLabelParcelIdentity.from(it) } == verified
+                                            } == true) {
+                                                Text("Seite ${pageIndex + 1} geprüft", color = Gold, style = MaterialTheme.typography.bodySmall)
                                             }
                                         }
                                     } ?: Text("Etikett ist nicht mehr im Archiv vorhanden.")
@@ -1776,7 +1847,8 @@ class MainActivity : ComponentActivity() {
                                 TextButton(
                                     enabled = mappingRecord != null &&
                                         mappingAssignments.size == mappingRecord.pageCount &&
-                                        mappingAssignments.values.distinct().size == mappingRecord.pageCount,
+                                        mappingAssignments.values.distinct().size == mappingRecord.pageCount &&
+                                        mappingVerifiedPages.keys == (0 until mappingRecord.pageCount).toSet(),
                                     onClick = {
                                         val record = mappingRecord
                                         if (record != null) {
@@ -1785,13 +1857,16 @@ class MainActivity : ComponentActivity() {
                                                 mappingLabelId = null
                                                 mappingAssignments = emptyMap()
                                                 mappingMenuPage = -1
+                                                mappingPreviewPage = -1
+                                                mappingVerifiedPages = emptyMap()
+                                                mappingDigest = null
                                             }
                                         }
                                     }
                                 ) { Text("ZUORDNUNG SICHER SPEICHERN") }
                             },
                             dismissButton = {
-                                TextButton(onClick = { mappingLabelId = null; mappingAssignments = emptyMap(); mappingMenuPage = -1 }) {
+                                TextButton(onClick = { mappingLabelId = null; mappingAssignments = emptyMap(); mappingMenuPage = -1; mappingPreviewPage = -1; mappingVerifiedPages = emptyMap(); mappingDigest = null }) {
                                     Text("ABBRECHEN")
                                 }
                             }
@@ -1809,14 +1884,13 @@ class MainActivity : ComponentActivity() {
                                         val parcel = batch.firstOrNull { it.id == parcelId }
                                         Text("Seite ${index + 1}: " + (parcel?.let { "${it.carrier} · ${it.code}" } ?: "Sendung fehlt"))
                                     }
-                                    Text("Jede PDF-Seite wurde manuell einer Sendung zugeordnet. Das Original-PDF wird unverändert an Android Print Framework übergeben. Kontrolliere vor dem Druck die Vorschau und das Etikettenformat.")
+                                    Text("Jede PDF-Seite wurde manuell einer Sendung zugeordnet. Das Original-PDF wird unverändert an Android Print Framework übergeben. Kontrolliere vor dem Druck die Vorschau und das Etikettenformat. Wähle im Druckdialog alle Seiten; ein Teilseitenauftrag wird zum Schutz des unveränderten Originals abgewiesen.")
                                 }
                             },
                             confirmButton = {
                                 TextButton(
                                     enabled = printTargetRecord != null &&
-                                        printTargetParcels.size == printTargetRecord.pageCount &&
-                                        printTargetParcels.map { it.carrier }.distinct().size == 1,
+                                        PartnerLabelArchiveRules.readyToPrint(printTargetRecord, printTargetParcels),
                                     onClick = {
                                         printConfirmVisible = false
                                         val record = printTargetRecord

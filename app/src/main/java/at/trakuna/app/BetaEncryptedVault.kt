@@ -128,7 +128,7 @@ internal class BetaEncryptedVault(context: Context) {
     @Synchronized
     fun savePartnerLabels(entries: List<PartnerLabelRecord>) {
         val state = readUnlockedState()
-        PartnerLabelArchiveRules.validateUpdate(state.partnerLabels, entries)
+        PartnerLabelArchiveRules.validateUpdate(state.partnerLabels, entries, state.parcels)
         writeState(state.copy(partnerLabels = entries.toList()))
     }
 
@@ -243,7 +243,16 @@ internal class BetaEncryptedVault(context: Context) {
                     displayName = item.getString("displayName"),
                     pageCount = item.getInt("pageCount"),
                     importedAt = item.getLong("importedAt"),
-                    pageParcelIds = pageParcelIds
+                    pageParcelIds = pageParcelIds,
+                    contentSha256 = if (item.has("contentSha256") && !item.isNull("contentSha256")) item.getString("contentSha256") else null,
+                    pageParcelIdentities = buildList {
+                        val identities = item.optJSONArray("pageParcelIdentities") ?: JSONArray()
+                        require(identities.length() <= 100) { "Zu viele Seitenidentitäten." }
+                        for (page in 0 until identities.length()) {
+                            val identity = identities.getJSONObject(page)
+                            add(PartnerLabelParcelIdentity(identity.getString("id"), identity.getString("code"), identity.getString("carrier")))
+                        }
+                    }
                 ))
             }
         }
@@ -323,6 +332,16 @@ internal class BetaEncryptedVault(context: Context) {
                     put("pageCount", entry.pageCount)
                     put("importedAt", entry.importedAt)
                     put("pageParcelIds", JSONArray(entry.pageParcelIds))
+                    put("contentSha256", entry.contentSha256 ?: JSONObject.NULL)
+                    put("pageParcelIdentities", JSONArray().apply {
+                        entry.pageParcelIdentities.forEach { identity ->
+                            put(JSONObject().apply {
+                                put("id", identity.id)
+                                put("code", identity.code)
+                                put("carrier", identity.carrier)
+                            })
+                        }
+                    })
                 })
             }
         })
@@ -491,7 +510,7 @@ internal class BetaEncryptedVault(context: Context) {
 
     private companion object {
         const val VAULT_FILE = "trakuna-beta-vault-v1.enc"
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
         const val MAX_PARCELS = 500
         const val MAX_PARTNER_LABELS = 1_000
         const val MAX_AUDIT_ROWS = 5_000

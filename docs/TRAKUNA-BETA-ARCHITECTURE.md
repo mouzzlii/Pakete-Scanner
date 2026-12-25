@@ -104,7 +104,7 @@ Der Druckdialog wird durch die Beta gestartet; ob der Druckdienst tatsächlich d
 ## Original-Etikettenarchiv und Seitenzuordnung (Beta 3.3.0-beta.7)
 
 - Jedes importierte Hersteller-Original-PDF wird separat im privaten App-Speicher gespeichert. Ein späterer Import löscht oder überschreibt keine vorherige Datei.
-- Der verschlüsselte Vault speichert die Metadaten und die manuelle Seiten-zu-Sendung-Zuordnung (Schema 3). Schema-1- und Schema-2-Bestände bleiben lesbar.
+- Der verschlüsselte Vault speichert die Metadaten und die manuelle Seiten-zu-Sendung-Zuordnung mit SHA-256-Originalfingerabdruck und geprüfter Sendungsidentität je Seite (Schema 4). Schema 1–3 bleiben lesbar; bisherige ungeprüfte Zuordnungen erfordern einen ausdrücklichen erneuten Abgleich vor dem Druck.
 - Grenzen: 20 MB je PDF, 100 Seiten je Dokument, 250 MB Archivgesamtgröße. Bei Erreichen des Limits werden neue Importe abgewiesen; es gibt keine automatische Bereinigung.
 - Jede PDF-Seite muss einzeln einer Sendung zugeordnet werden. TRAKUNA leitet keine Zuordnung aus einer passenden Seiten-/Paketanzahl oder aus der Listenreihenfolge ab. Alle Sendungen einer PDF müssen demselben Paketdienst angehören.
 - Zuordnungen können ausdrücklich korrigiert werden; Originaldatei und Importmetadaten bleiben unverändert. Eine Sendung darf nicht mehreren Etikettenseiten zugeordnet sein.
