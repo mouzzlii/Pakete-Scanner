@@ -27,3 +27,13 @@ Other carrier-shaped values are suggestions only. A number's length by itself ne
 ## Data minimization
 
 Raw barcode/QR payloads must not be written to audit history or telemetry. Persist only the selected parcel identifier and carrier after the employee confirms a review item. No automatic partner booking or completion is implied by scanning.
+
+## Live scanner frame decisions and operator review (2026-12-25)
+
+- Identical observations are deduplicated by payload **and symbology**. Conflicting formats for the same value stop the frame and request a new aligned scan; scanner order cannot convert an EAN into Code 128 evidence.
+- EAN-13, EAN-8, UPC-A and UPC-E are retail/product identifiers, not automatic package-intake evidence. A retail-only frame is paused with an explanation and a rescan/manual-entry path. An unrelated retail code does not obstruct the only remaining shipment candidate.
+- Two or more distinct shipment candidates pause the frame and show an explicit choice (up to 12 bounded candidates) with source/masked identifier and transparent possible carriers; raw opaque QR credentials are not shown. Choosing one always requires manual review, even if its format would otherwise be eligible for automatic intake. Invalid/oversized frames are rejected rather than silently selecting a neighbour.
+- A 12-digit Code 128 value may correspond to multiple carriers (GLS, UPS, FedEx); review does not preselect GLS. Generic Shop2Shop context with a 14-digit overlapping number similarly does not preselect Hermes. Unverified 13-digit Code 128 values remain manual review; the same number decoded as EAN is not evidence for GLS. Editing a review number clears any old carrier selection.
+- After a genuinely successful automatic save with continuous scanning enabled, CameraX stays mounted and the resume token reopens analysis. Duplicate, failed persistence, unknown and manual-review paths stop/close the scanner explicitly. A held identical label is ignored until another candidate or a fresh dialog; late callbacks of a disposed camera session are rejected.
+
+Verification: 73 Kotlin JVM/JUnit tests pass on the matcher, frame rules, intake decisions and unchanged pure normalization/audit helpers (60 prior + 13 frame/review tests). Kotlin PSI parsing found zero syntax errors in the scanner, MainActivity and the three rule/matcher files. Synthetic source/label tests only: CameraX, Android Compose UI, native APK and real carrier/Pixel 10 Pro shop tests remain separate gates.

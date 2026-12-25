@@ -612,17 +612,17 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        fun addParcel(finalCode: String, finalCarrier: String, source: String, autoAccepted: Boolean) {
+        fun addParcel(finalCode: String, finalCarrier: String, source: String, autoAccepted: Boolean): Boolean {
             val normalized = ParcelCodeNormalizer.normalize(finalCode)
             if (normalized.isBlank() || normalized.length > 120) {
                 status = "Bitte eine gültige Sendungsnummer eingeben."
                 scanNextAfterSave = false
-                return
+                return false
             }
             if (finalCarrier !in providers) {
                 status = "Bitte zuerst den Paketpartner auswählen."
                 scanNextAfterSave = false
-                return
+                return false
             }
             if (ParcelBatchRules.alreadyCollected(batch, normalized)) {
                 status = if (autoAccepted) {
@@ -632,7 +632,7 @@ class MainActivity : ComponentActivity() {
                 }
                 reviewVisible = false
                 scanNextAfterSave = false
-                return
+                return false
             }
             val newParcel = ParcelEntry(UUID.randomUUID().toString(), normalized, finalCarrier)
             val updated = batch + newParcel
@@ -652,27 +652,34 @@ class MainActivity : ComponentActivity() {
                 } else {
                     "Paket hinzugefügt · $finalCarrier. ${if (continuousScanEnabled) "Nächstes Paket wird gestartet." else "Du kannst weiter scannen oder die Auswahl übergeben."}"
                 }
-                scanNextAfterSave = continuousScanEnabled
+                scanNextAfterSave = continuousScanEnabled && !liveScannerVisible
+                return true
             } catch (_: Exception) {
                 scanNextAfterSave = false
                 status = "Sammelliste konnte nicht sicher gespeichert werden. Bitte erneut versuchen."
+                return false
             }
         }
 
-        fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan") {
+        fun reviewParcel(raw: String, explicitlySelectedCarrier: String = "", source: String = "Scan", forceReview: Boolean = false): Boolean {
+            if (CarrierCodeMatcher.isRetailBarcodeSource(source)) {
+                scanNextAfterSave = false
+                status = "EAN/UPC-Produktcode ist keine bestätigte Sendungsnummer. Bitte Versandcode erneut scannen oder gedruckte Sendungsnummer manuell prüfen."
+                return false
+            }
             // QR/DataMatrix labels can contain structured routing data and GS1
             // separators. Allow bounded payloads instead of rejecting valid long
             // Shop2Shop/2D codes at the old 160-character limit.
             if (raw.length > 4096 || raw.any { it.isISOControl() && it !in setOf('\u001D', '\n', '\r', '\t') }) {
                 scanNextAfterSave = false
                 status = "Barcode-/QR-Payload ist ungültig oder größer als 4 KB."
-                return
+                return false
             }
             val payloadMatch = CarrierCodeMatcher.resolvePayload(raw, source)
             if (CarrierCodeMatcher.isUnresolved2dPayload(raw, source)) {
                 scanNextAfterSave = false
                 status = "2D-Code erkannt, aber kein eindeutig verifizierter Sendungs-Identifier. Ein Shop2Shop-Abgabecode ist nicht automatisch eine Trackingnummer. Bitte direkt im offiziellen Partnerprogramm verarbeiten."
-                return
+                return false
             }
             // GS1 SSCC is a logistics-unit identifier, not a carrier-specific
             // tracking number. Show it for manual review but never auto-assign it.
@@ -686,7 +693,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     "Kein gültiger Barcode-Inhalt."
                 }
-                return
+                return false
             }
             val explicitlyChosen = explicitlySelectedCarrier in providers
             // Auto-save only when both the identifier and the scanner symbology
@@ -697,30 +704,32 @@ class MainActivity : ComponentActivity() {
                 hasVerifiedCarrierMatch = verifiedCarrierMatch,
                 hasExplicitCarrierSelection = explicitlyChosen,
                 isManualEntry = source == "Manuelleingabe",
-                isDuplicate = ParcelBatchRules.alreadyCollected(batch, normalized)
+                isDuplicate = ParcelBatchRules.alreadyCollected(batch, normalized),
+                forceReview = forceReview
             )
-            when (decision) {
+            return when (decision) {
                 ScanIntakeDecision.DUPLICATE -> {
                     scanNextAfterSave = false
                     status = "Dieses Paket ist bereits in der Sammelliste. Die Scanfolge wurde pausiert."
+                    false
                 }
                 ScanIntakeDecision.AUTO_ADD -> {
                     val match = payloadMatch ?: run {
                         scanNextAfterSave = false
                         status = "Erkennung nicht eindeutig. Bitte Sendung prüfen."
-                        return
+                        return false
                     }
                     addParcel(match.code, match.carrier, source, autoAccepted = true)
                 }
                 ScanIntakeDecision.REVIEW -> {
                     reviewCode = normalized
                     reviewCarrier = explicitlySelectedCarrier.takeIf { it in providers }
-                        ?: payloadMatch?.carrier
-                        ?: CarrierCodeMatcher.suggest(normalized).orEmpty()
+                        ?: CarrierCodeMatcher.reviewCarrierSuggestion(raw, source).orEmpty()
                     reviewSource = source
                     reviewVisible = true
                     scanNextAfterSave = false
                     status = ""
+                    false
                 }
             }
         }
@@ -1631,7 +1640,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (reviewVisible) {
-                        val candidateCarriers = CarrierCodeMatcher.candidates(reviewCode)
+                        val candidateCarriers = CarrierCodeMatcher.reviewCarrierOptions(reviewCode, reviewSource)
                         val orderedCandidates = providers.filter { it in candidateCarriers }.sortedBy { if (it == "GLS") 0 else 1 }
                         val providerOptions = orderedCandidates + providers.filterNot { it in orderedCandidates }
                         AlertDialog(
@@ -1660,7 +1669,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                     OutlinedTextField(
                                         value = reviewCode,
-                                        onValueChange = { reviewCode = it },
+                                        onValueChange = {
+                                            if (reviewCode != it) reviewCarrier = ""
+                                            reviewCode = it
+                                        },
                                         modifier = Modifier.fillMaxWidth(),
                                         label = { Text("Sendungsnummer") },
                                         singleLine = true,
@@ -1842,12 +1854,15 @@ class MainActivity : ComponentActivity() {
                             paused = liveScannerPaused || reviewVisible,
                             resumeToken = liveScannerResumeToken,
                             onResume = { liveScannerPaused = false },
-                            onDetected = { raw, source ->
-                                // Close the camera dialog before showing the separate review dialog.
-                                // Keeping both Compose Dialog windows open can cover the confirmation UI.
-                                liveScannerVisible = false
+                            onDetected = { raw, source, forceReview ->
                                 liveScannerPaused = false
-                                reviewParcel(raw, source = source)
+                                val autoSaved = reviewParcel(raw, source = source, forceReview = forceReview)
+                                // Keep CameraX mounted only after a genuinely saved, verified
+                                // automatic intake. Review, rejection and failed persistence
+                                // close it so the next required action is not obscured.
+                                if (!ScanIntakeRules.shouldKeepLiveScanner(autoSaved, continuousScanEnabled)) {
+                                    liveScannerVisible = false
+                                }
                             },
                             onMultipleDetected = { liveScannerPaused = true },
                             onDismiss = {

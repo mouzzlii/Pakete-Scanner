@@ -12,14 +12,18 @@ internal enum class ScanIntakeDecision {
 }
 
 internal object ScanIntakeRules {
+    fun shouldKeepLiveScanner(autoSaved: Boolean, continuousScanEnabled: Boolean): Boolean =
+        autoSaved && continuousScanEnabled
+
     fun decide(
         hasVerifiedCarrierMatch: Boolean,
         hasExplicitCarrierSelection: Boolean,
         isManualEntry: Boolean,
-        isDuplicate: Boolean
+        isDuplicate: Boolean,
+        forceReview: Boolean = false
     ): ScanIntakeDecision = when {
         isDuplicate -> ScanIntakeDecision.DUPLICATE
-        isManualEntry || hasExplicitCarrierSelection || !hasVerifiedCarrierMatch ->
+        forceReview || isManualEntry || hasExplicitCarrierSelection || !hasVerifiedCarrierMatch ->
             ScanIntakeDecision.REVIEW
         else -> ScanIntakeDecision.AUTO_ADD
     }

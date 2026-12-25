@@ -55,7 +55,7 @@ internal fun LiveBarcodeScannerDialog(
     paused: Boolean,
     resumeToken: Int,
     onResume: () -> Unit,
-    onDetected: (String, String) -> Unit,
+    onDetected: (String, String, Boolean) -> Unit,
     onMultipleDetected: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -77,13 +77,21 @@ internal fun LiveBarcodeScannerDialog(
     }
     val latestDetected by rememberUpdatedState(onDetected)
     val latestMultipleDetected by rememberUpdatedState(onMultipleDetected)
-    val latestDismiss by rememberUpdatedState(onDismiss)
+    var frameDecision by remember { mutableStateOf<ScanFrameDecision?>(null) }
+    val pausedGate = remember { AtomicBoolean(!enabled) }
+    val closedGate = remember { AtomicBoolean(false) }
+    val closeDialog: () -> Unit = {
+        closedGate.set(true)
+        pausedGate.set(true)
+        frameDecision = null
+        onDismiss()
+    }
 
     LaunchedEffect(Unit) {
         if (!permissionGranted) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = closeDialog) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -96,7 +104,7 @@ internal fun LiveBarcodeScannerDialog(
             when {
                 permissionDenied -> {
                     Text("Kamerazugriff wurde verweigert. Du kannst weiterhin Nummern manuell eingeben.")
-                    Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("SCHLIESSEN") }
+                    Button(onClick = closeDialog, modifier = Modifier.fillMaxWidth()) { Text("SCHLIESSEN") }
                 }
                 !permissionGranted -> {
                     Text("Kameraberechtigung wird benötigt, damit der Scanner lokal auf dem Gerät arbeiten kann.")
@@ -106,7 +114,7 @@ internal fun LiveBarcodeScannerDialog(
                 }
                 cameraError != null -> {
                     Text(cameraError.orEmpty(), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = closeDialog, modifier = Modifier.fillMaxWidth()) {
                         Text("MANUEL WEITERMACHEN")
                     }
                 }
@@ -138,10 +146,10 @@ internal fun LiveBarcodeScannerDialog(
                     val scanner: BarcodeScanner = remember(scannerOptions) { BarcodeScanning.getClient(scannerOptions) }
                     val executor = remember { Executors.newSingleThreadExecutor() }
                     val processing = remember { AtomicBoolean(false) }
-                    val pausedGate = remember { AtomicBoolean(!enabled) }
-                    val lastValue = remember { arrayOf("") }
-                    val lastAt = remember { longArrayOf(0L) }
-                    LaunchedEffect(enabled, resumeToken) { pausedGate.set(!enabled) }
+                    val lastCandidate = remember { arrayOfNulls<ScanFrameCandidate>(1) }
+                    LaunchedEffect(enabled, resumeToken) {
+                        if (!closedGate.get()) pausedGate.set(!enabled)
+                    }
 
                     AndroidView(
                         factory = { previewView },
@@ -151,9 +159,10 @@ internal fun LiveBarcodeScannerDialog(
                     DisposableEffect(lifecycleOwner, permissionGranted, previewView, scanner) {
                         val providerFuture = ProcessCameraProvider.getInstance(context)
                         var provider: ProcessCameraProvider? = null
-                        var disposed = false
+                        val sessionClosed = AtomicBoolean(false)
+                        closedGate.set(false)
                         providerFuture.addListener({
-                            if (disposed) return@addListener
+                            if (sessionClosed.get() || closedGate.get()) return@addListener
                             try {
                                 provider = providerFuture.get()
                                 val preview = Preview.Builder().build().also {
@@ -164,7 +173,7 @@ internal fun LiveBarcodeScannerDialog(
                                     .setImageQueueDepth(1)
                                     .build()
                                 analysis.setAnalyzer(executor) { imageProxy: ImageProxy ->
-                                    if (pausedGate.get() || !processing.compareAndSet(false, true)) {
+                                    if (sessionClosed.get() || closedGate.get() || pausedGate.get() || !processing.compareAndSet(false, true)) {
                                         imageProxy.close()
                                     } else {
                                         val mediaImage = imageProxy.image
@@ -176,25 +185,28 @@ internal fun LiveBarcodeScannerDialog(
                                                 val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
                                                 scanner.process(input)
                                                     .addOnSuccessListener(ContextCompat.getMainExecutor(context)) { barcodes ->
-                                                        if (!pausedGate.get()) {
-                                                            val candidates = barcodes
-                                                                .filter { !it.rawValue.isNullOrBlank() }
-                                                                .distinctBy { it.rawValue }
-                                                            if (candidates.size > 1) {
-                                                                // Never silently choose the first of several barcodes on one label.
-                                                                pausedGate.set(true)
-                                                                latestMultipleDetected()
-                                                            } else {
-                                                                val hit = candidates.singleOrNull()
-                                                                val raw = hit?.rawValue
-                                                                if (hit != null && raw != null) {
-                                                                    val now = System.currentTimeMillis()
-                                                                    if (raw != lastValue[0] || now - lastAt[0] > 1800L) {
-                                                                        lastValue[0] = raw
-                                                                        lastAt[0] = now
+                                                        if (!sessionClosed.get() && !closedGate.get() && !pausedGate.get()) {
+                                                            val candidates = barcodes.mapNotNull { barcode ->
+                                                                barcode.rawValue?.let { raw ->
+                                                                    ScanFrameCandidate(raw, barcodeSource(barcode.format))
+                                                                }
+                                                            }
+                                                            when (val decision = ScanFrameRules.classify(candidates)) {
+                                                                ScanFrameDecision.Empty -> Unit
+                                                                is ScanFrameDecision.Single -> {
+                                                                    val hit = decision.candidate
+                                                                    // A held label must not break continuous intake after a timeout.
+                                                                    // A different candidate or a fresh dialog starts the next intake.
+                                                                    if (hit != lastCandidate[0]) {
+                                                                        lastCandidate[0] = hit
                                                                         pausedGate.set(true)
-                                                                        latestDetected(raw, barcodeSource(hit.format))
+                                                                        latestDetected(hit.raw, hit.source, false)
                                                                     }
+                                                                }
+                                                                else -> {
+                                                                    pausedGate.set(true)
+                                                                    frameDecision = decision
+                                                                    latestMultipleDetected()
                                                                 }
                                                             }
                                                         }
@@ -223,23 +235,57 @@ internal fun LiveBarcodeScannerDialog(
                         }, ContextCompat.getMainExecutor(context))
 
                         onDispose {
-                            disposed = true
+                            sessionClosed.set(true)
+                            closedGate.set(true)
+                            pausedGate.set(true)
                             runCatching { provider?.unbindAll() }
                             executor.shutdown()
-                            scanner.close()
+                            runCatching { scanner.close() }
                         }
                     }
 
-                    Text(
-                        if (paused) "Scan pausiert – prüfe die Sendung oder setze fort. Bei mehreren Codes: Etikett einzeln ausrichten."
-                        else "Barcode ins Bild halten. Bei mehreren Codes wird nichts automatisch ausgewählt.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    when (val decision = frameDecision) {
+                        is ScanFrameDecision.Multiple -> {
+                            Text(
+                                "Mehrere Versandcodes erkannt. Wähle den zur Sendung gehörenden Code aus. Vor dem Speichern folgt eine Prüfung.",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            decision.candidates.forEach { candidate ->
+                                Button(
+                                    onClick = {
+                                        if (!closedGate.getAndSet(true)) {
+                                            pausedGate.set(true)
+                                            frameDecision = null
+                                            latestDetected(candidate.raw, candidate.source, true)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(candidate.reviewDescription()) }
+                            }
+                        }
+                        ScanFrameDecision.RetailOnly ->
+                            Text("Nur EAN/UPC-Produktcodes erkannt. Bitte den Versandcode scannen oder die gedruckte Sendungsnummer manuell prüfen.")
+                        ScanFrameDecision.ConflictingSymbology ->
+                            Text("Derselbe Wert wurde in verschiedenen Barcode-Formaten erkannt. Bitte den Versandcode einzeln ausrichten und erneut scannen.")
+                        ScanFrameDecision.Invalid ->
+                            Text("Zu viele oder ungültige Codes im Kamerabild. Bitte nur das Versandetikett ausrichten und erneut scannen.")
+                        else -> Text(
+                            if (paused) "Scan pausiert – prüfe die Sendung oder setze fort."
+                            else "Versandcode ins Bild halten. EAN/UPC-Produktcodes werden nicht als Sendungen übernommen.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (paused) {
-                            Button(onClick = onResume, modifier = Modifier.weight(1f)) { Text("WEITER SCANNEN") }
+                            Button(
+                                onClick = {
+                                    frameDecision = null
+                                    onResume()
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("NEU SCANNEN") }
                         }
-                        TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("BEENDEN") }
+                        TextButton(onClick = closeDialog, modifier = Modifier.weight(1f)) { Text("BEENDEN") }
                     }
                 }
             }

@@ -67,6 +67,25 @@ object CarrierCodeMatcher {
         return matches
     }
 
+    /** Retail product barcodes are not parcel-tracking evidence. */
+    fun isRetailBarcodeSource(source: String): Boolean = source in setOf(
+        "Barcode:EAN_13", "Barcode:EAN_8", "Barcode:UPC_A", "Barcode:UPC_E"
+    )
+
+    /**
+     * Review suggestions include all overlapping formats; never preselect a
+     * carrier purely because the payload parser could extract a plausible ID.
+     */
+    fun reviewCarrierOptions(raw: String, source: String): Set<String> {
+        if (isRetailBarcodeSource(source)) return emptySet()
+        val match = resolvePayload(raw, source)
+        if (match != null && isAutoAcceptableMatch(raw, source, match)) return setOf(match.carrier)
+        return candidates(match?.code ?: raw) + listOfNotNull(match?.carrier)
+    }
+
+    fun reviewCarrierSuggestion(raw: String, source: String): String? =
+        reviewCarrierOptions(raw, source).singleOrNull()
+
     /** Returns a carrier only if the format points to exactly one provider. */
     fun suggest(raw: String): String? = candidates(raw).singleOrNull()
 
@@ -128,6 +147,7 @@ object CarrierCodeMatcher {
      * Only complete tokens that independently match a known carrier format are accepted.
      */
     fun resolvePayload(raw: String, source: String = ""): CarrierPayloadMatch? {
+        if (isRetailBarcodeSource(source)) return null
         // A ShipIT country-prefixed 2D payload is a structured label, not a
         // bag of carrier-like tokens. Accept the verified Austrian matrix only;
         // reject malformed/foreign variants without generic fallback matching.
