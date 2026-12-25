@@ -77,7 +77,7 @@ object CarrierCodeMatcher {
      */
     fun isUnresolved2dPayload(raw: String, source: String): Boolean {
         if (source !in setOf("QR-Code", "DataMatrix", "PDF417", "Aztec")) return false
-        if (resolvePayload(raw) != null || gs1SsccFromPayload(raw) != null) return false
+        if (resolvePayload(raw, source) != null || gs1SsccFromPayload(raw) != null) return false
         return suggest(ParcelCodeNormalizer.normalize(raw)) == null
     }
 
@@ -169,13 +169,14 @@ object CarrierCodeMatcher {
         if (hermesQrId != null) {
             // Hermes context must not hide a second carrier token in the same
             // QR payload. Refuse mixed/ambiguous payloads instead of choosing
-            // the Hermes-looking substring by priority.
-            val otherCarrierMatch = Regex("[A-Z0-9]{7,28}")
+            // the Hermes-looking substring by priority. An ambiguous secondary
+            // carrier-shaped token is also enough to require manual handling.
+            val otherCarrierMatch = Regex("(?<![A-Z0-9])[A-Z0-9]{7,28}(?![A-Z0-9])")
                 .findAll(raw.uppercase(java.util.Locale.ROOT))
                 .map { it.value }
                 .distinct()
                 .any { token ->
-                    token != hermesQrId && suggest(token) != null
+                    token != hermesQrId && candidates(token).isNotEmpty()
                 }
             if (otherCarrierMatch) return null
             return CarrierPayloadMatch("Hermes", hermesQrId)
@@ -185,7 +186,7 @@ object CarrierCodeMatcher {
         if (directCarrier != null) {
             return CarrierPayloadMatch(directCarrier, parcelNumberFor(raw, directCarrier))
         }
-        val tokens = Regex("[A-Z0-9]{7,28}")
+        val tokens = Regex("(?<![A-Z0-9])[A-Z0-9]{7,28}(?![A-Z0-9])")
             .findAll(raw.uppercase(java.util.Locale.ROOT))
             .map { it.value }
             .distinct()
@@ -217,14 +218,21 @@ object CarrierCodeMatcher {
             twoDimensional && match.carrier == "GLS" ->
                 glsTrackIdFromAustrianPrimary2d(raw) == match.code
             twoDimensional && match.carrier == "Hermes" ->
-                hermesIdFromQr(raw) == match.code
+                hasExplicitHermesMarker(raw) && hermesIdFromQr(raw) == match.code
             else -> false
         }
     }
 
+    private fun hasExplicitHermesMarker(raw: String): Boolean =
+        Regex("(?<![A-Z0-9])(?:MYHERMES|HERMES)(?![A-Z0-9])")
+            .containsMatchIn(raw.uppercase(java.util.Locale.ROOT))
+
     private fun hermesIdFromQr(raw: String): String? {
         val payload = raw.uppercase(java.util.Locale.ROOT)
-        val hasHermesContext = listOf("HERMES", "MYHERMES", "SHOP2SHOP").any(payload::contains)
+        // Generic Shop2Shop context may offer a review suggestion, but only a
+        // complete Hermes/MyHermes marker can authorize automatic intake.
+        val hasHermesContext = hasExplicitHermesMarker(payload) ||
+            Regex("(?<![A-Z0-9])SHOP2SHOP(?![A-Z0-9])").containsMatchIn(payload)
         if (!hasHermesContext) return null
         return Regex("(?<![A-Z0-9])(?:H[0-9]{19}|104160[0-9]{16}|[0-9]{14})(?![A-Z0-9])")
             .findAll(payload)
